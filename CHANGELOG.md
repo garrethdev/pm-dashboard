@@ -20,6 +20,50 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-11-28 — Story Research Agent looks for weight stories on TikTok
+
+**Where it came from:** Garreth, 2026-11-28, after the third Story Wall batch:
+the stories should be about weight. In the 14 days before, the agent kept 166
+TikTok comment stories and only 35 were about weight. Weight comments come
+from threads under videos about a weight-loss reaction (lex_hess: 5 of 7 kept
+stories were about weight; thickjewishgirl: 5 of 6), not under the
+mother-in-law and divorce videos the agent mostly read, and only 4 of 58 large
+weight videos already saved had had their comments read deep.
+
+**What changed (database functions here; the agent itself is in n8n):**
+- **Weight backlog and weight creators.** Functions `story_weight_threads` and
+  `story_weight_creators` (migrations `story_weight_threads_and_creators` and
+  `story_weight_threads_reaction_first`).
+- **In the agent (n8n `iW82SsE2IcVucaZY`, not in this repo):** 12 TikTok
+  keyword searches in plain sentences about how people reacted to someone's
+  weight loss, each by relevance and by most liked; the popular videos of
+  creators whose threads gave two or more weight stories; up to 15 deep reads
+  a run for weight videos, new ones first, then the backlog; and a second
+  "plus, not a rule" in the judge for weight stories involving someone close to
+  her, which also tells it not to mark short stories down.
+- **Tightened after the first run** (migration
+  `story_weight_threads_caption_rule`): a weight search had returned a general
+  mother-in-law video, so a weight video now needs a caption about weight, and
+  a weight creator needs at least 30% of their kept stories to be about weight.
+
+**Confirmed live:** one full run the same day (n8n execution 220761) saved
+261 videos from the weight searches and 45 from followed weight creators, read
+50 threads deep, and kept 12 short weight stories from TikTok comments (25 to
+90 words, scored 7 or more), against 22 in the whole 14 days before.
+
+## 2026-11-28 — Story Wall renditions
+
+**Where it came from:** Garreth, 2026-11-28: re-cut some of the weight Story
+Wall videos with a slight tweak (a brief, lightly placed before and after
+photo of her), saved so it is clear they are different from the usual Story
+Wall.
+
+**What changed (database only; the flash is a local tool):** two columns on
+`story_wall_posts`, `rendition` and `rendition_of` (migration
+`story_wall_renditions`). A rendition's content id is its source's plus a
+two-digit number, e.g. `SW-037.01`. The first three (SW-037.01, SW-038.01,
+SW-041.01) are rendered, captioned and not approved.
+
 ## 2026-11-28 — Story Research Agent reads TikTok story-creator threads deeper, and writers get those stories
 
 **Where it came from:** the two record Story Wall videos of 2026-11-26 (SW-004,
