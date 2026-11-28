@@ -38,3 +38,26 @@ describe("trending songs come first (weekly music refresh, 2026-11-18)", () => {
     expect(chooseTrack(withTrend, "Noor - Glass Water", "deck-1", null).music).toBe("Noor - Glass Water");
   });
 });
+
+describe("songs cleared for business use on TikTok come first (Promote, 2026-11-28)", () => {
+  const mixed: TrackRow[] = [
+    { id: "1", artist: "Beyoncé", title: "CUFF IT", pillar_fit: ["universal"], usage_count: 0, is_trending: true, tiktok_commerce_cleared: false },
+    { id: "2", artist: "Noor", title: "Glass Water", pillar_fit: ["universal"], usage_count: 0, tiktok_commerce_cleared: null },
+    { id: "3", artist: "LEL", title: "Take Me Down", pillar_fit: ["universal"], usage_count: 7, tiktok_commerce_cleared: true },
+  ];
+  it("picks the cleared song over trending, less used and unchecked ones", () => {
+    for (const seed of ["a", "b", "deck-1", "deck-2"]) {
+      expect(chooseTrack(mixed, null, seed, null).music).toBe("LEL - Take Me Down");
+    }
+  });
+  it("swaps a writer's track that is known not to be cleared, and says so", () => {
+    expect(chooseTrack(mixed, "Beyoncé - CUFF IT", "deck-1", null)).toEqual({ music: "LEL - Take Me Down", status: "substituted", asked: "Beyoncé - CUFF IT" });
+  });
+  it("keeps a writer's track that is only unchecked", () => {
+    expect(chooseTrack(mixed, "Noor - Glass Water", "deck-1", null).music).toBe("Noor - Glass Water");
+  });
+  it("falls back to the old rules when no song is cleared", () => {
+    const none = mixed.map((r) => ({ ...r, tiktok_commerce_cleared: false }));
+    expect(chooseTrack(none, null, "deck-1", null).music).toBe("Beyoncé - CUFF IT");
+  });
+});

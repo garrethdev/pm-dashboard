@@ -23,13 +23,15 @@ export interface TrackRow {
   usage_count: number | null;
   /** Growing on TikTok as of the weekly music refresh (src/server/music-trends.ts). */
   is_trending?: boolean | null;
+  /** TikTok has cleared the sound for business use; Promote is turned off on a post whose song is not. */
+  tiktok_commerce_cleared?: boolean | null;
 }
 
 let cache: { at: number; rows: TrackRow[] } | null = null;
 
 async function tracks(): Promise<TrackRow[]> {
   if (cache && Date.now() - cache.at < 60_000) return cache.rows;
-  const rows = await dbGetAll<TrackRow>("music_library?select=id,artist,title,pillar_fit,usage_count,is_trending&is_active=eq.true");
+  const rows = await dbGetAll<TrackRow>("music_library?select=id,artist,title,pillar_fit,usage_count,is_trending,tiktok_commerce_cleared&is_active=eq.true");
   cache = { at: Date.now(), rows };
   return rows;
 }
@@ -54,10 +56,16 @@ export function chooseTrack(rows: TrackRow[], hint: string | null, seed: string,
     const h = norm(hint);
     const exact = rows.find((r) => norm(`${r.artist} - ${r.title}`) === h || norm(`${r.artist} – ${r.title}`) === h);
     const loose = exact ?? rows.find((r) => h.includes(norm(r.title)) && h.includes(norm(r.artist)));
-    if (loose) return { music: `${loose.artist} - ${loose.title}`, status: "found", asked: null };
+    // A song TikTok has not cleared for business use is swapped when a cleared one exists (2026-11-28).
+    const swap = loose?.tiktok_commerce_cleared === false && rows.some((r) => r.tiktok_commerce_cleared === true);
+    if (loose && !swap) return { music: `${loose.artist} - ${loose.title}`, status: "found", asked: null };
   }
   const fitting = pillar ? rows.filter((r) => r.pillar_fit?.some((p) => pillar.includes(p) || p === "universal")) : rows;
-  const fits = fitting.length ? fitting : rows;
+  const fitsAny = fitting.length ? fitting : rows;
+  // Songs TikTok has cleared for business use come first, so the post can be
+  // promoted (2026-11-28); then songs trending on TikTok this week.
+  const cleared = fitsAny.filter((r) => r.tiktok_commerce_cleared === true);
+  const fits = cleared.length ? cleared : fitsAny;
   // Songs trending on TikTok this week come first (Garreth, 2026-11-18).
   const trending = fits.filter((r) => r.is_trending);
   const pool = trending.length ? trending : fits;

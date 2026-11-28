@@ -20,6 +20,40 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-11-28 — Songs TikTok lets us promote now come first
+
+**Where it came from:** Garreth could not promote a TikTok and suspected a
+copyright strike. TikTok's own data on our posts showed it was not a strike: no
+post was muted or blocked. TikTok only allows Promote when the song is cleared
+for business use, and almost none of our library songs were. Every post with an
+uncleared song had Promote turned off; every post with a cleared song or its own
+sound had it on. Garreth asked for a flag the pickers respect.
+
+**What changed:**
+- **Every library song now says whether TikTok has cleared it**
+  (`music_library.tiktok_commerce_cleared`: yes, no, or not checked). Filled on
+  2026-11-28 from TikTok's song pages and our own posts: 12 active songs are
+  cleared, 85 are not, none unchecked.
+- **The weekly music refresh saves the flag** for every song it measures, from
+  the same TikTok lookup it already makes, so it costs nothing extra. New songs
+  it adds carry it from the start.
+- **The Carousel Generator picks cleared songs first**, ahead of trending and
+  least-used songs. A song the writer asked for that is known not to be cleared
+  is swapped for a cleared one, and the deck card shows the swap. When no
+  cleared song fits, it picks the way it did before.
+- **Women's Complaints picks from the 10 newest cleared trend songs** (a
+  database change, live since 2026-11-28).
+
+**Verified:** the database flag and the Women's Complaints pick were checked
+with live queries. The Carousel Generator rule has tests. The refresh change
+compiles and its tests pass but has not had a real Tuesday run yet.
+
+**Not in this repo:** the n8n music selectors and the render scripts were
+changed the same day; see the vault note
+`outputs/tiktok-music-promote-block-2026-11-28.md`.
+
+---
+
 ## 2026-11-27 — Robot updates: a cyan banner, plainer cards, "Installed" instead of a dimmed Download
 
 **Where it came from:** asked for in the session after PR #119 went live.
