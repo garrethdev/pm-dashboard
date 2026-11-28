@@ -20,6 +20,46 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-11-28 — Story Research Agent reads TikTok story-creator threads deeper, and writers get those stories
+
+**Where it came from:** the two record Story Wall videos of 2026-11-26 (SW-004,
+48,000 Instagram plays, and SW-005, 20,000). Both stories were comments under
+TikTok story creators' posts. The six Reddit posts used in the same lane
+topped out between 2,000 and 5,750. Garreth asked on 2026-11-28 for the
+agent to read more of those threads, and then for the writers to be given
+the new stories.
+
+**What changed (database only; no dashboard code):**
+- **A record of deep thread reads.** New table `story_thread_reads` and
+  function `story_creator_threads` (migration `story_creator_thread_reads`).
+  The Story Research Agent in n8n now reads about 250 comments on each
+  story-creator thread instead of the first page, on new threads and on 30
+  older ones a run, and writes each thread here so it is read deep once.
+- **The story hand-off gives TikTok comments a turn.** `next_story` gives
+  every second pick in a lane to a TikTok comment story of 30 words or more
+  when one fits the lane, and comments are no longer ranked below posts for
+  lacking a comment-reactions read (migration
+  `next_story_tiktok_comment_turn`). Two numbers in `story_wiring_settings`
+  control it: `tiktok_comment_every` (2; 1 = always first, 0 = off) and
+  `tiktok_comment_min_words` (30).
+
+**Not in this repo:** the n8n changes to the Story Research Agent (deeper
+thread reads, three more watched accounts, at most 4 new deep threads per
+account a run, and a soft plus in the judge for a close family member who is
+cruel to her child or kind to her baby). They live in the workflow's version
+history in n8n.
+
+**Verified:** confirmed live. A full run of the agent read 44 threads five
+pages deep and kept 55 stories, in line with the last four scheduled runs.
+The story hand-off returned a complete story for all six lanes in a
+rolled-back test, alternating as intended. One Jealousy writer run of two
+decks with saving off finished: the deck from a 47-word TikTok comment ended
+with one check failure and the deck from a Reddit post with two. The other
+five writers were tested at the hand-off only. Story Wall does not use
+`next_story`, so it is not affected.
+
+---
+
 ## 2026-11-27 — Robot updates: a cyan banner, plainer cards, "Installed" instead of a dimmed Download
 
 **Where it came from:** asked for in the session after PR #119 went live.
