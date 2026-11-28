@@ -40,6 +40,11 @@ her. Yurie places the order by hand on SocialFlared, 5 comments a post.
   two hours and marks ours delivered or missing.
 - **A test is built in:** every second picked post per account gets no
   comments, so views and real comments can be compared.
+- **Later the same day:** Garreth asked for more variation in the comments.
+  Each set now has its own mix of kinds and each comment its own form,
+  length and voice (in the n8n writer). A third migration,
+  `comment_set_candidates_turn_by_date`, keeps a set that is written again
+  on a later run from flipping to a no-comments post.
 
 **Confirmed live:** the writer wrote six sets for the Story Wall posts of
 Nov 29 to Dec 1 and held six posts back as controls. The delivery check's
