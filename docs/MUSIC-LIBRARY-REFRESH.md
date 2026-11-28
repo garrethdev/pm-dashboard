@@ -50,11 +50,11 @@ code in `src/server/music-trends.ts`):
 
 ## Which songs get picked
 
-- **Songs TikTok has cleared for business use come first everywhere**
-  (2026-11-28). TikTok turns off Promote on a post whose song is not cleared.
-  Each song's `tiktok_commerce_cleared` is read from its TikTok sound page in
-  step 2 (the same lookup that counts videos), and pickers use cleared songs
-  before any other.
+- **Whether TikTok lets us promote a post with the song** (2026-11-28).
+  TikTok turns off Promote on a post whose song is not cleared for business
+  use. Each song's `tiktok_commerce_cleared` is read from its TikTok sound page
+  in step 2 (the same lookup that counts videos). It is information only: no
+  picker avoids uncleared songs (Garreth, 2026-11-28).
 
 - **Carousel Generator writer** (`chooseTrack`): it already preferred the
   least-used songs, and now it picks among trending songs first.
