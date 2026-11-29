@@ -20,31 +20,37 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
-## 2026-11-28 — Each song says whether TikTok lets us promote a post with it
+## 2026-11-28 — Comment builder, phase 1: custom comment sets for likely winners
 
-**Where it came from:** Garreth could not promote a TikTok and suspected a
-copyright strike. TikTok's own data on our posts showed it was not a strike: no
-post was muted or blocked. TikTok only allows Promote when the song is cleared
-for business use, and almost none of our library songs were. Every post with an
-uncleared song had Promote turned off; every post with a cleared song or its own
-sound had it on. Garreth asked for a flag, then decided the pickers should not
-avoid uncleared songs unless there is a clear signal to.
+**Where it came from:** Garreth, 2026-11-28. The first paid comments (8 on a
+sar.ahkellerxo reel, 2026-11-25) arrived a day late, all within 20 minutes,
+mostly two to six words, and the reel's views did not move. He asked for
+comments built ahead of time for posts we think will take off: some that
+start a conversation, some that simply look real, and some that challenge
+her. Yurie places the order by hand on SocialFlared, 5 comments a post.
 
-**What changed:**
-- **Every library song now says whether TikTok has cleared it**
-  (`music_library.tiktok_commerce_cleared`: yes, no, or not checked). Filled on
-  2026-11-28 from TikTok's song pages and our own posts: 12 active songs are
-  cleared, 85 are not, none unchecked.
-- **The weekly music refresh keeps the flag current** for every song it
-  measures, from the same TikTok lookup it already makes, so it costs nothing
-  extra. New songs it adds carry it from the start.
-- **No picker changed.** Songs are chosen the same way as before; the flag is
-  there to look up when a post is meant to be promoted.
+**What changed (database only; no dashboard code yet):**
+- **Three tables and three functions** (migrations `comment_sets_phase_1` and
+  `comment_set_candidates_from_today`): which lane and account pairs get a
+  set, the sets, and their comments.
+- **Two n8n workflows (not in this repo):** `[Comments] Set Writer` writes
+  a set for each picked post scheduled today to three days out, from the
+  story, its caption and what real readers said about that story;
+  `[Comments] Delivery Check` reads each approved post's comments back every
+  two hours and marks ours delivered or missing.
+- **A test is built in:** every second picked post per account gets no
+  comments, so views and real comments can be compared.
+- **Later the same day:** Garreth asked for more variation in the comments.
+  Each set now has its own mix of kinds and each comment its own form,
+  length and voice (in the n8n writer). A third migration,
+  `comment_set_candidates_turn_by_date`, keeps a set that is written again
+  on a later run from flipping to a no-comments post.
 
-**Verified:** the database flag was checked with live queries. The refresh
-change compiles and its tests pass but has not had a real Tuesday run yet.
-
----
+**Confirmed live:** the writer wrote six sets for the Story Wall posts of
+Nov 29 to Dec 1 and held six posts back as controls. The delivery check's
+matching found 7 of the 8 comments from the Nov 25 order on that reel, and
+its save step was run in a rolled-back block. No order has been placed from
+a set yet. The dashboard page for this is not built.
 
 ## 2026-11-27 — Robot updates: a cyan banner, plainer cards, "Installed" instead of a dimmed Download
 
