@@ -103,6 +103,37 @@ five writers were tested at the hand-off only. Story Wall does not use
 `next_story`, so it is not affected.
 
 ---
+## 2026-11-28 — Comment builder, phase 1: custom comment sets for likely winners
+
+**Where it came from:** Garreth, 2026-11-28. The first paid comments (8 on a
+sar.ahkellerxo reel, 2026-11-25) arrived a day late, all within 20 minutes,
+mostly two to six words, and the reel's views did not move. He asked for
+comments built ahead of time for posts we think will take off: some that
+start a conversation, some that simply look real, and some that challenge
+her. Yurie places the order by hand on SocialFlared, 5 comments a post.
+
+**What changed (database only; no dashboard code yet):**
+- **Three tables and three functions** (migrations `comment_sets_phase_1` and
+  `comment_set_candidates_from_today`): which lane and account pairs get a
+  set, the sets, and their comments.
+- **Two n8n workflows (not in this repo):** `[Comments] Set Writer` writes
+  a set for each picked post scheduled today to three days out, from the
+  story, its caption and what real readers said about that story;
+  `[Comments] Delivery Check` reads each approved post's comments back every
+  two hours and marks ours delivered or missing.
+- **A test is built in:** every second picked post per account gets no
+  comments, so views and real comments can be compared.
+- **Later the same day:** Garreth asked for more variation in the comments.
+  Each set now has its own mix of kinds and each comment its own form,
+  length and voice (in the n8n writer). A third migration,
+  `comment_set_candidates_turn_by_date`, keeps a set that is written again
+  on a later run from flipping to a no-comments post.
+
+**Confirmed live:** the writer wrote six sets for the Story Wall posts of
+Nov 29 to Dec 1 and held six posts back as controls. The delivery check's
+matching found 7 of the 8 comments from the Nov 25 order on that reel, and
+its save step was run in a rolled-back block. No order has been placed from
+a set yet. The dashboard page for this is not built.
 
 ## 2026-11-27 — Robot updates: a cyan banner, plainer cards, "Installed" instead of a dimmed Download
 
