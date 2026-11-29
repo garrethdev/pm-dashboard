@@ -80,6 +80,8 @@ interface Watch {
   prev_videos: number | null;
   prev_checked_at: string | null;
   videos_per_day: number | null;
+  /** TikTok's has_commerce_right for the sound: false means Promote is turned off on a post using it. */
+  tiktok_commerce_cleared: boolean | null;
   status: "watching" | "in_library" | "rejected";
   reason: string | null;
   library_id: string | null;
@@ -207,10 +209,17 @@ async function findClip(run: Run, w: Watch): Promise<{ clipId: string; name: str
   return pickClip(w, musics);
 }
 
-async function countVideos(run: Run, clipId: string): Promise<number | null> {
-  const res = await sc<{ music_info?: { user_count?: number } }>(run, "/v1/tiktok/song", { clipId });
+/**
+ * Reads the sound's video count, and from the same answer whether TikTok has
+ * cleared it for business use (`has_commerce_right`). TikTok turns off Promote
+ * on a post whose song is not cleared (found 2026-11-28), so the pickers use
+ * cleared songs first.
+ */
+async function countVideos(run: Run, clipId: string): Promise<{ n: number | null; cleared: boolean | null }> {
+  const res = await sc<{ music_info?: { user_count?: number; has_commerce_right?: boolean } }>(run, "/v1/tiktok/song", { clipId });
   const n = res?.music_info?.user_count;
-  return typeof n === "number" && n >= 0 ? n : null;
+  const c = res?.music_info?.has_commerce_right;
+  return { n: typeof n === "number" && n >= 0 ? n : null, cleared: typeof c === "boolean" ? c : null };
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +289,8 @@ export async function refreshMusicTrends(dry = false, now = new Date()): Promise
   const blank = (artist: string, title: string, key: string): Watch => ({
     id: "", song_key: key, artist, title, sources: [], first_listed: null, last_listed: null,
     tiktok_clip_id: null, tiktok_title: null, clip_searched_at: null, videos: null, checked_at: null,
-    prev_videos: null, prev_checked_at: null, videos_per_day: null, status: "watching", reason: null, library_id: null,
+    prev_videos: null, prev_checked_at: null, videos_per_day: null, tiktok_commerce_cleared: null,
+    status: "watching", reason: null, library_id: null,
   });
 
   // Every library song is watched.
@@ -374,7 +384,8 @@ export async function refreshMusicTrends(dry = false, now = new Date()): Promise
         w.tiktok_title = clip.name;
         if (run.stop) return;
       }
-      const n = await countVideos(run, w.tiktok_clip_id!);
+      const { n, cleared } = await countVideos(run, w.tiktok_clip_id!);
+      if (cleared != null) w.tiktok_commerce_cleared = cleared;
       if (n == null) return;
       const at = new Date().toISOString();
       if (w.videos != null && w.checked_at) {
@@ -411,6 +422,10 @@ export async function refreshMusicTrends(dry = false, now = new Date()): Promise
       tiktok_videos_per_day: w.videos_per_day,
       trend_checked_at: w.checked_at,
     };
+    if (w.tiktok_commerce_cleared != null) {
+      patch.tiktok_commerce_cleared = w.tiktok_commerce_cleared;
+      patch.tiktok_commerce_checked_at = w.checked_at;
+    }
     if (trending != null && lib && trending !== lib.is_trending) {
       patch.is_trending = trending;
       patch.trending_since = trending ? today : null;
@@ -459,6 +474,8 @@ export async function refreshMusicTrends(dry = false, now = new Date()): Promise
               tiktok_videos: w.videos,
               tiktok_videos_per_day: w.videos_per_day,
               trend_checked_at: w.checked_at,
+              tiktok_commerce_cleared: w.tiktok_commerce_cleared,
+              tiktok_commerce_checked_at: w.tiktok_commerce_cleared == null ? null : w.checked_at,
               added_by: "music_trend_refresh",
               notes: `Added by the weekly music refresh ${today} from ${w.sources.join(" + ")}${a.known ? "" : "; mood guessed by the AI (it did not know the song)"}. ${a.reason}`.trim(),
             },
@@ -491,7 +508,8 @@ export async function refreshMusicTrends(dry = false, now = new Date()): Promise
     song_key: w.song_key, artist: w.artist, title: w.title, sources: w.sources, first_listed: w.first_listed,
     last_listed: w.last_listed, tiktok_clip_id: w.tiktok_clip_id, tiktok_title: w.tiktok_title,
     clip_searched_at: w.clip_searched_at, videos: w.videos, checked_at: w.checked_at, prev_videos: w.prev_videos,
-    prev_checked_at: w.prev_checked_at, videos_per_day: w.videos_per_day, status: w.status, reason: w.reason,
+    prev_checked_at: w.prev_checked_at, videos_per_day: w.videos_per_day,
+    tiktok_commerce_cleared: w.tiktok_commerce_cleared, status: w.status, reason: w.reason,
     library_id: w.library_id,
   });
   const inserts = [...changed].filter((w) => fresh.has(w)).map(fields);
