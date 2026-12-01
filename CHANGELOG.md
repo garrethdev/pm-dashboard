@@ -20,6 +20,20 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-01 — Robot updates: an installed update's title is no longer blue
+
+**Where it came from:** Garreth, 2026-12-01. Once the Air reported the 27
+November update, the page said "Up to date" and its card said "Installed",
+but the card's title was still in the blue accent colour, which reads as
+"waiting".
+
+**What changed:** on Settings → Robot updates, the newest card's title is blue
+only while that update is waiting to be installed. Once the Air runs it, the
+title is white like the other cards.
+
+**Checked:** type check and tests on this Mac; not yet looked at on the live
+site.
+
 ## 2026-11-28 — Story Research Agent looks for weight stories on TikTok
 
 **Where it came from:** Garreth, 2026-11-28, after the third Story Wall batch:
