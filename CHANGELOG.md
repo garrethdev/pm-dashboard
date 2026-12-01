@@ -20,6 +20,34 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-02 — Comment Generator: paste a post link to find the post
+
+**Where it came from:** asked for in a session on 2026-12-02, so Yurie can
+paste a post's link instead of looking for it.
+
+**What changed:**
+- **The search bar takes a link.** Pasting a post link shows that post. It
+  matches however the link was copied: on Instagram by the post's code (with
+  or without the account name, /p/ or /reel/, any tracking after the "?"), on
+  TikTok by the video number, on Facebook by the post's number. Anything
+  that is not a link searches account names as before.
+- **Posts just put out are in the list.** A post marked posted on the To-do
+  with its link in the last 3 days is listed even before the analytics has
+  read it (with no numbers yet), so a fresh link still finds it.
+- **A batch card takes the post link.** A written card with no link now has
+  a link box and Add link above its buttons. Seen with SW-039: the post was
+  out but still marked queued on the To-do, so the dashboard had no link and
+  Buy stayed greyed. Once a link is added (it must be from the card's own
+  platform) Buy works. The window opened from Generation History already
+  asked for the link.
+
+**Confirmed live:** on the local page, an Instagram link copied with the
+account name and tracking added found kathy_spd's post from the To-do (not
+yet read by the analytics). The link matching has its own test. The card's
+link box refused a TikTok link on SW-039 (Instagram); saving a right link
+was not tried on a real set (the only one is Yurie's SW-039, whose real link
+we did not have), only the save request itself.
+
 ## 2026-12-02 — Comment Generator: upcoming posts, a 3-day list, and Buy from the history
 
 **Where it came from:** asked for in a session on 2026-12-02.
