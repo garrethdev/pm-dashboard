@@ -7,7 +7,7 @@ import { actingUserEmail, auditLog } from "@/lib/data/writes";
 /**
  * POST /api/comments/regenerate — `{ setIds: string[], positions?: number[] }`.
  * Whole sets are written again; with one set and `positions`, only those
- * comments are (position 11 is her reply). A set already bought is left alone.
+ * comments are (her reply comes after the last comment). A set already bought is left alone.
  */
 export async function POST(req: Request) {
   const denied = await requireSession();
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const setIds = Array.isArray(body?.setIds) ? body.setIds.filter(isUuid).slice(0, 30) : [];
   if (setIds.length === 0) return NextResponse.json({ error: "Nothing to regenerate." }, { status: 400 });
   const positions = Array.isArray(body?.positions)
-    ? [...new Set(body.positions.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= 11))]
+    ? [...new Set(body.positions.filter((p): p is number => Number.isInteger(p) && p >= 1 && p <= 31))]
     : [];
   if (positions.length && setIds.length !== 1) {
     return NextResponse.json({ error: "Pick comments from one post at a time." }, { status: 400 });

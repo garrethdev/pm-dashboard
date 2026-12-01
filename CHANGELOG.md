@@ -20,6 +20,32 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-01 — Comment Generator: choose how many comments; history shows only the tool's sets
+
+**Where it came from:** asked for in a session on 2026-12-01, after the page
+went live.
+
+**What changed:**
+- **How many comments.** Pressing Generate (on a row or for the ticked posts)
+  now asks how many comments to write: 10 unless changed, from 5 to 30. It
+  warns when Facebook posts are picked with fewer than 10, the least
+  SocialFlared takes there. A regenerate writes the same number again. The
+  mix of comment kinds and the at-least-60%-real rule (6 of 10) scale with
+  the number.
+- **Generation History shows only sets made with the Comment Generator.** The
+  sets the old hourly robot wrote on Nov 28 and 29 no longer appear there, so
+  the history starts empty apart from what was generated with the tool.
+- The post list is titled "Look for a post".
+- Database: migration `comment_generator_count` (the number is kept per set).
+  n8n: `[Comments] Set Writer` plans any number from 5 to 30.
+- Correction to the entry below: the two Vercel settings were added before
+  the merge, so the live site has them.
+
+**Confirmed live:** a set of 5 for SW-005 (trina_triumphs) was written from
+the local page on 2026-12-01: 3 of the 5 from real comments (1 copied, 2
+reworded), her reply sixth. The plan was also checked on sample data for 10,
+17 and 30.
+
 ## 2026-12-01 — Comment Generator page
 
 **Where it came from:** asked for in a session on 2026-12-01. Comment sets were

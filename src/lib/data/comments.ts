@@ -28,6 +28,8 @@ export function isCommentPlatform(v: unknown): v is CommentPlatform {
   return typeof v === "string" && (COMMENT_PLATFORMS as readonly string[]).includes(v);
 }
 
+export { COMMENT_COUNT } from "@/lib/comment-count";
+
 /** How many days back the Generate list reaches (same session: posted posts, last 7 days). */
 export const POST_LIST_DAYS = 7;
 /** The writer takes up to 30 sets a run; one press of Generate never queues more. */
@@ -93,6 +95,8 @@ export interface CommentSet {
   postUrl: string | null;
   postedOn: string | null;
   status: CommentSetStatus;
+  /** How many comments the set has (her reply not counted): chosen when Generate is pressed, 10 by default. */
+  target: number;
   /** Positions being rewritten right now; null when the whole set is. */
   regenerating: number[] | null;
   writerError: string | null;
@@ -180,6 +184,7 @@ interface RawSet {
   post_url: string | null;
   posting_date: string | null;
   status: CommentSetStatus;
+  comment_target: number | null;
   regenerate_positions: number[] | null;
   writer_error: string | null;
   writer_notes: string | null;
@@ -206,7 +211,7 @@ interface RawItem {
 }
 
 const SET_COLS =
-  "id,batch_id,platform,content_type,content_id,account_handle,username,post_url,posting_date,status," +
+  "id,batch_id,platform,content_type,content_id,account_handle,username,post_url,posting_date,status,comment_target," +
   "regenerate_positions,writer_error,writer_notes,order_status,order_id,order_premium,order_quantity,order_cost," +
   "ordered_at,ordered_by,created_at,updated_at";
 const ITEM_COLS = "position,kind,text,reply_to,source,source_text,status";
@@ -223,6 +228,7 @@ function toSet(r: RawSet): CommentSet {
     postUrl: r.post_url,
     postedOn: r.posting_date,
     status: r.status,
+    target: r.comment_target ?? 10,
     regenerating: r.status === "writing" ? r.regenerate_positions : null,
     writerError: r.writer_error,
     writerNotes: r.writer_notes,
@@ -291,10 +297,14 @@ export async function getCommentSet(setId: string): Promise<CommentSet | null> {
   return rows[0] ? (await withNames([toSet(rows[0])]))[0]! : null;
 }
 
-/** Every post that has comments, newest first: the main page's list. Held-back control posts are left out. */
+/**
+ * Every post that got comments from the Comment Generator, newest first: the
+ * main page's history. Sets the old hourly robot wrote (no batch) are left
+ * out (same session: the history is what was made with the tool).
+ */
 export async function getPastCommentSets(limit = 200): Promise<(CommentSet & { commentCount: number })[]> {
   const rows = await sbRest<(RawSet & { comment_set_items: { count: number }[] })[]>(
-    `comment_sets?select=${SET_COLS},comment_set_items(count)&status=neq.control&order=updated_at.desc&limit=${limit}`,
+    `comment_sets?select=${SET_COLS},comment_set_items(count)&batch_id=not.is.null&status=neq.control&order=updated_at.desc&limit=${limit}`,
   );
   return withNames(
     rows.map((r) => {
@@ -314,6 +324,8 @@ export interface PickedPost {
   contentType: string;
   contentId: string;
   postedAt: string;
+  /** How many comments to write, 5 to 30. */
+  count: number;
 }
 
 /** The comments that get ordered: every one except her own reply, in posting order. */

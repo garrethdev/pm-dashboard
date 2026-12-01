@@ -164,7 +164,7 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
               </div>
 
               {fullRewrite ? (
-                <WritingState />
+                <WritingState lines={set.target} />
               ) : set.status === "failed" ? (
                 <p className="text-sm break-words text-danger">{failedMessage(set.writerError)}</p>
               ) : (
@@ -247,14 +247,14 @@ function failedMessage(error: string | null): string {
   return first ? `Not written after three tries: ${first.slice(0, 160)}.` : "Not written after three tries.";
 }
 
-/** The card while its comments are being written: ten lines that shimmer in turn. */
-function WritingState() {
+/** The card while its comments are being written: a line per comment (up to 12) that shimmers in turn. */
+function WritingState({ lines }: { lines: number }) {
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
       <div className="flex items-center gap-2 text-sm text-text-muted">
         <Loader2 className="size-4 animate-spin text-accent" /> Writing comments from the source story
       </div>
-      {Array.from({ length: 10 }, (_, i) => (
+      {Array.from({ length: Math.min(lines, 12) }, (_, i) => (
         <div
           key={i}
           className="h-3.5 animate-pulse rounded-full bg-card-raised"

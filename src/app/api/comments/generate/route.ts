@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/api-auth";
-import { MAX_POSTS_PER_BATCH, isCommentPlatform, type PickedPost } from "@/lib/data/comments";
+import { COMMENT_COUNT, MAX_POSTS_PER_BATCH, isCommentPlatform, type PickedPost } from "@/lib/data/comments";
 import { requestCommentSets, wakeCommentWriter } from "@/lib/data/comment-writes";
 import { actingUserEmail, auditLog } from "@/lib/data/writes";
 
 /**
- * POST /api/comments/generate — `{ posts: PickedPost[] }` from the Generate
+ * POST /api/comments/generate — `{ posts, count }` from the Generate
  * window. Queues a comment set for each post under one new batch, wakes the
  * n8n writer, and returns `{ batchId }` for the batch page.
  */
@@ -13,7 +13,11 @@ export async function POST(req: Request) {
   const denied = await requireSession();
   if (denied) return denied;
 
-  const body = (await req.json().catch(() => null)) as { posts?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { posts?: unknown; count?: unknown } | null;
+  const count =
+    typeof body?.count === "number" && Number.isInteger(body.count)
+      ? Math.max(COMMENT_COUNT.min, Math.min(COMMENT_COUNT.max, body.count))
+      : COMMENT_COUNT.default;
   const raw = Array.isArray(body?.posts) ? body.posts : [];
   const posts: PickedPost[] = [];
   for (const p of raw as Record<string, unknown>[]) {
@@ -34,6 +38,7 @@ export async function POST(req: Request) {
       contentType,
       contentId,
       postedAt,
+      count,
     });
   }
   if (posts.length === 0) return NextResponse.json({ error: "Pick at least one post." }, { status: 400 });

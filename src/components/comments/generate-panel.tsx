@@ -6,13 +6,15 @@ import { ExternalLink, Loader2, SlidersHorizontal, Sparkle } from "@/components/
 import { DashCard } from "@/components/ui/card";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { SearchInput } from "@/components/ui/search-input";
+import { Stepper } from "@/components/ui/stepper";
 import { Dropdown } from "@/components/ui/dropdown";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { cycleSort, type SortDir } from "@/components/ui/sort-button";
 import { StatusPill } from "@/components/ui/pill";
 import { formatEtDate } from "@/lib/data/format";
+import { COMMENT_COUNT } from "@/lib/comment-count";
 import type { CommentPost } from "@/lib/data/comments";
-import { PhoneBadge, SortHeader, accountLabel, compact, contentTypeLabel } from "./shared";
+import { Modal, PhoneBadge, SortHeader, accountLabel, compact, contentTypeLabel } from "./shared";
 
 const MAX = 30;
 
@@ -44,6 +46,9 @@ export function GeneratePanel() {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>({ key: "date", dir: "desc" });
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // Pressing Generate asks how many comments first (10 unless changed).
+  const [asking, setAsking] = useState<CommentPost[] | null>(null);
+  const [count, setCount] = useState<number>(COMMENT_COUNT.default);
   const headerBox = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -109,7 +114,7 @@ export function GeneratePanel() {
       return next;
     });
 
-  const generate = async (list: CommentPost[]) => {
+  const generate = async (list: CommentPost[], n: number) => {
     if (!list.length || busy) return;
     setBusy(true);
     setError(null);
@@ -128,6 +133,7 @@ export function GeneratePanel() {
             contentId: p.contentId,
             postedAt: p.postedAt,
           })),
+          count: n,
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -143,7 +149,7 @@ export function GeneratePanel() {
   const sortBy = (k: SortKey) => setSort((s) => cycleSort(s, k));
 
   return (
-    <DashCard title="Generate custom comments">
+    <DashCard title="Look for a post">
       <div className="flex flex-wrap items-center gap-2">
         {/* One Filters button, as on Accounts and Reports. */}
         <Dropdown label="Filters" icon={<SlidersHorizontal className="size-3.5" />} badge={(platform ? 1 : 0) + (phone ? 1 : 0)}>
@@ -164,7 +170,7 @@ export function GeneratePanel() {
         <button
           type="button"
           disabled={!picked.size || busy}
-          onClick={() => generate(pickedPosts)}
+          onClick={() => setAsking(pickedPosts)}
           className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkle className="size-4" />}
@@ -266,7 +272,7 @@ export function GeneratePanel() {
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() => generate([p])}
+                          onClick={() => setAsking([p])}
                           className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium transition-colors hover:border-accent hover:text-accent disabled:opacity-40"
                         >
                           <Sparkle className="size-3.5" />
@@ -280,6 +286,43 @@ export function GeneratePanel() {
             </tbody>
           </table>
         </div>
+      )}
+      {asking && (
+        <Modal
+          title="How many comments?"
+          subtitle={asking.length === 1 ? accountLabel(asking[0].account, asking[0].displayName) : `${asking.length} posts`}
+          onClose={busy ? () => {} : () => setAsking(null)}
+          footer={
+            <div className="flex items-center justify-end gap-2">
+              <button type="button" disabled={busy} onClick={() => setAsking(null)} className="rounded-full px-4 py-2 text-sm text-text-muted hover:text-text-primary">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => generate(asking, count)}
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkle className="size-4" />}
+                Generate
+              </button>
+            </div>
+          }
+        >
+          <Stepper
+            label={asking.length === 1 ? "Comments for this post" : "Comments for each post"}
+            hint={
+              asking.some((p) => p.platform === "facebook") && count < 10
+                ? "Facebook orders need at least 10"
+                : undefined
+            }
+            hintTone="danger"
+            value={count}
+            onChange={setCount}
+            min={COMMENT_COUNT.min}
+            max={COMMENT_COUNT.max}
+          />
+        </Modal>
       )}
     </DashCard>
   );
