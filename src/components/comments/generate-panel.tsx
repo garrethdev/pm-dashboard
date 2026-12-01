@@ -262,7 +262,11 @@ export function GeneratePanel() {
                     <td className="py-3">
                       <p className="line-clamp-2 text-text-muted">{p.caption || "—"}</p>
                     </td>
-                    <td className="!px-1 py-3 whitespace-nowrap text-text-muted tnum">{formatEtDate(p.postedAt)}</td>
+                    <td className="!px-1 py-3 whitespace-nowrap text-text-muted tnum">
+                      {formatEtDate(p.postedAt)}
+                      {/* Handed out on the To-do, not posted yet: no link and no numbers until it goes out. */}
+                      {p.upcoming && <div className="text-[11px] text-accent">Upcoming</div>}
+                    </td>
                     <td className="!px-1 py-3 tnum">{compact(p.views)}</td>
                     <td className="!px-1 py-3 tnum">{compact(p.engagement)}</td>
                     <td className="!px-1 py-3 text-right whitespace-nowrap">

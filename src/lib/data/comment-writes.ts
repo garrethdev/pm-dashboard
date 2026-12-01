@@ -102,3 +102,21 @@ export async function recordCommentOrder(
     p_by: order.by,
   });
 }
+
+/**
+ * Saves the post link a person typed in the Buy window (2026-12-02), so the
+ * delivery check can find the comments and the set shows its post. Only fills
+ * an empty link; one already known is never overwritten.
+ */
+export async function saveCommentSetLink(setId: string, postUrl: string): Promise<void> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
+  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/comment_sets?id=eq.${setId}&post_url=is.null`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ post_url: postUrl, updated_at: new Date().toISOString() }),
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`supabase HTTP ${res.status} saving the post link`);
+}

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChatCircleDots, ExternalLink, Loader2, Sparkle, X } from "@/components/ui/icons";
+import { useRouter } from "next/navigation";
+import { ArrowRight, ChatCircleDots, ExternalLink, Loader2, ShoppingCart, Sparkle, X } from "@/components/ui/icons";
 import { CtaButton } from "@/components/ui/cta-button";
 import { DashCard } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +11,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { cycleSort, type SortDir } from "@/components/ui/sort-button";
 import { etDateTime } from "@/lib/data/format";
 import type { CommentSet } from "@/lib/data/comments";
+import { BuyModal } from "./buy-modal";
 import { GeneratePanel } from "./generate-panel";
 import { CommentRows, Modal, SortHeader, StatusChip, accountLabel, contentTypeLabel } from "./shared";
 
@@ -24,6 +26,9 @@ export type PastSet = CommentSet & { commentCount: number };
 export function CommentGeneratorView({ sets }: { sets: PastSet[] }) {
   const [generating, setGenerating] = useState(false);
   const [open, setOpen] = useState<PastSet | null>(null);
+  // Buy from the history (2026-12-02): mainly for a set written before its post went out, whose link is asked for in the window.
+  const [buying, setBuying] = useState<PastSet | null>(null);
+  const router = useRouter();
   const [dateDir, setDateDir] = useState<{ key: "date"; dir: SortDir } | null>({ key: "date", dir: "desc" });
 
   const history = useMemo(() => {
@@ -71,6 +76,7 @@ export function CommentGeneratorView({ sets }: { sets: PastSet[] }) {
                     <SortHeader label="Date" active={!!dateDir} dir={dateDir?.dir ?? "desc"} onClick={() => setDateDir((d) => cycleSort(d, "date"))} />
                   </th>
                   <th className="pb-2 font-medium">Status</th>
+                  <th className="w-24 pb-2" />
                 </tr>
               </thead>
               <tbody>
@@ -93,6 +99,20 @@ export function CommentGeneratorView({ sets }: { sets: PastSet[] }) {
                     <td className="py-3">
                       <StatusChip set={s} />
                     </td>
+                    <td className="py-3 text-right">
+                      {(s.status === "drafted" || s.status === "approved") && s.orderStatus === null && s.commentCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBuying(s);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium transition-colors hover:border-accent hover:text-accent"
+                        >
+                          <ShoppingCart className="size-3.5" /> Buy
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -102,6 +122,17 @@ export function CommentGeneratorView({ sets }: { sets: PastSet[] }) {
       </DashCard>
 
       {open && <SetModal summary={open} onClose={() => setOpen(null)} />}
+      {buying && (
+        <BuyModal
+          setId={buying.id}
+          account={buying.account ? accountLabel(buying.account, buying.accountName) : null}
+          onClose={() => setBuying(null)}
+          onBought={() => {
+            setBuying(null);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
