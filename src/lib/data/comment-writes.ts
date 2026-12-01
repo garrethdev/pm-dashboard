@@ -39,6 +39,7 @@ export async function requestCommentSets(posts: PickedPost[], by: string): Promi
       content_type: p.contentType,
       content_id: p.contentId,
       posted_at: p.postedAt,
+      count: p.count,
     })),
   });
   if (!batch) throw new Error("The batch was not created");
