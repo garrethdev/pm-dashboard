@@ -20,6 +20,30 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-02 — Comment Generator: upcoming posts, a 3-day list, and Buy from the history
+
+**Where it came from:** asked for in a session on 2026-12-02.
+
+**What changed:**
+- **The post list covers 3 days,** not 7.
+- **Upcoming posts can get comments too.** The list now also shows the posts
+  handed out on the To-do that have not gone out yet (queued, or scheduled
+  inside the app), marked Upcoming under their date, with no numbers. Their
+  comments can be written before the post goes out.
+- **Buy needs the post's link.** On a batch card, Buy on SocialFlared is
+  greyed out until the post has a link. A link added on the To-do once the
+  post is out is picked up on its own.
+- **Buy in Generation History.** Every written set that is not bought yet has
+  a Buy button there. It opens the same buy window; when the post has no link
+  yet, the window asks for it. The link must be from the set's own platform,
+  and it is saved with the set, so the delivery check can find the comments.
+
+**Confirmed live:** on the local page, 22 upcoming posts listed next to 38
+posted ones from the last 3 days. A 5-comment set was written for an
+upcoming post (SW-016 on ander_sonsophie14, Instagram): its buy window asked
+for the link, refused a TikTok link and an empty one, and showed the price.
+Nothing was bought.
+
 ## 2026-12-01 — Comment Generator: choose how many comments; history shows only the tool's sets
 
 **Where it came from:** asked for in a session on 2026-12-01, after the page

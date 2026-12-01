@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/api-auth";
-import { getCommentSet, isUuid, orderableComments } from "@/lib/data/comments";
-import { beginCommentOrder, recordCommentOrder } from "@/lib/data/comment-writes";
+import { getCommentSet, isUuid, linkPlatform, orderableComments } from "@/lib/data/comments";
+import { beginCommentOrder, recordCommentOrder, saveCommentSetLink } from "@/lib/data/comment-writes";
 import { actingUserEmail, auditLog } from "@/lib/data/writes";
 import { OrderRefused, getBalance, getServiceQuote, orderCost, placeCommentOrder } from "@/lib/socialflared";
 
@@ -11,7 +11,10 @@ import { OrderRefused, getBalance, getServiceQuote, orderCost, placeCommentOrder
  *
  * GET  /api/comments/order?setId=… — what the buy window shows: the service,
  *      the number of comments, the price with and without Premium, the wallet.
- * POST /api/comments/order — `{ setId, premium }` places the order.
+ * POST /api/comments/order — `{ setId, premium, postUrl? }` places the order.
+ *      A set made before its post went out has no link: the buy window asks
+ *      for it (2026-12-02), it must be a link on the set's own platform, and
+ *      it is saved on the set.
  *
  * The set is marked "placing" before SocialFlared is called, so a second click
  * or a second person cannot order the same comments twice. A clean refusal
@@ -51,7 +54,7 @@ export async function POST(req: Request) {
   const denied = await requireSession();
   if (denied) return denied;
 
-  const body = (await req.json().catch(() => null)) as { setId?: unknown; premium?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { setId?: unknown; premium?: unknown; postUrl?: unknown } | null;
   const setId = body?.setId;
   if (!isUuid(setId)) return NextResponse.json({ error: "No such comment set." }, { status: 404 });
   const premium = body?.premium === true;
@@ -65,7 +68,13 @@ export async function POST(req: Request) {
 
   const set = await getCommentSet(setId).catch(() => null);
   if (!set) return NextResponse.json({ error: "No such comment set." }, { status: 404 });
-  if (!set.postUrl) return NextResponse.json({ error: "This post has no link, so it cannot be ordered." }, { status: 400 });
+  const typed = typeof body?.postUrl === "string" ? body.postUrl.trim() : "";
+  const link = set.postUrl ?? (typed || null);
+  if (!link) return NextResponse.json({ error: "Add the post's link to buy its comments." }, { status: 400 });
+  if (!set.postUrl && linkPlatform(link) !== set.platform) {
+    const name = set.platform === "tiktok" ? "a TikTok" : set.platform === "facebook" ? "a Facebook" : "an Instagram";
+    return NextResponse.json({ error: `That is not ${name} post link.` }, { status: 400 });
+  }
   const comments = orderableComments(set);
 
   let quote;
@@ -88,7 +97,7 @@ export async function POST(req: Request) {
 
   let orderId: string;
   try {
-    orderId = await placeCommentOrder({ serviceId: quote.serviceId, link: set.postUrl, comments, premium });
+    orderId = await placeCommentOrder({ serviceId: quote.serviceId, link, comments, premium });
   } catch (err) {
     const message = err instanceof Error ? err.message : "SocialFlared could not be reached";
     if (err instanceof OrderRefused) {
@@ -103,6 +112,8 @@ export async function POST(req: Request) {
     );
   }
 
+  // A typed link is kept with the set, so the delivery check can find the comments.
+  if (!set.postUrl) await saveCommentSetLink(setId, link).catch(() => {});
   try {
     await recordCommentOrder(setId, { orderId, serviceId: quote.serviceId, premium, quantity: comments.length, cost, by });
   } catch {

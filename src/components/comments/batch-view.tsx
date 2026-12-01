@@ -209,7 +209,9 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
                     ) : null}
                     <button
                       type="button"
-                      disabled={!(set.status === "drafted" || set.status === "approved") || set.orderStatus !== null || pending}
+                      // Buying needs the post's link: an upcoming post is bought from Generation History once it is out.
+                      disabled={!(set.status === "drafted" || set.status === "approved") || set.orderStatus !== null || !set.postUrl || pending}
+                      title={!set.postUrl ? "Needs the post link" : undefined}
                       onClick={() => setBuying(set)}
                       className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
                     >

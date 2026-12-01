@@ -38,6 +38,8 @@ export function BuyModal({
   const [error, setError] = useState<string | null>(null);
   const [premium, setPremium] = useState(false);
   const [busy, setBusy] = useState(false);
+  // A set made before its post went out has no link yet: the window asks for it (2026-12-02).
+  const [link, setLink] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -65,7 +67,7 @@ export function BuyModal({
       const res = await fetch("/api/comments/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ setId, premium }),
+        body: JSON.stringify({ setId, premium, postUrl: quote?.postUrl ? undefined : link.trim() }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
@@ -89,7 +91,7 @@ export function BuyModal({
           <button
             type="button"
             onClick={buy}
-            disabled={!quote || busy || short || outOfRange || !quote.postUrl}
+            disabled={!quote || busy || short || outOfRange || (!quote.postUrl && !/^https?:\/\/\S+$/.test(link.trim()))}
             className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <ShoppingCart className="size-4" />}
@@ -138,7 +140,21 @@ export function BuyModal({
               SocialFlared takes {quote.minQuantity} to {quote.maxQuantity} comments here; this set has {quote.quantity}.
             </p>
           )}
-          {!quote.postUrl && <p className="text-sm text-danger">This post has no link, so it cannot be ordered.</p>}
+          {!quote.postUrl && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs text-text-muted">Post link</span>
+              <input
+                type="url"
+                inputMode="url"
+                autoFocus
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder="https://"
+                disabled={busy}
+                className="w-full rounded-nested border border-border bg-card-raised px-3 py-2 text-sm outline-none placeholder:text-text-placeholder focus:border-accent"
+              />
+            </label>
+          )}
         </div>
       )}
       {error && <p className="mt-3 rounded-nested bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}

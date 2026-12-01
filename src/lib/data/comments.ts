@@ -30,8 +30,8 @@ export function isCommentPlatform(v: unknown): v is CommentPlatform {
 
 export { COMMENT_COUNT } from "@/lib/comment-count";
 
-/** How many days back the Generate list reaches (same session: posted posts, last 7 days). */
-export const POST_LIST_DAYS = 7;
+/** How many days back the Generate list reaches (7 at first; 3 from 2026-12-02). */
+export const POST_LIST_DAYS = 3;
 /** The writer takes up to 30 sets a run; one press of Generate never queues more. */
 export const MAX_POSTS_PER_BATCH = 30;
 
@@ -58,6 +58,8 @@ export interface CommentPost {
   setId: string | null;
   setStatus: CommentSetStatus | null;
   setComments: number;
+  /** Not posted yet: handed out on the To-do and still waiting to go out. No link and no numbers. */
+  upcoming: boolean;
 }
 
 export type CommentSetStatus =
@@ -169,8 +171,95 @@ export async function getCommentPosts(days = POST_LIST_DAYS): Promise<CommentPos
         setId: r.set_id,
         setStatus: r.set_status,
         setComments: r.set_comments ?? 0,
+        upcoming: false,
       };
     });
+}
+
+/**
+ * The Generate list: the posts of the last few days with their numbers, and
+ * the posts handed out on the To-do that have not gone out yet (2026-12-02).
+ * An upcoming post has no link, so its comments can be written now and bought
+ * once the link is known.
+ */
+export async function getCommentPostList(): Promise<CommentPost[]> {
+  const [posted, upcoming] = await Promise.all([getCommentPosts(), getUpcomingPosts()]);
+  return [...upcoming, ...posted];
+}
+
+interface RawDelivery {
+  id: number;
+  content_type: string;
+  source_id: string;
+  account_id: string | number | null;
+  device_id: string | number | null;
+  due_at: string | null;
+  created_at: string;
+}
+
+const inList = (values: (string | number)[]) => `(${[...new Set(values)].map((v) => `"${String(v).replace(/"/g, "")}"`).join(",")})`;
+
+/** The To-do's posts still waiting to go out (queued, or scheduled inside the app), as Generate list rows. */
+async function getUpcomingPosts(): Promise<CommentPost[]> {
+  const deliveries = await sbRest<RawDelivery[]>(
+    "post_deliveries?select=id,content_type,source_id,account_id,device_id,due_at,created_at" +
+      "&status=in.(queued,scheduled)&post_url=is.null&order=due_at.asc.nullslast",
+  );
+  if (!deliveries.length) return [];
+  const accountIds = deliveries.map((d) => d.account_id).filter((v): v is string | number => v !== null);
+  const deviceIds = deliveries.map((d) => d.device_id).filter((v): v is string | number => v !== null);
+  const contentIds = deliveries.map((d) => d.source_id);
+  // Only the columns needed: `accounts` also holds passwords and tokens.
+  const [accounts, devices, unified, sets] = await Promise.all([
+    accountIds.length
+      ? sbRest<{ id: string | number; username: string | null; display_name: string | null; platform: string | null; geelark_profile: string | null }[]>(
+          `accounts?select=id,username,display_name,platform,geelark_profile&id=in.${inList(accountIds)}`,
+        )
+      : Promise.resolve([]),
+    deviceIds.length ? sbRest<{ id: string | number; name: string | null }[]>(`devices?select=id,name&id=in.${inList(deviceIds)}`) : Promise.resolve([]),
+    sbRest<{ content_id: string; platform: string | null; caption: string | null }[]>(
+      `unified_posts?select=content_id,platform,caption&content_id=in.${inList(contentIds)}`,
+    ),
+    sbRest<{ id: string; content_type: string; content_id: string; platform: string; status: CommentSetStatus; comment_set_items: { count: number }[] }[]>(
+      `comment_sets?select=id,content_type,content_id,platform,status,comment_set_items(count)&content_id=in.${inList(contentIds)}`,
+    ),
+  ]);
+  const accountBy = new Map(accounts.map((a) => [String(a.id), a]));
+  const deviceBy = new Map(devices.map((d) => [String(d.id), d.name]));
+  const out: CommentPost[] = [];
+  for (const d of deliveries) {
+    const a = d.account_id !== null ? accountBy.get(String(d.account_id)) : undefined;
+    const platform = (a?.platform ?? "").toLowerCase();
+    if (!a?.username || !isCommentPlatform(platform)) continue;
+    const caption =
+      unified.find((u) => u.content_id === d.source_id && (u.platform ?? "").toLowerCase() === platform)?.caption ??
+      unified.find((u) => u.content_id === d.source_id)?.caption ??
+      null;
+    const set = sets.find((x) => x.content_type === d.content_type && x.content_id === d.source_id && x.platform === platform);
+    out.push({
+      platform,
+      postId: `delivery-${d.id}`,
+      postUrl: null,
+      postedAt: d.due_at ?? d.created_at,
+      account: a.username,
+      displayName: a.display_name,
+      geelarkProfile: a.geelark_profile,
+      phone: d.device_id !== null ? (deviceBy.get(String(d.device_id)) ?? null) : null,
+      contentType: d.content_type,
+      contentId: d.source_id,
+      caption,
+      views: null,
+      engagement: null,
+      likes: null,
+      comments: null,
+      shares: null,
+      setId: set?.id ?? null,
+      setStatus: set?.status ?? null,
+      setComments: set?.comment_set_items?.[0]?.count ?? 0,
+      upcoming: true,
+    });
+  }
+  return out;
 }
 
 interface RawSet {
@@ -270,10 +359,51 @@ async function accountNames(): Promise<Map<string, string>> {
   return out;
 }
 
+/** The platform a post link belongs to, from its address. */
+export function linkPlatform(url: string): CommentPlatform | null {
+  const host = (() => {
+    try {
+      return new URL(url).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  })();
+  if (/(^|\.)instagram\.com$/.test(host)) return "instagram";
+  if (/(^|\.)tiktok\.com$/.test(host)) return "tiktok";
+  if (/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/.test(host)) return "facebook";
+  return null;
+}
+
+/**
+ * A set made before its post went out has no link. Once someone adds the link
+ * on the To-do (post_deliveries.post_url), the set uses it, so Buy needs no
+ * typing (2026-12-02). Matched by content and by the link's platform.
+ */
+async function todoLinks(sets: CommentSet[]): Promise<Map<string, string>> {
+  const missing = sets.filter((s) => !s.postUrl);
+  const out = new Map<string, string>();
+  if (!missing.length) return out;
+  const rows = await sbRest<{ content_type: string; source_id: string; post_url: string }[]>(
+    `post_deliveries?select=content_type,source_id,post_url&post_url=not.is.null&source_id=in.${inList(missing.map((s) => s.contentId))}&order=updated_at.desc`,
+  );
+  for (const s of missing) {
+    const hit = rows.find((r) => r.content_type === s.contentType && r.source_id === s.contentId && linkPlatform(r.post_url) === s.platform);
+    if (hit) out.set(s.id, hit.post_url);
+  }
+  return out;
+}
+
 async function withNames<T extends CommentSet>(sets: T[]): Promise<T[]> {
   if (!sets.length) return sets;
-  const names = await accountNames().catch(() => new Map<string, string>());
-  return sets.map((s) => ({ ...s, accountName: s.account ? (names.get(`${s.platform}:${s.account.toLowerCase()}`) ?? null) : null }));
+  const [names, links] = await Promise.all([
+    accountNames().catch(() => new Map<string, string>()),
+    todoLinks(sets).catch(() => new Map<string, string>()),
+  ]);
+  return sets.map((s) => ({
+    ...s,
+    accountName: s.account ? (names.get(`${s.platform}:${s.account.toLowerCase()}`) ?? null) : null,
+    postUrl: s.postUrl ?? links.get(s.id) ?? null,
+  }));
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
