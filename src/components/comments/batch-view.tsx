@@ -77,6 +77,32 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
   };
 
   /** Cancel a set being written, or discard a written one. A removed set leaves the page. */
+  // A post can be out before anyone adds its link on the To-do: the card takes the link itself (2026-12-02).
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const addLink = async (setId: string) => {
+    setPending(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/comments/link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setId, postUrl: (links[setId] ?? "").trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      setLinks((cur) => {
+        const next = { ...cur };
+        delete next[setId];
+        return next;
+      });
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The link could not be saved");
+    } finally {
+      setPending(false);
+    }
+  };
+
   const act = async (what: "cancel" | "discard", setId: string) => {
     setPending(true);
     setError(null);
@@ -176,6 +202,32 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
                   rewriting={set.regenerating}
                   disabled={pending}
                 />
+              )}
+
+              {(set.status === "drafted" || set.status === "approved") && set.orderStatus === null && !set.postUrl && (
+                <div className="mt-auto flex items-center gap-2">
+                  <input
+                    type="url"
+                    inputMode="url"
+                    aria-label="Post link"
+                    value={links[set.id] ?? ""}
+                    onChange={(e) => setLinks((cur) => ({ ...cur, [set.id]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (links[set.id] ?? "").trim()) void addLink(set.id);
+                    }}
+                    placeholder="Post link"
+                    disabled={pending}
+                    className="min-w-0 flex-1 rounded-full border border-border bg-card-raised px-3 py-1.5 text-sm outline-none placeholder:text-text-placeholder focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    disabled={pending || !(links[set.id] ?? "").trim()}
+                    onClick={() => addLink(set.id)}
+                    className={OUTLINE_BUTTON}
+                  >
+                    Add link
+                  </button>
+                </div>
               )}
 
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
