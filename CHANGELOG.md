@@ -20,6 +20,117 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-01 — Comment Generator page
+
+**Where it came from:** asked for in a session on 2026-12-01. Comment sets were
+written every hour by a robot for a few picked accounts, and ordered by hand.
+Now anyone on the dashboard picks posts, gets custom comments for them and buys
+them from the same page. Garreth agreed to buying through SocialFlared from the
+dashboard, which replaces his 2026-11-28 decision to order by hand only; there
+is no approval step.
+
+**What changed:**
+- **New page, Content → Comment Generator.** A Generate Custom Comments
+  button on top, and Generation History below: every post that has
+  comments, with a date column that sorts. Clicking a row opens its comments.
+- **Generate section:** the button opens a section above Generation History
+  (and turns into a grey Cancel while it is open) listing every post from the
+  last 7 days on Instagram, TikTok and Facebook: account, content type, the
+  start of the caption, date, views and engagement, in even columns. Platform
+  and phone are dropdowns, accounts are found by searching the handle or the
+  account's name, and the Date, Views and Engagement labels sort high to low
+  and back. Generate one post from its row, or tick several (up to 30); the
+  tick box in the header ticks the posts shown and, clicked again, clears them.
+  Each account shows its phone as a numbered circle beside the platform icon.
+  Facebook accounts show their name (their handle is a profile number), here,
+  in Generation History and on the batch page.
+- **Batch page:** a card per post that fills in as the comments are written,
+  with a moving placeholder while it waits. Every comment has a copy button
+  and says whether it was copied, reworded or written. Regenerate one comment,
+  ticked ones, a whole card or the whole batch. While a card is being written
+  it has Cancel; once written, Discard and Regenerate sit beside the buy
+  button. Cancelling a regenerate keeps the comments from before; cancelling
+  or discarding a new card removes it.
+- **Buy on SocialFlared** under each card: a window with the Premium switch,
+  the price both ways and the wallet balance, then Buy. A set can only be
+  bought once; if SocialFlared does not answer clearly, the set stays marked
+  as being bought so nobody orders it twice.
+- **The hourly robot is off,** and so is its test of holding every second post
+  back with no comments (same session). The n8n writer now runs only when the
+  dashboard asks.
+- **Claude can read it too:** the read-only Claude connection (MCP) gets a
+  `pm_comments` tool for the history and one batch's comments.
+- Database: migrations `comment_generator` and
+  `comment_generator_cancel_discard`. n8n: `[Comments] Set Writer` gets
+  a wake-up link in place of its hourly schedule. Two new settings:
+  `N8N_COMMENT_WRITER_URL` and `SOCIALFLARED_API_KEY`.
+
+- **At least 6 of 10 from real comments.** When a post's source story has
+  15 or more usable real comments, the writer must copy or reword at least 6
+  of them, and its check refuses a set that falls short (same session: the
+  first real set used only 3 of the 30 it was offered).
+
+**Confirmed live:** on 2026-12-01 a set for SW-004 (sar.ahkellerxo) was
+written end to end from the page: 46 real comments found, 1 copied, 2
+reworded, 7 written, before the 6-real rule (which was then checked on sample
+data only). Cancel was tried on a set mid-run and it stayed gone. The first
+tries failed because the AI writing service (OpenRouter) was out of credit;
+the page now says so in a sentence. Not yet tried: Buy (nothing has been
+bought from the page), Discard on a written set, and the live site, which
+needs the two new settings in Vercel.
+
+## 2026-12-01 — Sidebar: Dark mode, Settings and Logout stay at the bottom
+
+**Where it came from:** asked for in a session on 2026-12-01, while looking at
+the dashboard locally. On a short screen the whole sidebar scrolled as one, so
+Dark mode, Settings and Logout scrolled away with the menu.
+
+**What changed:** only the page groups (Pipeline, Content and the rest) scroll
+now. The logo row at the top and the Dark mode / Settings / Logout block at the
+bottom stay where they are, on a computer and in the phone menu alike.
+
+**Checked:** in headless Chrome (not Safari) at a short and a tall window: on
+the short one the menu cuts off and scrolls under a fixed bottom block; on the
+tall one the sidebar looks as before. Not yet looked at on a phone.
+
+## 2026-12-01 — Comment sets are built from real comments, 10 a post
+
+**Where it came from:** asked for in a session on 2026-12-01, before the
+Comment Builder dashboard page is built. The comments we order should come
+from what real women said under the original story each post was made from,
+not be made up. Until now the writer read real comments only for stories that
+came from a TikTok comment, and it was told never to reuse their words.
+
+**What changed:**
+- **Every kind of source story is read now:** a TikTok video or a comment under
+  one, a Reddit post or a comment under one, an Instagram post. Stories that
+  already have 15 or more comments saved by the Story Research Agent are not
+  read again. This costs about 1 to 2 ScrapeCreators credits a post (approved
+  in the same session).
+- **Real comments come first.** Each comment is a real one copied word for
+  word when it fits under our post, a real one reworded a little when that makes
+  it fit (no "OP", "NTA" or Reddit talk), or written in the same voice only when
+  nothing fits. Real comments that name a product, diet or weight are never
+  offered.
+- **10 comments a post instead of 5,** plus her reply: two quick reactions, one
+  about a moment in the story, two "me too", two answers to the question in
+  her caption, one question to her, and one or two that argue with her. At
+  $0.285 each on Instagram that is about $2.85 a post (Garreth approved 5 a
+  post on 11-28; this doubles it).
+- **Every comment says where it came from** (copied, reworded or written) and
+  keeps the real comment it came from, so the dashboard page can show it. The
+  check corrects a wrong label and refuses any comment that still mentions
+  another site.
+- **No repeats across accounts:** a real comment used on one post is never
+  offered for another post made from the same story.
+- Database: migration `comment_sets_real_comments`. n8n: `[Comments] Set
+  Writer`, published 2026-12-01.
+
+**Confirmed so far:** the migration is applied and reads back right (both new
+columns, function open to the service key only). The writer was first run on
+a real post later the same day, through the Comment Generator page (see that
+entry). The 7 sets written earlier keep their 5 comments.
+
 ## 2026-12-01 — Robot updates: an installed update's title is no longer blue
 
 **Where it came from:** Garreth, 2026-12-01. Once the Air reported the 27

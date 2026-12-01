@@ -102,6 +102,7 @@ import {
   Power as PhPower,
   UserSwitch as PhUserSwitch,
   ChatCircleDots as PhChatCircleDots,
+  ShoppingCart as PhShoppingCart,
 } from "@phosphor-icons/react/ssr";
 import type { Icon as PhIcon, IconWeight } from "@phosphor-icons/react/lib";
 
@@ -289,3 +290,5 @@ export const Hourglass = icon(PhHourglass, "Hourglass");
 export const Power = icon(PhPower, "Power");
 export const UserSwitch = icon(PhUserSwitch, "UserSwitch");
 export const ChatCircleDots = icon(PhChatCircleDots, "ChatCircleDots");
+// Buying comments on SocialFlared (Comment Generator, 2026-12-01).
+export const ShoppingCart = icon(PhShoppingCart, "ShoppingCart");

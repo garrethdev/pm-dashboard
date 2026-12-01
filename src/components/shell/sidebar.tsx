@@ -29,6 +29,7 @@ import {
   PaintBrush,
   TrendUp,
   BookOpen,
+  ChatCircleDots,
 } from "@/components/ui/icons";
 import { SidebarToggleIcon } from "@/components/ui/sidebar-toggle-icon";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
@@ -92,6 +93,8 @@ const DASHBOARD_NAV: NavConfig = {
       label: "Content",
       items: [
         { label: "Generate", href: "/generate", icon: Sparkle, isActive: under("/generate") },
+        // Custom comments for posted posts, built from the real comments under each post's source story, bought on SocialFlared (2026-12-01).
+        { label: "Comment Generator", href: "/comment-generator", icon: ChatCircleDots, isActive: under("/comment-generator") },
         // Breakout slideshows to copy, and why they work. Its own page, not a part of the Carousel Generator (Garreth, 2026-11-01).
         { label: "Trends", href: "/trends", icon: TrendUp, isActive: under("/trends") },
         { label: "Content calendar", href: "/content-calendar", icon: CalendarDots, isActive: under("/content-calendar") },
@@ -489,12 +492,15 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* The nav scrolls, not the drawer, so the close button stays put.
-          `min-h-0` is what bounds it — a flex child defaults to its content
-          height and would simply overflow `h-dvh` instead of scrolling.
-          `overscroll-contain` stops the phone handing the gesture to the page
-          underneath once the list hits its end. */}
-      <nav className="nav-drawer-scroll no-scrollbar mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain md:overflow-visible">
+      {/* Only the page groups scroll. The brand row above and the Dark mode /
+          Settings / Logout block below stay put, on desktop and phone alike
+          (asked for on 2026-12-01: the bottom block used to scroll away with
+          the menu). `min-h-0` is what bounds the scrolling part — a flex child
+          defaults to its content height and would simply overflow the rail
+          instead of scrolling. `overscroll-contain` stops the phone handing the
+          gesture to the page underneath once the list hits its end. */}
+      <nav className="mt-3 flex min-h-0 flex-1 flex-col">
+        <div className="nav-drawer-scroll no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {/* The way out of a section with its own menu. Above the groups and
             outside the pill's list: it is never the page you are on. */}
         {back && (
@@ -565,8 +571,9 @@ export function Sidebar({
             );
           })}
         </div>
+        </div>
 
-        <div className="mt-auto flex flex-col gap-0.5 border-t border-border pt-3">
+        <div className="mt-3 flex shrink-0 flex-col gap-0.5 border-t border-border pt-3">
           {collapsed ? (
             <div className="flex justify-center">
               <ThemeToggle collapsed />
