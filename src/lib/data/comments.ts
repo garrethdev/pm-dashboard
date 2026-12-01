@@ -18,6 +18,7 @@
  */
 
 import { sbRest, sbRpc } from "@/lib/data/supabase";
+import { postLinkKey } from "@/lib/post-link";
 
 import type { AnalyticsPlatform } from "@/lib/platform";
 
@@ -183,8 +184,12 @@ export async function getCommentPosts(days = POST_LIST_DAYS): Promise<CommentPos
  * once the link is known.
  */
 export async function getCommentPostList(): Promise<CommentPost[]> {
-  const [posted, upcoming] = await Promise.all([getCommentPosts(), getUpcomingPosts()]);
-  return [...upcoming, ...posted];
+  const [posted, fromTodo] = await Promise.all([getCommentPosts(), getTodoPosts()]);
+  // A post that is out and linked on the To-do but not read by the analytics yet is listed from the To-do,
+  // with no numbers, so a pasted link still finds it (2026-12-02). Once the analytics has it, that row wins.
+  const known = new Set(posted.map((p) => postLinkKey(p.postUrl)).filter(Boolean));
+  const todo = fromTodo.filter((p) => p.upcoming || !known.has(postLinkKey(p.postUrl)));
+  return [...todo, ...posted];
 }
 
 interface RawDelivery {
@@ -193,17 +198,26 @@ interface RawDelivery {
   source_id: string;
   account_id: string | number | null;
   device_id: string | number | null;
+  status: string;
+  post_url: string | null;
   due_at: string | null;
+  done_at: string | null;
   created_at: string;
 }
 
 const inList = (values: (string | number)[]) => `(${[...new Set(values)].map((v) => `"${String(v).replace(/"/g, "")}"`).join(",")})`;
 
-/** The To-do's posts still waiting to go out (queued, or scheduled inside the app), as Generate list rows. */
-async function getUpcomingPosts(): Promise<CommentPost[]> {
+/**
+ * Generate list rows from the To-do: posts still waiting to go out (queued, or
+ * scheduled inside the app), and posts marked posted with their link in the
+ * last few days, which the analytics may not have read yet.
+ */
+async function getTodoPosts(): Promise<CommentPost[]> {
+  const since = new Date(Date.now() - POST_LIST_DAYS * 86_400_000).toISOString();
   const deliveries = await sbRest<RawDelivery[]>(
-    "post_deliveries?select=id,content_type,source_id,account_id,device_id,due_at,created_at" +
-      "&status=in.(queued,scheduled)&post_url=is.null&order=due_at.asc.nullslast",
+    "post_deliveries?select=id,content_type,source_id,account_id,device_id,status,post_url,due_at,done_at,created_at" +
+      `&or=(and(status.in.(queued,scheduled),post_url.is.null),and(status.eq.posted,post_url.not.is.null,done_at.gte.${since}))` +
+      "&order=due_at.asc.nullslast",
   );
   if (!deliveries.length) return [];
   const accountIds = deliveries.map((d) => d.account_id).filter((v): v is string | number => v !== null);
@@ -236,11 +250,15 @@ async function getUpcomingPosts(): Promise<CommentPost[]> {
       unified.find((u) => u.content_id === d.source_id)?.caption ??
       null;
     const set = sets.find((x) => x.content_type === d.content_type && x.content_id === d.source_id && x.platform === platform);
+    const isUpcoming = d.status !== "posted";
+    // The link must be this account's platform; a stray link is left off rather than shown on the wrong post.
+    const link = !isUpcoming && d.post_url && linkPlatform(d.post_url) === platform ? d.post_url : null;
+    if (!isUpcoming && !link) continue;
     out.push({
       platform,
       postId: `delivery-${d.id}`,
-      postUrl: null,
-      postedAt: d.due_at ?? d.created_at,
+      postUrl: link,
+      postedAt: (isUpcoming ? d.due_at : d.done_at) ?? d.created_at,
       account: a.username,
       displayName: a.display_name,
       geelarkProfile: a.geelark_profile,
@@ -256,7 +274,7 @@ async function getUpcomingPosts(): Promise<CommentPost[]> {
       setId: set?.id ?? null,
       setStatus: set?.status ?? null,
       setComments: set?.comment_set_items?.[0]?.count ?? 0,
-      upcoming: true,
+      upcoming: isUpcoming,
     });
   }
   return out;

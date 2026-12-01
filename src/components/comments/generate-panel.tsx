@@ -13,6 +13,7 @@ import { cycleSort, type SortDir } from "@/components/ui/sort-button";
 import { StatusPill } from "@/components/ui/pill";
 import { formatEtDate } from "@/lib/data/format";
 import { COMMENT_COUNT } from "@/lib/comment-count";
+import { looksLikeLink, postLinkKey } from "@/lib/post-link";
 import type { CommentPost } from "@/lib/data/comments";
 import { Modal, PhoneBadge, SortHeader, accountLabel, compact, contentTypeLabel } from "./shared";
 
@@ -69,12 +70,14 @@ export function GeneratePanel() {
   const phones = useMemo(() => [...new Set((posts ?? []).map((p) => p.phone).filter((v): v is string => !!v))].sort(), [posts]);
 
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase().replace(/^@/, "");
+    // A pasted post link finds that post (2026-12-02); anything else searches the handle and the account's name.
+    const linkKey = looksLikeLink(search) ? postLinkKey(search) : null;
+    const q = linkKey ? "" : search.trim().toLowerCase().replace(/^@/, "");
     let list = (posts ?? []).filter(
       (p) =>
         (!platform || p.platform === platform) &&
         (!phone || p.phone === phone) &&
-        (!q || p.account.toLowerCase().includes(q) || (p.displayName ?? "").toLowerCase().includes(q)),
+        (linkKey ? postLinkKey(p.postUrl) === linkKey : !q || p.account.toLowerCase().includes(q) || (p.displayName ?? "").toLowerCase().includes(q)),
     );
     if (sort) {
       const v = (p: CommentPost) =>
@@ -166,7 +169,7 @@ export function GeneratePanel() {
             </div>
           )}
         </Dropdown>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search accounts" className="min-w-48 flex-1" />
+        <SearchInput value={search} onChange={setSearch} placeholder="Search accounts or paste a post link" className="min-w-48 flex-1" />
         <button
           type="button"
           disabled={!picked.size || busy}
@@ -185,7 +188,9 @@ export function GeneratePanel() {
           <Loader2 className="size-4 animate-spin" /> Loading posts
         </div>
       ) : rows.length === 0 ? (
-        <p className="py-16 text-center text-sm text-text-muted">No posts match.</p>
+        <p className="py-16 text-center text-sm text-text-muted">
+          {looksLikeLink(search) ? "No post with that link in the last 3 days or on the To-do." : "No posts match."}
+        </p>
       ) : (
         <div className="mt-5 max-h-[560px] overflow-auto">
           <table className="w-full min-w-[860px] table-fixed text-sm [&_td]:px-2 [&_th]:px-2">
