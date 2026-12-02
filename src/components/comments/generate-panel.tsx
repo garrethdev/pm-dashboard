@@ -67,6 +67,29 @@ export function GeneratePanel() {
     return () => controller.abort();
   }, []);
 
+  // A pasted link that is not in the list is looked up live (2026-12-02): Instagram posts arrive only when
+  // the Analysis Engine runs, so a fresh one can be missing. One lookup per link, kept for the visit.
+  const [lookups, setLookups] = useState<Record<string, { state: "loading" } | { state: "error"; message: string } | { state: "done" }>>({});
+  const pastedKey = looksLikeLink(search) ? postLinkKey(search) : null;
+  const onSearch = (value: string) => {
+    setSearch(value);
+    const k = looksLikeLink(value) ? postLinkKey(value) : null;
+    if (!posts || !k || lookups[k] || posts.some((p) => postLinkKey(p.postUrl) === k)) return;
+    setLookups((cur) => ({ ...cur, [k]: { state: "loading" } }));
+    fetch(`/api/comments/lookup?url=${encodeURIComponent(value.trim())}`, { cache: "no-store" })
+      .then(async (res) => {
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+        const found = body.post as CommentPost;
+        setPosts((cur) => (cur && !cur.some((p) => key(p) === key(found)) ? [found, ...cur] : cur));
+        setLookups((cur) => ({ ...cur, [k]: { state: "done" } }));
+      })
+      .catch((err: unknown) => {
+        setLookups((cur) => ({ ...cur, [k]: { state: "error", message: err instanceof Error ? err.message : "The post could not be looked up" } }));
+      });
+  };
+  const lookup = pastedKey ? lookups[pastedKey] : undefined;
+
   const phones = useMemo(() => [...new Set((posts ?? []).map((p) => p.phone).filter((v): v is string => !!v))].sort(), [posts]);
 
   const rows = useMemo(() => {
@@ -169,7 +192,7 @@ export function GeneratePanel() {
             </div>
           )}
         </Dropdown>
-        <SearchInput value={search} onChange={setSearch} placeholder="Search accounts or paste a post link" className="min-w-48 flex-1" />
+        <SearchInput value={search} onChange={onSearch} placeholder="Search accounts or paste a post link" className="min-w-48 flex-1" />
         <button
           type="button"
           disabled={!picked.size || busy}
@@ -188,9 +211,15 @@ export function GeneratePanel() {
           <Loader2 className="size-4 animate-spin" /> Loading posts
         </div>
       ) : rows.length === 0 ? (
-        <p className="py-16 text-center text-sm text-text-muted">
-          {looksLikeLink(search) ? "No post with that link in the last 3 days or on the To-do." : "No posts match."}
-        </p>
+        lookup?.state === "loading" ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-text-muted">
+            <Loader2 className="size-4 animate-spin" /> Looking up this post
+          </div>
+        ) : (
+          <p className="py-16 text-center text-sm text-text-muted">
+            {lookup?.state === "error" ? lookup.message : looksLikeLink(search) ? "No post with that link." : "No posts match."}
+          </p>
+        )
       ) : (
         <div className="mt-5 max-h-[560px] overflow-auto">
           <table className="w-full min-w-[860px] table-fixed text-sm [&_td]:px-2 [&_th]:px-2">

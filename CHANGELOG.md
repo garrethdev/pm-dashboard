@@ -20,6 +20,30 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-02 — Comment Generator: a pasted link the dashboard does not know yet is looked up live
+
+**Where it came from:** seen on 2026-12-02. nikki_wilsonxoxo's reel (SW-031,
+258k views) could not be picked: Instagram posts reach the dashboard only
+when the Analysis Engine in n8n runs, on Sunday, Monday, Wednesday and
+Friday mornings, and this one went up on Monday after that run. The engine
+was run by hand that day to bring it in (21 Instagram posts arrived). The fix
+below was chosen over running the engine every day (which shrinks the gap
+but does not close it).
+
+**What changed:** when a pasted Instagram or TikTok link is not in the list,
+the page reads the post live (1 ScrapeCreators credit), checks it is one of
+our accounts, matches it to the scheduled post it was made from by its
+caption, and adds it to the list with its live views and engagement, ready
+to Generate. This also works for posts older than 3 days. It says why when it
+can't: not one of our accounts, a private or missing post, or a post that
+matches none of our scheduled posts. Facebook links are not looked up: their
+robot brings them in every day.
+
+**Confirmed live:** on the local page, the 258k reel, an older trina_triumphs
+reel and a kathy.spd TikTok from Nov 24 were each looked up and matched to
+their content (SW-031, SW-005, J3-068). The TikTok was pasted on screen and
+appeared as a row with its numbers.
+
 ## 2026-12-02 — Inventory: plan for new accounts from the Buffer menu
 
 **Where it came from:** Garreth asked to bring back the old "Simulate new
