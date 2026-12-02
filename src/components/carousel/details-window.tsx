@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Btn, compact, post, shortDate, useJson } from "@/components/carousel/kit";
 import { Bookmark, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Loader2, ThumbsDown, ThumbsUp, X } from "@/components/ui/icons";
+import { FIT_TEXT } from "@/lib/trends/handler-fit-text";
 import { thumbUrl } from "@/lib/carousel/thumb";
 import { cn } from "@/lib/utils";
 import type { Reference, ReferenceAnalysis } from "@/server/carousel/repo/types";
@@ -88,6 +89,10 @@ export function DetailsWindow({ id, onClose, onChanged, startSlide = 0 }: { id: 
         {r && a && (
           <>
             <div className="relative flex shrink-0 items-center justify-center bg-bg md:w-[420px]">
+              {r.video ? (
+                // A Handler video plays in TikTok's own player (2026-12-02).
+                <iframe src={r.video.embed} title={`TikTok by ${r.handle ?? "unknown"}`} allow="autoplay; encrypted-media; fullscreen" className="aspect-[9/16] w-full max-w-[325px] border-0 bg-black md:my-4 md:rounded-xl" />
+              ) : (
               <div className="relative aspect-[4/5] w-full max-w-[360px] overflow-hidden bg-card-sunken md:my-4 md:rounded-xl">
                 {/* A large resized copy rather than the original (2026-10-27); one slide at a time, as before. */}
                 {cur?.media ? <span className="block h-full w-full bg-cover bg-center" style={{ backgroundImage: `url("${thumbUrl(cur.media, 1080)}")` }} role="img" aria-label={`Slide ${slide + 1}`} /> : <div className="flex h-full items-center justify-center text-xs text-text-muted">Image gone</div>}
@@ -100,6 +105,7 @@ export function DetailsWindow({ id, onClose, onChanged, startSlide = 0 }: { id: 
                   </>
                 )}
               </div>
+              )}
             </div>
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex flex-col gap-1 px-5 pt-4 pr-14">
@@ -125,9 +131,25 @@ export function DetailsWindow({ id, onClose, onChanged, startSlide = 0 }: { id: 
                     <dl className="grid grid-cols-[100px_1fr] gap-y-1.5 text-sm">
                       <dt className="text-text-muted">Posted</dt><dd>{r.publishedAt ? shortDate(r.publishedAt) : "Unknown"}</dd>
                       <dt className="text-text-muted">Platform</dt><dd className="capitalize">{r.platform}</dd>
-                      <dt className="text-text-muted">Slides</dt><dd className="tnum">{slides.length}</dd>
+                      {r.video ? <><dt className="text-text-muted">Format</dt><dd>Video</dd></> : <><dt className="text-text-muted">Slides</dt><dd className="tnum">{slides.length}</dd></>}
                     </dl>
                     {r.hook && <p className="whitespace-pre-wrap text-text-muted">{r.hook}</p>}
+                    {r.handler && (
+                      <div className="flex flex-col gap-2 rounded-nested border border-border bg-card-sunken p-3">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-full bg-pill-bg px-2 py-0.5 font-medium text-text-primary">{FIT_TEXT[r.handler.fit]}</span>
+                          <span className="text-text-muted tnum">{r.handler.fitScore} / 100</span>
+                          {r.handler.outlier && <span className="text-text-muted tnum">· {Math.round(r.handler.outlier)}× usual views</span>}
+                          {r.handler.pullStars && <span className="text-text-muted tnum">· pull {r.handler.pullStars}/5</span>}
+                        </div>
+                        {r.handler.fitReasons.length > 0 && <ul className="list-disc pl-5 text-xs text-text-muted">{r.handler.fitReasons.map((x) => <li key={x}>{x}</li>)}</ul>}
+                        {r.handler.note && <p className="text-xs text-text-muted"><b className="font-medium text-text-primary">Handler:</b> {r.handler.note}</p>}
+                        <div className="flex flex-wrap gap-3 text-xs">
+                          {r.handler.handlerUrl && <a href={r.handler.handlerUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-text-muted hover:text-text-primary">Open in Handler <ExternalLink className="size-3" /></a>}
+                          {r.handler.weeklyPostUrl && <a href={r.handler.weeklyPostUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-text-muted hover:text-text-primary">Weekly post on X <ExternalLink className="size-3" /></a>}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
                 {tab === "analysis" && (

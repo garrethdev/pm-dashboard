@@ -25,6 +25,8 @@ const OPEN: { prefix: string; token: RegExp }[] = [
   { prefix: "content-tags/run", token: /requireSchedulerToken\(|requireBearerToken\(/ },
   { prefix: "screen-readings/run", token: /requireSchedulerToken\(|requireBearerToken\(/ },
   { prefix: "follow-creators/refresh", token: /requireSchedulerToken\(/ },
+  // The n8n robot "Trends: Handler picks" (2026-12-02).
+  { prefix: "carousel-generator/trends/handler-picks/robot/", token: /requireSchedulerToken\(/ },
   // The read-only MCP server Claude connects to (2026-11-26): a personal token.
   { prefix: "mcp", token: /authenticateMcp\(/ },
 ];

@@ -16,16 +16,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DetailsWindow } from "@/components/carousel/details-window";
 import { Btn, Pill, compact, post, shortDate, useJson } from "@/components/carousel/kit";
 import { TrendsSearch } from "@/components/trends/trends-search";
-import { BookOpen, Bookmark, Check, ChevronLeft, ChevronRight, EnvelopeSimple, LayoutList, Loader2, PaintBrush, Rows, ThumbsDown, ThumbsUp, TrendUp } from "@/components/ui/icons";
+import { BookOpen, Bookmark, Check, ChevronLeft, ChevronRight, EnvelopeSimple, LayoutList, Loader2, PaintBrush, Play, Rows, Sparkle, ThumbsDown, ThumbsUp, TrendUp } from "@/components/ui/icons";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { slidePicture } from "@/lib/carousel/slide-pictures";
+import { FIT_TEXT } from "@/lib/trends/handler-fit-text";
 import { thumbUrl } from "@/lib/carousel/thumb";
 import { cn } from "@/lib/utils";
 import type { Digest, KnowledgeRule, Reference } from "@/server/carousel/repo/types";
 
-type Section = "feed" | "digests" | "knowledge" | "saved";
-const SECTIONS: { id: Section; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+type Section = "feed" | "handler" | "digests" | "knowledge" | "saved";
+const SECTIONS: { id: Section; label: string; short?: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "feed", label: "Feed", icon: Rows },
+  // Handler picks (Garreth, 2026-12-02): TikTok outliers from Handler, where the Story Wall format came from.
+  { id: "handler", label: "Handler picks", short: "Handler", icon: Sparkle },
   { id: "digests", label: "Digests", icon: EnvelopeSimple },
   { id: "knowledge", label: "Knowledge", icon: BookOpen },
   { id: "saved", label: "Saved", icon: Bookmark },
@@ -40,6 +43,27 @@ function numbersLine(r: Reference): string {
   if (l) parts.push(`${l} likes`);
   if (s) parts.push(`${s} saves`);
   return parts.join(" · ");
+}
+
+/** "Handler pick · Fits us · 55× usual views", the line a Handler pick carries under its handle. */
+function handlerLine(r: Reference): string | null {
+  const h = r.handler;
+  if (!h) return null;
+  const parts = ["Handler pick", FIT_TEXT[h.fit]];
+  if (h.outlier) parts.push(`${h.outlier >= 10 ? Math.round(h.outlier) : h.outlier.toFixed(1)}× usual views`);
+  return parts.join(" · ");
+}
+
+/** A Handler video: its cover until pressed, then TikTok's own player in place. */
+function VideoSlide({ r }: { r: Reference }) {
+  const [playing, setPlaying] = useState(false);
+  const cover = thumbUrl(r.slides[0]?.media ?? r.thumbnail, 540);
+  if (playing && r.video) return <iframe src={r.video.embed} title={`TikTok by ${r.handle ?? "unknown"}`} allow="autoplay; encrypted-media; fullscreen" className="aspect-[9/16] w-full border-0 bg-black sm:rounded-xl" />;
+  return (
+    <button type="button" onClick={() => setPlaying(true)} aria-label="Play video" className="relative block aspect-[4/5] w-full bg-card-sunken bg-cover bg-center sm:rounded-xl" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
+      <span className="absolute inset-0 flex items-center justify-center"><span className="flex size-14 items-center justify-center rounded-full bg-black/55 text-white"><Play className="size-6" /></span></span>
+    </button>
+  );
 }
 
 function Post({ r, onDetails, onVote, onSave, onSeen }: { r: Reference; onDetails: () => void; onVote: (v: "up" | "down") => void; onSave: () => void; onSeen: (id: number) => void }) {
@@ -70,11 +94,13 @@ function Post({ r, onDetails, onVote, onSave, onSeen }: { r: Reference; onDetail
         <span className="flex size-8 items-center justify-center rounded-full bg-card-raised" aria-hidden><PlatformIcon platform={r.platform} className="size-4 text-text-primary" /></span>
         <span className="flex min-w-0 flex-col">
           <span className="flex items-baseline gap-1.5 text-sm"><b className="truncate">{r.handle ? `@${r.handle}` : "Unknown"}</b>{r.publishedAt && <span className="text-xs text-text-muted tnum">· {shortDate(r.publishedAt)}</span>}</span>
+          {handlerLine(r) && <span className="text-xs font-medium text-text-muted">{handlerLine(r)}</span>}
           {r.trendingAt && <span className="text-xs font-medium text-accent">Trending{r.reach ? ` · ${r.reach >= 10 ? Math.round(r.reach) : r.reach.toFixed(1)}× views per follower` : ""}{r.publishedAt ? ` · ${ageText(r.publishedAt)}` : ""}</span>}
           {r.topics.length > 0 && <span className="truncate text-xs text-text-muted">{r.topics.map((t) => t.replace(/_/g, " ")).join(" · ")}</span>}
         </span>
         {r.sourceUrl && <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer" className="ml-auto rounded-full border border-border px-3 py-1 text-xs font-medium text-text-muted hover:text-text-primary">View Post</a>}
       </div>
+      {r.video ? <div className="-mx-4 sm:mx-0"><VideoSlide r={r} /></div> : (
       <div className="group relative -mx-4 sm:mx-0">
         <div className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto sm:rounded-xl" onScroll={(e) => { const at = Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth); setI(at); setReached((r) => Math.max(r, at)); }}>
           {/* A slide is a resized copy, and only once reached or next up: a page of twenty cards used to pull every slide as an original (2026-10-27). */}
@@ -95,7 +121,8 @@ function Post({ r, onDetails, onVote, onSave, onSeen }: { r: Reference; onDetail
           </>
         )}
       </div>
-      {slides.length > 1 && <div className="flex justify-center gap-1" aria-hidden>{slides.map((_, k) => <i key={k} className={cn("size-1.5 rounded-full", k === i ? "bg-text-primary" : "bg-border")} />)}</div>}
+      )}
+      {!r.video && slides.length > 1 && <div className="flex justify-center gap-1" aria-hidden>{slides.map((_, k) => <i key={k} className={cn("size-1.5 rounded-full", k === i ? "bg-text-primary" : "bg-border")} />)}</div>}
       <div className="flex items-center gap-1.5">
         <button type="button" aria-pressed={r.vote === "up"} aria-label="Useful" onClick={() => onVote("up")} className={cn("flex size-8 items-center justify-center rounded-full border border-border", r.vote === "up" ? "bg-text-primary text-bg" : "text-text-muted hover:text-text-primary")}><ThumbsUp className="size-4" /></button>
         <button type="button" aria-pressed={r.vote === "down"} aria-label="Not useful" onClick={() => onVote("down")} className={cn("flex size-8 items-center justify-center rounded-full border border-border", r.vote === "down" ? "bg-text-primary text-bg" : "text-text-muted hover:text-text-primary")}><ThumbsDown className="size-4" /></button>
@@ -106,6 +133,7 @@ function Post({ r, onDetails, onVote, onSave, onSeen }: { r: Reference; onDetail
       </div>
       {numbersLine(r) && <span className="text-xs text-text-muted tnum">{numbersLine(r)}</span>}
       {r.hook && <p className="text-sm"><b className="mr-1.5">{r.handle ? `@${r.handle}` : ""}</b><span className="whitespace-pre-line text-text-muted">{cur?.copy ?? r.hook}</span></p>}
+      {!r.hook && r.handler?.note && <p className="text-sm text-text-muted">{r.handler.note}</p>}
     </article>
   );
 }
@@ -115,7 +143,7 @@ function Tile({ r, onOpen }: { r: Reference; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} aria-label={`${r.handle ?? "Carousel"}, ${r.slides.length} slides`} className="relative aspect-[4/5] overflow-hidden rounded-xl border border-border bg-card-sunken bg-cover bg-center transition-[opacity,transform] hover:opacity-90 active:scale-[0.98]" style={img ? { backgroundImage: `url("${img}")` } : undefined}>
       <span className="absolute top-2 right-2 text-white drop-shadow"><LayoutList className="size-3.5" /></span>
-      <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 text-[11px] leading-4 text-white tnum">{r.slides.length} slides</span>
+      <span className="absolute bottom-2 left-2 rounded-full bg-black/45 px-2 text-[11px] leading-4 text-white tnum">{r.video ? "Video" : `${r.slides.length} slides`}</span>
     </button>
   );
 }
@@ -150,6 +178,8 @@ function FeedList({ onOpen, onSaved, niche }: { onOpen: (id: number) => void; on
   const [moreNew, setMoreNew] = useState(true);
   const [moreOld, setMoreOld] = useState(true);
   const [fresh, setFresh] = useState(0);
+  // Where the next page starts: the last library carousel and the last Handler pick, each in its own order (2026-12-02).
+  const [cursor, setCursor] = useState<{ afterId: number | null; afterPick: number | null }>({ afterId: null, afterPick: null });
   const queue = useRef<number[]>([]);
   const sentinel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
@@ -173,12 +203,12 @@ function FeedList({ onOpen, onSaved, niche }: { onOpen: (id: number) => void; on
     busy.current = true;
     try {
       if (older === null) {
-        const last = items[items.length - 1];
-        const q = `?niche=${niche}${last ? `&afterId=${last.id}` : ""}`;
+        const q = `?niche=${niche}${cursor.afterId ? `&afterId=${cursor.afterId}` : ""}${cursor.afterPick ? `&afterPick=${cursor.afterPick}` : ""}`;
         const res = await fetch(`/api/carousel-generator/trends/feed${q}`, { cache: "no-store" });
         if (!res.ok) throw new Error();
-        const j = (await res.json()) as { items: Reference[]; more: boolean };
+        const j = (await res.json()) as { items: Reference[]; more: boolean; cursor: { afterId: number | null; afterPick: number | null } };
         setItems((p) => [...p, ...j.items.filter((x) => !p.some((y) => y.id === x.id))]);
+        setCursor(j.cursor);
         setMoreNew(j.more && j.items.length > 0);
         setState("ready");
       } else {
@@ -196,7 +226,7 @@ function FeedList({ onOpen, onSaved, niche }: { onOpen: (id: number) => void; on
     } finally {
       busy.current = false;
     }
-  }, [items, older, niche]);
+  }, [cursor, older, niche]);
 
   // The sentinel sits under the list and is on screen from the start, so the
   // same observer fetches the first page and every page after it.
@@ -240,7 +270,7 @@ function FeedList({ onOpen, onSaved, niche }: { onOpen: (id: number) => void; on
   if (state === "error" && items.length === 0) return <div className="flex flex-col items-start gap-2 py-8 text-sm text-text-muted"><span>The feed could not be loaded</span><Btn onClick={() => { setState("loading"); void loadMore(); }}>Retry</Btn></div>;
   return (
     <div className="flex flex-col">
-      {fresh > 0 && <div className="flex justify-center py-3"><Btn onClick={() => { setItems([]); setOlder(null); setFresh(0); setMoreNew(true); void loadMore(); }}>{fresh} new carousels</Btn></div>}
+      {fresh > 0 && <div className="flex justify-center py-3"><Btn onClick={() => { setItems([]); setOlder(null); setFresh(0); setMoreNew(true); setCursor({ afterId: null, afterPick: null }); }}>{fresh} new carousels</Btn></div>}
       {state === "loading" && items.length === 0 && <div className="flex justify-center py-10 text-text-muted"><Loader2 className="size-5 animate-spin" /></div>}
       {state !== "loading" && items.length === 0 && older === null && (
         <div className="flex flex-col items-center gap-1 py-3 text-xs text-text-muted"><span className="inline-flex items-center gap-1.5"><Check className="size-3.5" />No new carousels</span></div>
@@ -256,6 +286,62 @@ function FeedList({ onOpen, onSaved, niche }: { onOpen: (id: number) => void; on
       {state === "end" && <p className="py-6 text-center text-xs text-text-muted">That’s every carousel</p>}
       <div ref={sentinel} className="h-px" />
       {state === "ready" && ((older === null && moreNew) || (older !== null && moreOld)) && <div className="flex justify-center py-4 text-text-muted"><Loader2 className="size-4 animate-spin" /></div>}
+    </div>
+  );
+}
+
+/** Every Handler pick, best fit first; picks that don't fit stay in, lower down (Garreth, 2026-12-02). */
+function HandlerPicks({ onOpen, onSaved }: { onOpen: (id: number) => void; onSaved: () => void }) {
+  const [items, setItems] = useState<Reference[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [more, setMore] = useState(true);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const loadMore = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const res = await fetch(`/api/carousel-generator/trends/handler-picks?offset=${items.length}`, { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const j = (await res.json()) as { items: Reference[]; more: boolean };
+      setItems((p) => [...p, ...j.items.filter((x) => !p.some((y) => y.id === x.id))]);
+      setMore(j.more);
+      setState("ready");
+    } catch {
+      setState("error");
+    } finally {
+      busy.current = false;
+    }
+  }, [items.length]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && more && state !== "error") void loadMore(); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore, more, state]);
+  const vote = async (r: Reference, v: "up" | "down") => {
+    const next = r.vote === v ? null : v;
+    setItems((list) => list.map((x) => (x.id === r.id ? { ...x, vote: next } : x)));
+    await post("/api/carousel-generator/trends/vote", { id: r.id, vote: next });
+  };
+  const save = async (r: Reference) => {
+    setItems((list) => list.map((x) => (x.id === r.id ? { ...x, saved: !r.saved } : x)));
+    const res = await post<{ saved: boolean }>("/api/carousel-generator/trends/save", { id: r.id });
+    const final = res.data ? res.data.saved : r.saved;
+    setItems((list) => list.map((x) => (x.id === r.id ? { ...x, saved: final } : x)));
+    onSaved();
+  };
+  // Looking here does not count as seen: the picks still lead the main feed.
+  const noop = useCallback(() => {}, []);
+  if (state === "error" && items.length === 0) return <div className="flex flex-col items-start gap-2 py-8 text-sm text-text-muted"><span>Handler picks could not be loaded</span><Btn onClick={() => { setState("loading"); void loadMore(); }}>Retry</Btn></div>;
+  return (
+    <div className="flex flex-col">
+      {state === "loading" && items.length === 0 && <div className="flex justify-center py-10 text-text-muted"><Loader2 className="size-5 animate-spin" /></div>}
+      {state === "ready" && items.length === 0 && <div className="flex flex-col items-center gap-2 py-16 text-sm text-text-muted"><Sparkle className="size-6" />No Handler picks yet</div>}
+      {items.map((r) => <Post key={r.id} r={r} onDetails={() => onOpen(r.id)} onVote={(v) => vote(r, v)} onSave={() => save(r)} onSeen={noop} />)}
+      <div ref={sentinel} className="h-px" />
+      {state === "ready" && more && <div className="flex justify-center py-4 text-text-muted"><Loader2 className="size-4 animate-spin" /></div>}
     </div>
   );
 }
@@ -363,7 +449,7 @@ export function TrendsView({ section, query }: { section?: string; query?: strin
           {SECTIONS.map((s) => (
             <button key={s.id} type="button" aria-current={cur === s.id ? "page" : undefined} onClick={() => go(s.id)} className={cn("flex items-center gap-2.5 rounded-full px-3 py-1.5 text-sm md:w-full md:rounded-nested md:border md:px-2 md:py-2 md:text-left", cur === s.id ? "font-medium text-text-primary md:border-border md:bg-card" : "text-text-muted hover:text-text-primary md:border-transparent")}>
               <span className={cn("hidden size-8 shrink-0 items-center justify-center rounded-[8px] md:flex", cur === s.id ? "bg-text-primary text-bg" : "bg-card-raised text-text-muted")}><s.icon className="size-4" /></span>
-              {s.label}
+              <span className="md:hidden">{s.short ?? s.label}</span><span className="hidden md:inline">{s.label}</span>
             </button>
           ))}
         </nav>
@@ -372,6 +458,7 @@ export function TrendsView({ section, query }: { section?: string; query?: strin
           <div className="mx-auto flex w-full max-w-[500px] flex-col gap-2">
             <TrendsSearch compact onSearching={onSearching} initialQuery={query} />
             {cur === "feed" && !searching && <Feed onOpen={setOpen} onSaved={changed} />}
+            {cur === "handler" && !searching && <HandlerPicks onOpen={setOpen} onSaved={changed} />}
             {cur === "saved" && <Saved onOpen={setOpen} refreshKey={savedKey} />}
             {cur === "digests" && <Digests onOpen={setOpen} />}
             {cur === "knowledge" && <Knowledge />}
