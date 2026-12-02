@@ -5,6 +5,7 @@ import { pmAnalytics } from "@/server/mcp/tools/analytics";
 import { pmAutomation } from "@/server/mcp/tools/automation";
 import { pmCalendar } from "@/server/mcp/tools/calendar";
 import { pmCarousels } from "@/server/mcp/tools/carousels";
+import { pmComments } from "@/server/mcp/tools/comments";
 import { pmContentTypes } from "@/server/mcp/tools/content-types";
 import { pmDevices } from "@/server/mcp/tools/devices";
 import { pmInventory } from "@/server/mcp/tools/inventory";
@@ -33,6 +34,7 @@ export const TOOLS: McpTool[] = [
   pmWarmups,
   pmSessions,
   pmCarousels,
+  pmComments,
   pmTrends,
   pmStories,
   pmResources,

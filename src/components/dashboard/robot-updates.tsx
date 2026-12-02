@@ -123,7 +123,9 @@ export function RobotUpdatesHeader({ tab }: { tab: "updates" | "changelog" }) {
 }
 
 /** One version as a vertical card: what it is, then Download across the
- *  bottom and "How to install" under it. */
+ *  bottom and "How to install" under it. The newest one's title is in the
+ *  accent colour only while it waits to be installed; once the Air runs it,
+ *  it is white like the rest (Garreth, 2026-12-01). */
 export function UpdateCard({
   update,
   newest,
@@ -136,7 +138,7 @@ export function UpdateCard({
   return (
     <Card glass={newest} className="flex h-full flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
-        <h2 className={cn("text-base font-semibold leading-snug", newest && "text-accent")}>{update.label}</h2>
+        <h2 className={cn("text-base font-semibold leading-snug", newest && !installed && "text-accent")}>{update.label}</h2>
         <span className="shrink-0 pt-0.5 text-xs text-text-muted tnum">
           {versionDay(update.version) ?? update.version} · {fileSize(update.fileBytes)}
         </span>

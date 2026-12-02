@@ -44,6 +44,7 @@ To switch a token off, delete its entry from `MCP_TOKENS` and redeploy.
 | `pm_warmups` | Warmup overview, runs and sessions by day, one report's diary |
 | `pm_sessions` | Recorded posting sessions and reviews (reviewers only) |
 | `pm_carousels` | Carousel types, batches, decks, templates, image libraries |
+| `pm_comments` | Custom comment sets from the Comment Generator, and one batch's comments |
 | `pm_trends` | The Trends feed, saved and seen, one carousel's study, knowledge |
 | `pm_stories` | The story bank, comments, lane fit, uses, hook library, writer rules |
 | `pm_resources` | The source-of-truth docs, Creators to follow |

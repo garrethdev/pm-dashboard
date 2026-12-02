@@ -55,6 +55,324 @@ pace later, it needs changing there.
 at 1 month, 2 new accounts took the To do total from 241 to 259 (+18). Not yet
 seen on the live site.
 
+## 2026-12-02 — Comment Generator: paste a post link to find the post
+
+**Where it came from:** asked for in a session on 2026-12-02, so Yurie can
+paste a post's link instead of looking for it.
+
+**What changed:**
+- **The search bar takes a link.** Pasting a post link shows that post. It
+  matches however the link was copied: on Instagram by the post's code (with
+  or without the account name, /p/ or /reel/, any tracking after the "?"), on
+  TikTok by the video number, on Facebook by the post's number. Anything
+  that is not a link searches account names as before.
+- **Posts just put out are in the list.** A post marked posted on the To-do
+  with its link in the last 3 days is listed even before the analytics has
+  read it (with no numbers yet), so a fresh link still finds it.
+- **A batch card takes the post link.** A written card with no link now has
+  a link box and Add link above its buttons. Seen with SW-039: the post was
+  out but still marked queued on the To-do, so the dashboard had no link and
+  Buy stayed greyed. Once a link is added (it must be from the card's own
+  platform) Buy works. The window opened from Generation History already
+  asked for the link.
+
+**Confirmed live:** on the local page, an Instagram link copied with the
+account name and tracking added found kathy_spd's post from the To-do (not
+yet read by the analytics). The link matching has its own test. The card's
+link box refused a TikTok link on SW-039 (Instagram); saving a right link
+was not tried on a real set (the only one is Yurie's SW-039, whose real link
+we did not have), only the save request itself.
+
+## 2026-12-02 — Comment Generator: upcoming posts, a 3-day list, and Buy from the history
+
+**Where it came from:** asked for in a session on 2026-12-02.
+
+**What changed:**
+- **The post list covers 3 days,** not 7.
+- **Upcoming posts can get comments too.** The list now also shows the posts
+  handed out on the To-do that have not gone out yet (queued, or scheduled
+  inside the app), marked Upcoming under their date, with no numbers. Their
+  comments can be written before the post goes out.
+- **Buy needs the post's link.** On a batch card, Buy on SocialFlared is
+  greyed out until the post has a link. A link added on the To-do once the
+  post is out is picked up on its own.
+- **Buy in Generation History.** Every written set that is not bought yet has
+  a Buy button there. It opens the same buy window; when the post has no link
+  yet, the window asks for it. The link must be from the set's own platform,
+  and it is saved with the set, so the delivery check can find the comments.
+
+**Confirmed live:** on the local page, 22 upcoming posts listed next to 38
+posted ones from the last 3 days. A 5-comment set was written for an
+upcoming post (SW-016 on ander_sonsophie14, Instagram): its buy window asked
+for the link, refused a TikTok link and an empty one, and showed the price.
+Nothing was bought.
+
+## 2026-12-01 — Comment Generator: choose how many comments; history shows only the tool's sets
+
+**Where it came from:** asked for in a session on 2026-12-01, after the page
+went live.
+
+**What changed:**
+- **How many comments.** Pressing Generate (on a row or for the ticked posts)
+  now asks how many comments to write: 10 unless changed, from 5 to 30. It
+  warns when Facebook posts are picked with fewer than 10, the least
+  SocialFlared takes there. A regenerate writes the same number again. The
+  mix of comment kinds and the at-least-60%-real rule (6 of 10) scale with
+  the number.
+- **Generation History shows only sets made with the Comment Generator.** The
+  sets the old hourly robot wrote on Nov 28 and 29 no longer appear there, so
+  the history starts empty apart from what was generated with the tool.
+- The post list is titled "Look for a post".
+- Database: migration `comment_generator_count` (the number is kept per set).
+  n8n: `[Comments] Set Writer` plans any number from 5 to 30.
+- Correction to the entry below: the two Vercel settings were added before
+  the merge, so the live site has them.
+
+**Confirmed live:** a set of 5 for SW-005 (trina_triumphs) was written from
+the local page on 2026-12-01: 3 of the 5 from real comments (1 copied, 2
+reworded), her reply sixth. The plan was also checked on sample data for 10,
+17 and 30.
+
+## 2026-12-01 — Comment Generator page
+
+**Where it came from:** asked for in a session on 2026-12-01. Comment sets were
+written every hour by a robot for a few picked accounts, and ordered by hand.
+Now anyone on the dashboard picks posts, gets custom comments for them and buys
+them from the same page. Garreth agreed to buying through SocialFlared from the
+dashboard, which replaces his 2026-11-28 decision to order by hand only; there
+is no approval step.
+
+**What changed:**
+- **New page, Content → Comment Generator.** A Generate Custom Comments
+  button on top, and Generation History below: every post that has
+  comments, with a date column that sorts. Clicking a row opens its comments.
+- **Generate section:** the button opens a section above Generation History
+  (and turns into a grey Cancel while it is open) listing every post from the
+  last 7 days on Instagram, TikTok and Facebook: account, content type, the
+  start of the caption, date, views and engagement, in even columns. Platform
+  and phone are dropdowns, accounts are found by searching the handle or the
+  account's name, and the Date, Views and Engagement labels sort high to low
+  and back. Generate one post from its row, or tick several (up to 30); the
+  tick box in the header ticks the posts shown and, clicked again, clears them.
+  Each account shows its phone as a numbered circle beside the platform icon.
+  Facebook accounts show their name (their handle is a profile number), here,
+  in Generation History and on the batch page.
+- **Batch page:** a card per post that fills in as the comments are written,
+  with a moving placeholder while it waits. Every comment has a copy button
+  and says whether it was copied, reworded or written. Regenerate one comment,
+  ticked ones, a whole card or the whole batch. While a card is being written
+  it has Cancel; once written, Discard and Regenerate sit beside the buy
+  button. Cancelling a regenerate keeps the comments from before; cancelling
+  or discarding a new card removes it.
+- **Buy on SocialFlared** under each card: a window with the Premium switch,
+  the price both ways and the wallet balance, then Buy. A set can only be
+  bought once; if SocialFlared does not answer clearly, the set stays marked
+  as being bought so nobody orders it twice.
+- **The hourly robot is off,** and so is its test of holding every second post
+  back with no comments (same session). The n8n writer now runs only when the
+  dashboard asks.
+- **Claude can read it too:** the read-only Claude connection (MCP) gets a
+  `pm_comments` tool for the history and one batch's comments.
+- Database: migrations `comment_generator` and
+  `comment_generator_cancel_discard`. n8n: `[Comments] Set Writer` gets
+  a wake-up link in place of its hourly schedule. Two new settings:
+  `N8N_COMMENT_WRITER_URL` and `SOCIALFLARED_API_KEY`.
+
+- **At least 6 of 10 from real comments.** When a post's source story has
+  15 or more usable real comments, the writer must copy or reword at least 6
+  of them, and its check refuses a set that falls short (same session: the
+  first real set used only 3 of the 30 it was offered).
+
+**Confirmed live:** on 2026-12-01 a set for SW-004 (sar.ahkellerxo) was
+written end to end from the page: 46 real comments found, 1 copied, 2
+reworded, 7 written, before the 6-real rule (which was then checked on sample
+data only). Cancel was tried on a set mid-run and it stayed gone. The first
+tries failed because the AI writing service (OpenRouter) was out of credit;
+the page now says so in a sentence. Not yet tried: Buy (nothing has been
+bought from the page), Discard on a written set, and the live site, which
+needs the two new settings in Vercel.
+
+## 2026-12-01 — Sidebar: Dark mode, Settings and Logout stay at the bottom
+
+**Where it came from:** asked for in a session on 2026-12-01, while looking at
+the dashboard locally. On a short screen the whole sidebar scrolled as one, so
+Dark mode, Settings and Logout scrolled away with the menu.
+
+**What changed:** only the page groups (Pipeline, Content and the rest) scroll
+now. The logo row at the top and the Dark mode / Settings / Logout block at the
+bottom stay where they are, on a computer and in the phone menu alike.
+
+**Checked:** in headless Chrome (not Safari) at a short and a tall window: on
+the short one the menu cuts off and scrolls under a fixed bottom block; on the
+tall one the sidebar looks as before. Not yet looked at on a phone.
+
+## 2026-12-01 — Comment sets are built from real comments, 10 a post
+
+**Where it came from:** asked for in a session on 2026-12-01, before the
+Comment Builder dashboard page is built. The comments we order should come
+from what real women said under the original story each post was made from,
+not be made up. Until now the writer read real comments only for stories that
+came from a TikTok comment, and it was told never to reuse their words.
+
+**What changed:**
+- **Every kind of source story is read now:** a TikTok video or a comment under
+  one, a Reddit post or a comment under one, an Instagram post. Stories that
+  already have 15 or more comments saved by the Story Research Agent are not
+  read again. This costs about 1 to 2 ScrapeCreators credits a post (approved
+  in the same session).
+- **Real comments come first.** Each comment is a real one copied word for
+  word when it fits under our post, a real one reworded a little when that makes
+  it fit (no "OP", "NTA" or Reddit talk), or written in the same voice only when
+  nothing fits. Real comments that name a product, diet or weight are never
+  offered.
+- **10 comments a post instead of 5,** plus her reply: two quick reactions, one
+  about a moment in the story, two "me too", two answers to the question in
+  her caption, one question to her, and one or two that argue with her. At
+  $0.285 each on Instagram that is about $2.85 a post (Garreth approved 5 a
+  post on 11-28; this doubles it).
+- **Every comment says where it came from** (copied, reworded or written) and
+  keeps the real comment it came from, so the dashboard page can show it. The
+  check corrects a wrong label and refuses any comment that still mentions
+  another site.
+- **No repeats across accounts:** a real comment used on one post is never
+  offered for another post made from the same story.
+- Database: migration `comment_sets_real_comments`. n8n: `[Comments] Set
+  Writer`, published 2026-12-01.
+
+**Confirmed so far:** the migration is applied and reads back right (both new
+columns, function open to the service key only). The writer was first run on
+a real post later the same day, through the Comment Generator page (see that
+entry). The 7 sets written earlier keep their 5 comments.
+
+## 2026-12-01 — Robot updates: an installed update's title is no longer blue
+
+**Where it came from:** Garreth, 2026-12-01. Once the Air reported the 27
+November update, the page said "Up to date" and its card said "Installed",
+but the card's title was still in the blue accent colour, which reads as
+"waiting".
+
+**What changed:** on Settings → Robot updates, the newest card's title is blue
+only while that update is waiting to be installed. Once the Air runs it, the
+title is white like the other cards.
+
+**Checked:** type check and tests on this Mac; not yet looked at on the live
+site.
+
+## 2026-11-28 — Story Research Agent looks for weight stories on TikTok
+
+**Where it came from:** Garreth, 2026-11-28, after the third Story Wall batch:
+the stories should be about weight. In the 14 days before, the agent kept 166
+TikTok comment stories and only 35 were about weight. Weight comments come
+from threads under videos about a weight-loss reaction (lex_hess: 5 of 7 kept
+stories were about weight; thickjewishgirl: 5 of 6), not under the
+mother-in-law and divorce videos the agent mostly read, and only 4 of 58 large
+weight videos already saved had had their comments read deep.
+
+**What changed (database functions here; the agent itself is in n8n):**
+- **Weight backlog and weight creators.** Functions `story_weight_threads` and
+  `story_weight_creators` (migrations `story_weight_threads_and_creators` and
+  `story_weight_threads_reaction_first`).
+- **In the agent (n8n `iW82SsE2IcVucaZY`, not in this repo):** 12 TikTok
+  keyword searches in plain sentences about how people reacted to someone's
+  weight loss, each by relevance and by most liked; the popular videos of
+  creators whose threads gave two or more weight stories; up to 15 deep reads
+  a run for weight videos, new ones first, then the backlog; and a second
+  "plus, not a rule" in the judge for weight stories involving someone close to
+  her, which also tells it not to mark short stories down.
+- **Tightened after the first run** (migration
+  `story_weight_threads_caption_rule`): a weight search had returned a general
+  mother-in-law video, so a weight video now needs a caption about weight, and
+  a weight creator needs at least 30% of their kept stories to be about weight.
+
+**Confirmed live:** one full run the same day (n8n execution 220761) saved
+261 videos from the weight searches and 45 from followed weight creators, read
+50 threads deep, and kept 12 short weight stories from TikTok comments (25 to
+90 words, scored 7 or more), against 22 in the whole 14 days before.
+
+## 2026-11-28 — Story Wall renditions
+
+**Where it came from:** Garreth, 2026-11-28: re-cut some of the weight Story
+Wall videos with a slight tweak (a brief, lightly placed before and after
+photo of her), saved so it is clear they are different from the usual Story
+Wall.
+
+**What changed (database only; the flash is a local tool):** two columns on
+`story_wall_posts`, `rendition` and `rendition_of` (migration
+`story_wall_renditions`). A rendition's content id is its source's plus a
+two-digit number, e.g. `SW-037.01`. The first three (SW-037.01, SW-038.01,
+SW-041.01) are rendered, captioned and not approved.
+
+## 2026-11-28 — Story Research Agent reads TikTok story-creator threads deeper, and writers get those stories
+
+**Where it came from:** the two record Story Wall videos of 2026-11-26 (SW-004,
+48,000 Instagram plays, and SW-005, 20,000). Both stories were comments under
+TikTok story creators' posts. The six Reddit posts used in the same lane
+topped out between 2,000 and 5,750. Garreth asked on 2026-11-28 for the
+agent to read more of those threads, and then for the writers to be given
+the new stories.
+
+**What changed (database only; no dashboard code):**
+- **A record of deep thread reads.** New table `story_thread_reads` and
+  function `story_creator_threads` (migration `story_creator_thread_reads`).
+  The Story Research Agent in n8n now reads about 250 comments on each
+  story-creator thread instead of the first page, on new threads and on 30
+  older ones a run, and writes each thread here so it is read deep once.
+- **The story hand-off gives TikTok comments a turn.** `next_story` gives
+  every second pick in a lane to a TikTok comment story of 30 words or more
+  when one fits the lane, and comments are no longer ranked below posts for
+  lacking a comment-reactions read (migration
+  `next_story_tiktok_comment_turn`). Two numbers in `story_wiring_settings`
+  control it: `tiktok_comment_every` (2; 1 = always first, 0 = off) and
+  `tiktok_comment_min_words` (30).
+
+**Not in this repo:** the n8n changes to the Story Research Agent (deeper
+thread reads, three more watched accounts, at most 4 new deep threads per
+account a run, and a soft plus in the judge for a close family member who is
+cruel to her child or kind to her baby). They live in the workflow's version
+history in n8n.
+
+**Verified:** confirmed live. A full run of the agent read 44 threads five
+pages deep and kept 55 stories, in line with the last four scheduled runs.
+The story hand-off returned a complete story for all six lanes in a
+rolled-back test, alternating as intended. One Jealousy writer run of two
+decks with saving off finished: the deck from a 47-word TikTok comment ended
+with one check failure and the deck from a Reddit post with two. The other
+five writers were tested at the hand-off only. Story Wall does not use
+`next_story`, so it is not affected.
+
+---
+## 2026-11-28 — Comment builder, phase 1: custom comment sets for likely winners
+
+**Where it came from:** Garreth, 2026-11-28. The first paid comments (8 on a
+sar.ahkellerxo reel, 2026-11-25) arrived a day late, all within 20 minutes,
+mostly two to six words, and the reel's views did not move. He asked for
+comments built ahead of time for posts we think will take off: some that
+start a conversation, some that simply look real, and some that challenge
+her. Yurie places the order by hand on SocialFlared, 5 comments a post.
+
+**What changed (database only; no dashboard code yet):**
+- **Three tables and three functions** (migrations `comment_sets_phase_1` and
+  `comment_set_candidates_from_today`): which lane and account pairs get a
+  set, the sets, and their comments.
+- **Two n8n workflows (not in this repo):** `[Comments] Set Writer` writes
+  a set for each picked post scheduled today to three days out, from the
+  story, its caption and what real readers said about that story;
+  `[Comments] Delivery Check` reads each approved post's comments back every
+  two hours and marks ours delivered or missing.
+- **A test is built in:** every second picked post per account gets no
+  comments, so views and real comments can be compared.
+- **Later the same day:** Garreth asked for more variation in the comments.
+  Each set now has its own mix of kinds and each comment its own form,
+  length and voice (in the n8n writer). A third migration,
+  `comment_set_candidates_turn_by_date`, keeps a set that is written again
+  on a later run from flipping to a no-comments post.
+
+**Confirmed live:** the writer wrote six sets for the Story Wall posts of
+Nov 29 to Dec 1 and held six posts back as controls. The delivery check's
+matching found 7 of the 8 comments from the Nov 25 order on that reel, and
+its save step was run in a rolled-back block. No order has been placed from
+a set yet. The dashboard page for this is not built.
+
 ## 2026-11-27 — Robot updates: a cyan banner, plainer cards, "Installed" instead of a dimmed Download
 
 **Where it came from:** asked for in the session after PR #119 went live.
