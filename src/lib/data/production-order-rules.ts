@@ -20,13 +20,55 @@ export function toProduce(
     usablePool: number;
   },
   days: number,
+  /** Extra posts this lane must cover, e.g. its share of planned new accounts. */
+  extra = 0,
 ): number {
   const atCurrent = Math.min(days, row.currentRateDays ?? days);
   const atNormal = Math.max(0, days - atCurrent);
-  const need = (row.weeklyDemand * atCurrent + row.normalWeeklyDemand * atNormal) / 7;
+  // Ready posts count against the new accounts' share too: a lane with spare
+  // stock does not need more made for them.
+  const need = (row.weeklyDemand * atCurrent + row.normalWeeklyDemand * atNormal) / 7 + extra;
   // Rounded to six places before the ceiling, so floating-point noise such as
   // 25.000000000000004 does not add one.
   return Math.max(0, Math.ceil(Math.round((need - row.usablePool) * 1e6) / 1e6));
+}
+
+/**
+ * A planned new account, as today's newest Character 6 accounts are set up
+ * (Garreth, 2026-12-02: "like our newest accounts"). The scheduler gives an
+ * account nothing until it is 9 days old (v_scheduler_account_config_all,
+ * "ramp: under 9 days old"); after that, the newest accounts are set to 3 posts
+ * a week (the two 11-day-old ones on 2026-12-02). The ramp's 1 a day and
+ * 2 a day are ceilings above that, so they never bind.
+ */
+export const NEW_ACCOUNT_FIRST_POST_DAY = 9;
+export const NEW_ACCOUNT_POSTS_PER_WEEK = 3;
+
+/**
+ * Posts that `accounts` new accounts, made today, will ask for within the
+ * next `days` days.
+ */
+export function newAccountPosts(accounts: number, days: number): number {
+  const postingDays = Math.max(0, days - NEW_ACCOUNT_FIRST_POST_DAY);
+  return (accounts * NEW_ACCOUNT_POSTS_PER_WEEK * postingDays) / 7;
+}
+
+/**
+ * Shares `total` between a character's lanes the way the scheduler shares an
+ * account's posts: in proportion to each lane's usual weekly demand, so a lane
+ * the accounts do not post gets none. Evenly if none of them has any demand.
+ */
+export function shareByDemand<T extends { normalWeeklyDemand: number }>(
+  rows: T[],
+  total: number,
+): Map<T, number> {
+  const sum = rows.reduce((acc, r) => acc + Math.max(0, r.normalWeeklyDemand), 0);
+  return new Map(
+    rows.map((r) => [
+      r,
+      sum > 0 ? (total * Math.max(0, r.normalWeeklyDemand)) / sum : rows.length ? total / rows.length : 0,
+    ]),
+  );
 }
 
 /**
