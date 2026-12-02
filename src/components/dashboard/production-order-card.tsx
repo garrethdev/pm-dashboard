@@ -5,6 +5,7 @@ import { CalendarRange, Sparkles, Users } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashCard } from "@/components/ui/card";
 import { Dropdown } from "@/components/ui/dropdown";
+import { Stepper } from "@/components/ui/stepper";
 import { StatusPill } from "@/components/ui/pill";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
@@ -12,7 +13,7 @@ import {
   type InventoryRangeKey,
   type ProductionOrderRow,
 } from "@/lib/data/inventory";
-import { newTypeDetail, toProduce } from "@/lib/data/production-order-rules";
+import { newAccountPosts, newTypeDetail, shareByDemand, toProduce } from "@/lib/data/production-order-rules";
 import { cn } from "@/lib/utils";
 
 /** v_scheduler_production_order.status carries its own vocabulary — map it
@@ -41,6 +42,13 @@ const ORDER_TONE: Record<string, "gray" | "danger" | "warn" | "ok" | "neutral"> 
  * (Garreth: "make the space on these 4 columns equal"); Content type takes
  * the rest, and a narrow screen scrolls sideways instead of squeezing them.
  * The To do header and numbers are centred in their band.
+ *
+ * The Buffer menu also takes the new accounts planned (Garreth, 2026-12-02).
+ * Their posts are counted as our newest accounts post (see newAccountPosts)
+ * and shared between their character's lanes by usual demand. They belong to
+ * the character picked in the Character menu, or the only one there is; with
+ * several characters and "All characters" there is no one to give them to, so
+ * the counter is off.
  */
 
 /** "Character 6" shown as "Char 6", as everywhere else on the page. */
@@ -58,7 +66,15 @@ export function ProductionOrderCard({
   const [buffer, setBuffer] = useState<InventoryRangeKey>("14d");
   const characters = useMemo(() => [...new Set(rows.map((r) => r.character))].sort(), [rows]);
   const shown = char === "all" ? rows : rows.filter((r) => r.character === char);
+  const [newAccounts, setNewAccounts] = useState(0);
   const bufferEntry = INVENTORY_RANGES.find((r) => r.key === buffer) ?? INVENTORY_RANGES[1];
+  const newFor = char !== "all" ? char : characters.length === 1 ? characters[0] : null;
+  const extra = useMemo(() => {
+    if (!newFor || newAccounts === 0) return new Map<ProductionOrderRow, number>();
+    const lanes = rows.filter((r) => r.character === newFor);
+    return shareByDemand(lanes, newAccountPosts(newAccounts, bufferEntry.days));
+  }, [rows, newFor, newAccounts, bufferEntry.days]);
+  const planned = newFor ? newAccounts : 0;
 
   return (
     <DashCard
@@ -75,12 +91,12 @@ export function ProductionOrderCard({
               ...characters.map((c) => ({ value: c, label: short(c) })),
             ]}
           />
-          <OptionMenu
-            icon={<CalendarRange className="size-3.5" />}
-            value={buffer}
-            onChange={(v) => setBuffer(v as InventoryRangeKey)}
-            prefix="Buffer: "
-            options={INVENTORY_RANGES.map((r) => ({ value: r.key, label: r.label }))}
+          <BufferMenu
+            buffer={buffer}
+            onBuffer={setBuffer}
+            newAccounts={planned}
+            onNewAccounts={setNewAccounts}
+            canAddAccounts={newFor !== null}
           />
         </>
       }
@@ -103,7 +119,7 @@ export function ProductionOrderCard({
           </thead>
           <tbody>
             {shown.map((o, i) => {
-              const todo = toProduce(o, bufferEntry.days);
+              const todo = toProduce(o, bufferEntry.days, extra.get(o) ?? 0);
               return (
                 <tr key={`${o.character}-${o.contentType}`} className="border-t border-border">
                   <td className="py-2.5 font-mono text-xs text-text-muted whitespace-nowrap">
@@ -173,6 +189,62 @@ function GenerateButton({ contentType }: { contentType: string }) {
         <span className="sr-only">{contentType} coming soon</span>
       </span>
     </Tooltip>
+  );
+}
+
+/**
+ * Buffer: how many days of posts to hold, and how many new accounts are
+ * planned. The button names both once there are new accounts.
+ */
+function BufferMenu({
+  buffer,
+  onBuffer,
+  newAccounts,
+  onNewAccounts,
+  canAddAccounts,
+}: {
+  buffer: InventoryRangeKey;
+  onBuffer: (v: InventoryRangeKey) => void;
+  newAccounts: number;
+  onNewAccounts: (v: number) => void;
+  canAddAccounts: boolean;
+}) {
+  const days = INVENTORY_RANGES.find((r) => r.key === buffer)?.label ?? buffer;
+  const label =
+    newAccounts > 0
+      ? `Buffer: ${days} + ${newAccounts} new account${newAccounts === 1 ? "" : "s"}`
+      : `Buffer: ${days}`;
+  return (
+    <Dropdown align="right" label={label} icon={<CalendarRange className="size-3.5" />}>
+      {() => (
+        <div className="flex flex-col gap-3 p-1">
+          <div className="flex flex-col">
+            {INVENTORY_RANGES.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => onBuffer(r.key)}
+                className={cn(
+                  "rounded-lg px-3 py-1.5 text-left text-xs font-medium whitespace-nowrap transition-colors hover:bg-card-raised",
+                  r.key === buffer ? "text-accent" : "text-text-muted",
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <div className={cn("border-t border-border px-2 pt-3", !canAddAccounts && "pointer-events-none opacity-40")}>
+            <Stepper
+              label="New accounts"
+              value={newAccounts}
+              onChange={onNewAccounts}
+              min={0}
+              max={canAddAccounts ? 20 : 0}
+            />
+          </div>
+        </div>
+      )}
+    </Dropdown>
   );
 }
 
