@@ -20,6 +20,81 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-02 — Trends: Handler picks
+
+**Where it came from:** Garreth, 2026-12-02. Our best post so far, SW-031 (a
+Story Wall video, 258,000 Instagram views in a day), used a format we took
+from Handler (gethandler.ai); its story came from a comment under a TikTok
+storyteller. Handler's founder posts the week's best TikTok slideshows on X
+(@consumerxai, and Handler's own @handlerai_). Garreth asked for Trends to
+pull in those formats first and weigh them against what already works for
+us. His calls on the details: Handler picks get their own section; they also
+lead the main feed, but finds from our other sources must not get buried; a
+post that does not fit us must still show, because it could be tweaked to
+fit; videos may appear in Trends when they are Handler picks.
+
+**What changed:**
+- **A new "Handler picks" section in Trends**, next to Feed. It shows every
+  pick, closest fit first, as a normal post with its line: "Handler pick ·
+  Fits us · 134× usual views". Nothing is hidden for not fitting; those sit
+  lower down marked "Doesn't fit yet" or "Could fit".
+- **The main feed opens on a Handler pick, then has one in every third place**
+  (places 1, 4, 7 and so on). The two places in between keep the feed's own
+  order, so Virlo and outlier-radar finds still show near the top. Only picks
+  from the last two weeks go in. When picks run out, the feed is as before.
+- **Handler's videos play in Trends** (TikTok's own player, after a press).
+  Other videos still stay out of Trends.
+- **"Fits us" check.** Each pick gets a score out of 100 from simple, readable
+  rules based on our winners:
+  - Story Wall is text over a short silent clip, and Camera Roll is a photo
+    slideshow, so those formats score highest.
+  - Posts on our topics score higher: marriage, divorce and exes, family and
+    in-laws, friends and jealousy, weight, women over 40.
+  - Posts that end on an app pitch, quizzes, someone talking to camera, and
+    games or finance score lower.
+
+  The details window shows the score and the reasons. These are rules, not
+  AI, because the AI account ran out of credit on 2026-12-01.
+- **Where the picks come from (a new n8n robot, "Trends: Handler picks",
+  daily 07:30 New York):**
+  - Handler's top winners from the last 30 days in the simple formats (photo
+    slideshows, text over silent footage, mostly-text posts). That is 8 of
+    Handler's 100 daily calls; Handler's $39 plan costs nothing extra per call.
+  - The accounts named in the founder's weekly X post. The post has no links,
+    so on Fridays the dashboard reads it (1 ScrapeCreators credit) and the
+    robot looks each account up in Handler.
+
+  App demos are never taken. The robot and the dashboard meet in a database
+  inbox (`handler_pick_inbox`) because n8n has no key for the dashboard. The
+  dashboard saves the inbox as picks daily at 13:15 UTC.
+
+Database changes: `supabase/migrations/20261202072554_handler_picks.sql`,
+`20261202072825_handler_pick_inbox.sql` (both applied).
+
+**Verification (confirmed live, run from the branch on this Mac against the
+real database on 2026-12-02):**
+- n8n run 222349 (21 seconds) found 55 Handler winners. It also found all 3
+  accounts named in the 27 Nov weekly post (lexsanchezgallo, thursdaydating,
+  krissy.single.era) in Handler.
+- The dashboard's daily save turned them into 58 picks: 52 new, 1 linked to a
+  post the library already had, 5 refreshed, 0 failed. A repeat run refreshed
+  them without duplicates.
+- The weekly-post route found the 27 Nov post and its 3 accounts, and refuses
+  callers without the key.
+- In the main feed, picks sat in places 1, 4, 7, 10 and 13, and page two
+  carried on with no repeats.
+- The Handler picks section showed the 134× breakup video first (headless
+  Chrome; not checked in Safari).
+- The first scores were too generous (45 of 58 "fits"). "Friendly" and
+  "friend bets" were read as our friends-and-jealousy topic, Handler's
+  "health & fitness app" phrase as our weight topic, and "then" as telling a
+  story. The rules were tightened, the thresholds raised to 70 (fits) and 40
+  (could), and the picks re-scored: now 6 fit, 35 could fit, 17 don't fit yet.
+- The robot is published; its first scheduled run is 2026-12-03 07:30 ET.
+- Not yet run on the live site: the two Vercel schedules (Fridays 11:00 UTC
+  for the weekly post, daily 13:15 UTC for the save). They start once this is
+  merged and deployed. Until then the robot's finds wait in the inbox.
+
 ## 2026-12-02 — Comment Generator: a pasted link the dashboard does not know yet is looked up live
 
 **Where it came from:** seen on 2026-12-02. nikki_wilsonxoxo's reel (SW-031,

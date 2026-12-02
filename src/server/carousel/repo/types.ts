@@ -263,6 +263,28 @@ export interface Reference {
   reach?: number | null;
   /** A radar find from outside the peptide niche. */
   otherNiche?: boolean;
+  /** A Handler pick (2026-12-02): how it got here and how close it is to what works for us. */
+  handler?: HandlerPickInfo | null;
+  /** A video, which only Handler picks are in Trends (2026-12-02): played through TikTok's embed. */
+  video?: { embed: string } | null;
+}
+
+export interface HandlerPickInfo {
+  pickId: number;
+  format: string;
+  fitScore: number;
+  fit: "fits" | "could" | "not_yet";
+  fitReasons: string[];
+  /** How many times its account's usual views. */
+  outlier: number | null;
+  pullStars: number | null;
+  niche: string | null;
+  /** Handler's one-line read of the format, written for app makers. */
+  note: string | null;
+  handlerUrl: string | null;
+  /** The founder's weekly X post that named it, if one did. */
+  weeklyPostUrl: string | null;
+  pickedAt: string;
 }
 
 export interface ReferenceAnalysis {

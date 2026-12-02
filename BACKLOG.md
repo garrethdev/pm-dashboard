@@ -312,6 +312,27 @@ reading data frozen at Sept 12. The new agent (`iW82SsE2IcVucaZY`) should be on
 whatever watch list this item produces: the check that matters is "new rows in
 `story_bank` in the last 4 days", not "the workflow ran".
 
+## Trends: Handler picks follow-ups (2026-12-02)
+
+- **Handler's slide pictures are on Handler's own storage**
+  (`aaas-handler.com/posts/slideshows/<id>/<n>`). If Handler drops them, the
+  slides show "Image gone". Copying them into `reference_slide_images` the way
+  the copy-slides job does for other carousels would protect them.
+- **"Fits us" is rules, not a judge.** Written from our winners and tuned on
+  the first 58 picks (6 fit, 35 could, 17 not yet). An AI read (story shape,
+  who is speaking, whether it could be told by a woman over 40) would be
+  better once OpenRouter has credit again. `?rescore=1` on
+  /api/carousel-generator/trends/handler-picks/robot/run re-scores everything
+  after a rules change.
+- **Handler picks are not analysed.** The Analysis and Transcription tabs say
+  "Not transcribed or analysed yet" for them. Handler's `explain_post` has a
+  transcript, why it works and a comment read (1 call each), which could fill
+  those tabs for the ones that fit.
+- **Handler's library is app marketing.** Few picks touch our core topics
+  (mothers-in-law, women over 40). If the section stays thin on fits, add
+  story-shaped `search_library` words (the Story Research Agent's list) to the
+  robot.
+
 ## Story Research Agent follow-ups (2026-11-12)
 
 - **Kept hooks into `hook_library`** (changed 2026-11-13: `machine_hooks` is

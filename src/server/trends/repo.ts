@@ -6,7 +6,7 @@
 import { dbCount, dbDelete, dbGet, dbGetAll, dbInsert, dbPatch, enc } from "@/server/carousel/repo/db";
 import { displayUrl } from "@/server/carousel/media";
 import { fallback } from "@/server/carousel/log";
-import type { Digest, KnowledgeRule, Reference, ReferenceAnalysis } from "@/server/carousel/repo/types";
+import type { Digest, HandlerPickInfo, KnowledgeRule, Reference, ReferenceAnalysis } from "@/server/carousel/repo/types";
 
 interface RefRow {
   id: number;
@@ -131,6 +131,59 @@ async function snapshotsFor(ids: number[]): Promise<Map<number, { views: number;
   return map;
 }
 
+interface PickRow {
+  id: number;
+  reference_id: number;
+  tiktok_id: string;
+  format: string;
+  media_type: string;
+  slide_count: number | null;
+  outlier: number | string | null;
+  pull_stars: number | null;
+  niche: string | null;
+  handler_note: string | null;
+  handler_url: string | null;
+  thumbnail_url: string | null;
+  views: number | null;
+  likes: number | null;
+  saves: number | null;
+  fit_score: number;
+  fit_label: "fits" | "could" | "not_yet";
+  fit_reasons: string[] | null;
+  weekly_post_url: string | null;
+  last_picked_at: string;
+}
+
+const PICK_COLS = "id,reference_id,tiktok_id,format,media_type,slide_count,outlier,pull_stars,niche,handler_note,handler_url,thumbnail_url,views,likes,saves,fit_score,fit_label,fit_reasons,weekly_post_url,last_picked_at";
+
+async function picksFor(ids: number[]): Promise<Map<number, PickRow>> {
+  const map = new Map<number, PickRow>();
+  if (!ids.length) return map;
+  const rows = await dbGetAll<PickRow>(`handler_picks?select=${PICK_COLS}&reference_id=in.(${ids.join(",")})`).catch(fallback("handler picks", []));
+  for (const r of rows) map.set(r.reference_id, r);
+  return map;
+}
+
+/** Handler keeps each slideshow's slides at /posts/slideshows/<post id>/<0-based slide>. */
+export const handlerSlide = (tiktokId: string, index: number) => `https://aaas-handler.com/posts/slideshows/${tiktokId}/${index}`;
+
+function pickInfo(p: PickRow): HandlerPickInfo {
+  return {
+    pickId: p.id,
+    format: p.format,
+    fitScore: p.fit_score,
+    fit: p.fit_label,
+    fitReasons: p.fit_reasons ?? [],
+    outlier: numOrNull(p.outlier),
+    pullStars: p.pull_stars,
+    niche: p.niche,
+    note: p.handler_note,
+    handlerUrl: p.handler_url,
+    weeklyPostUrl: p.weekly_post_url,
+    pickedAt: p.last_picked_at,
+  };
+}
+
 async function personal(viewer: string, ids: number[]): Promise<{ saved: Set<number>; votes: Map<number, "up" | "down"> }> {
   if (!ids.length) return { saved: new Set(), votes: new Map() };
   const list = ids.join(",");
@@ -144,20 +197,24 @@ async function personal(viewer: string, ids: number[]): Promise<{ saved: Set<num
 async function hydrate(rows: RefRow[], viewer: string): Promise<Reference[]> {
   const ids = rows.map((r) => r.id);
   const zero = rows.filter((r) => !r.views).map((r) => r.id);
-  const [beats, analyses, me, snaps, pictures] = await Promise.all([beatsFor(ids), analysesFor(ids), personal(viewer, ids), snapshotsFor(zero), picturesFor(ids)]);
+  const [beats, analyses, me, snaps, pictures, picks] = await Promise.all([beatsFor(ids), analysesFor(ids), personal(viewer, ids), snapshotsFor(zero), picturesFor(ids), picksFor(ids)]);
   return rows.map((r) => {
     const a = analyses.get(r.id);
-    const counts = r.views ? { views: r.views, likes: r.likes, saves: r.saves } : (snaps.get(r.id) ?? { views: r.views, likes: r.likes, saves: r.saves });
+    const pick = picks.get(r.id);
+    const own = r.views ? { views: r.views, likes: r.likes, saves: r.saves } : (snaps.get(r.id) ?? { views: r.views, likes: r.likes, saves: r.saves });
+    // A Handler pick's numbers are refreshed on every daily run; the library row is not.
+    const counts = pick && (pick.views ?? 0) > (own.views ?? 0) ? { views: pick.views, likes: pick.likes, saves: pick.saves } : own;
     const inventory = mediaOf(a);
     const ours = pictures.ours.get(r.id);
     const evidence = pictures.evidence.get(r.id) ?? [];
-    const known = Math.max(inventory.length, evidence.length, ours ? Math.max(...ours.keys()) : 0);
-    // Slide by slide, the first place that still has the picture.
-    const media = Array.from({ length: known }, (_, i) => ours?.get(i + 1) ?? inventory[i] ?? evidence[i] ?? null);
+    const handlerSlides = pick?.media_type === "slideshow" ? (pick.slide_count ?? 0) : 0;
+    const known = Math.max(inventory.length, evidence.length, ours ? Math.max(...ours.keys()) : 0, handlerSlides);
+    // Slide by slide, the first place that still has the picture; Handler's copy last.
+    const media = Array.from({ length: known }, (_, i) => ours?.get(i + 1) ?? inventory[i] ?? evidence[i] ?? (i < handlerSlides ? handlerSlide(pick!.tiktok_id, i) : null));
     // Our copy of the cover, else our copy of the first slide (some covers
     // were already gone from Virlo's storage when we came to copy them),
     // else the link the intake gave us.
-    const cover = ours?.get(0) ?? ours?.get(1) ?? r.thumbnail_url;
+    const cover = ours?.get(0) ?? ours?.get(1) ?? r.thumbnail_url ?? pick?.thumbnail_url ?? null;
     const b = beats.get(r.id) ?? [];
     const slides: Reference["slides"] = (b.length ? b : media.map((_, i) => ({ position: i + 1, visible_copy: null, visual_description: null, narrative_role: null }))).map((s, i) => ({
       position: s.position,
@@ -190,6 +247,8 @@ async function hydrate(rows: RefRow[], viewer: string): Promise<Reference[]> {
       trendingAt: r.trending_at,
       reach: r.trending_at ? numOrNull(r.views_normalized) : null,
       otherNiche: (r.niche_tags ?? []).includes("other_niches"),
+      handler: pick ? pickInfo(pick) : null,
+      video: pick?.media_type === "video" ? { embed: `https://www.tiktok.com/embed/v2/${pick.tiktok_id}` } : null,
     };
   });
 }
@@ -243,10 +302,58 @@ const numOrNull = (v: number | string | null | undefined): number | null => {
   return Number.isFinite(x) ? x : null;
 };
 
-/** The carousels this person has not seen, keyset-paged (DEV-45). `afterId` is the last carousel already shown. */
-export async function unseenFeed(viewer: string, afterId: number | null, niche: FeedNiche = "main"): Promise<{ items: Reference[]; more: boolean }> {
+/**
+ * Handler picks in the main feed (Garreth, 2026-12-02): they rank first, but
+ * the trending formats from other sources must not be buried under them. So a
+ * Handler pick takes the first place and then every third place (1, 4, 7, …),
+ * and the other two places in three keep the library's own order. Only picks
+ * from the last two weeks go in; older ones stay in the Handler picks section
+ * and in search. If one side runs out, the other fills the page.
+ */
+export const PICK_EVERY = 3;
+export const PICK_FRESH_DAYS = 14;
+
+export function interleave<T>(picks: T[], regular: T[], every = PICK_EVERY): T[] {
+  const out: T[] = [];
+  let p = 0;
+  let r = 0;
+  while (p < picks.length || r < regular.length) {
+    const pickTurn = out.length % every === 0;
+    if ((pickTurn && p < picks.length) || r >= regular.length) out.push(picks[p++]);
+    else out.push(regular[r++]);
+  }
+  return out;
+}
+
+/** The fresh Handler picks this person has not seen, best fit first, after the last one already shown. */
+async function freshPicks(seenIds: Set<number>, afterPick: number | null, n: number): Promise<{ refIds: number[]; pickIds: number[]; more: boolean; fresh: number[] }> {
+  const since = new Date(Date.now() - PICK_FRESH_DAYS * 864e5).toISOString();
+  const rows = await dbGetAll<{ id: number; reference_id: number; fit_score: number }>(
+    `handler_picks?select=id,reference_id,fit_score&last_picked_at=gte.${since}&order=fit_score.desc,id.asc`,
+  ).catch(fallback("fresh handler picks", []));
+  let start = 0;
+  if (afterPick !== null) {
+    const at = rows.findIndex((r) => r.id === afterPick);
+    start = at >= 0 ? at + 1 : 0;
+  }
+  const unseen = rows.slice(start).filter((r) => !seenIds.has(r.reference_id));
+  const taken = unseen.slice(0, n);
+  return { refIds: taken.map((r) => r.reference_id), pickIds: taken.map((r) => r.id), more: unseen.length > n, fresh: rows.map((r) => r.reference_id) };
+}
+
+/**
+ * The carousels this person has not seen, keyset-paged (DEV-45). `afterId` is
+ * the last library carousel already shown and `afterPick` the last Handler
+ * pick (its pick id); the main feed mixes the two (see `interleave`).
+ */
+export async function unseenFeed(viewer: string, afterId: number | null, niche: FeedNiche = "main", afterPick: number | null = null): Promise<{ items: Reference[]; more: boolean; cursor: { afterId: number | null; afterPick: number | null } }> {
   const seen = await dbGetAll<{ reference_id: number }>(`reference_seen?select=reference_id&seen_by=eq.${enc(viewer)}`);
   const seenIds = new Set(seen.map((s) => s.reference_id));
+  const slots = niche === "main" ? Math.ceil(PAGE / PICK_EVERY) : 0;
+  const picked = slots ? await freshPicks(seenIds, afterPick, slots) : { refIds: [], pickIds: [], more: false, fresh: [] };
+  // A fresh pick comes through its own slot, never twice.
+  const skip = new Set([...seenIds, ...picked.fresh]);
+  const want = PAGE - picked.refIds.length;
   const out: RefRow[] = [];
   let cursor: FeedCursor | null = null;
   if (afterId !== null) {
@@ -254,14 +361,14 @@ export async function unseenFeed(viewer: string, afterId: number | null, niche: 
     if (at) cursor = { score: numOrNull(at.total_score), views: numOrNull(at.views_normalized), id: at.id };
   }
   let more = true;
-  while (out.length < PAGE && more) {
+  while (out.length < want && more) {
     const page: RefRow[] = await dbGet<RefRow[]>(`references_unified?select=${REF_COLS}&format=eq.carousel${feedFilter(cursor, niche)}&${ORDER}&limit=${PAGE * 2}`);
     more = page.length === PAGE * 2;
     let lastTaken: RefRow | null = null;
     for (const r of page) {
-      if (out.length >= PAGE) break;
+      if (out.length >= want) break;
       lastTaken = r;
-      if (!seenIds.has(r.id)) out.push(r);
+      if (!skip.has(r.id)) out.push(r);
     }
     // Carry on from the last row looked at, not the last row fetched: the
     // rows after it on this page have not been shown to anyone yet.
@@ -269,7 +376,12 @@ export async function unseenFeed(viewer: string, afterId: number | null, niche: 
     if (lastTaken !== page[page.length - 1]) more = true;
     cursor = { score: numOrNull(lastTaken.total_score), views: numOrNull(lastTaken.views_normalized), id: lastTaken.id };
   }
-  return { items: await hydrate(out, viewer), more };
+  const pickRows = picked.refIds.length ? await dbGetAll<RefRow>(`references_unified?select=${REF_COLS}&id=in.(${picked.refIds.join(",")})`) : [];
+  const byId = new Map(pickRows.map((r) => [r.id, r]));
+  const ordered = picked.refIds.map((id) => byId.get(id)).filter((r): r is RefRow => Boolean(r));
+  // The next page carries on from the last library carousel and the last pick, each in its own order.
+  const nextCursor = { afterId: cursor?.id ?? afterId, afterPick: picked.pickIds[picked.pickIds.length - 1] ?? afterPick };
+  return { items: await hydrate(interleave(ordered, out), viewer), more: more || picked.more, cursor: nextCursor };
 }
 
 /** What this person has already seen, most recently seen first. */
@@ -277,7 +389,8 @@ export async function seenFeed(viewer: string, before: string | null): Promise<{
   const filter = before ? `&seen_at=lt.${enc(before)}` : "";
   const seen = await dbGet<{ reference_id: number; seen_at: string }[]>(`reference_seen?select=reference_id,seen_at&seen_by=eq.${enc(viewer)}${filter}&order=seen_at.desc&limit=${PAGE}`);
   if (!seen.length) return { items: [], more: false };
-  const rows = await dbGetAll<RefRow>(`references_unified?select=${REF_COLS}&format=eq.carousel&id=in.(${seen.map((s) => s.reference_id).join(",")})`);
+  // No format filter: seen rows only come from the feed, which since 2026-12-02 also shows Handler's videos.
+  const rows = await dbGetAll<RefRow>(`references_unified?select=${REF_COLS}&id=in.(${seen.map((s) => s.reference_id).join(",")})`);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const ordered = seen.map((s) => byId.get(s.reference_id)).filter((r): r is RefRow => Boolean(r));
   const items = await hydrate(ordered, viewer);
@@ -289,13 +402,15 @@ export async function markSeen(viewer: string, ids: number[]): Promise<void> {
   await dbInsert("reference_seen", ids.map((reference_id) => ({ reference_id, seen_by: viewer })), { upsert: "reference_id,seen_by" });
 }
 
-/** Seen rows only ever name carousels, so the difference of two counts is the unseen count. */
+/** Seen rows only ever name what the feed showed (carousels and Handler's videos), so the difference of the counts is the unseen count. */
 export async function unseenCount(viewer: string): Promise<number> {
-  const [all, seen] = await Promise.all([
+  const [all, videos, seen] = await Promise.all([
     dbCount("references_unified?format=eq.carousel"),
+    // Handler's videos are the only videos the feed shows (2026-12-02).
+    dbCount("handler_picks?media_type=eq.video").catch(fallback("handler video count", 0)),
     dbCount(`reference_seen?seen_by=eq.${enc(viewer)}`),
   ]);
-  return Math.max(0, all - seen);
+  return Math.max(0, all + videos - seen);
 }
 
 export async function savedFeed(viewer: string, limit = 200): Promise<Reference[]> {
@@ -468,4 +583,17 @@ export async function listKnowledge(): Promise<KnowledgeRule[]> {
 
 export async function setRuleStatus(id: number, status: "active" | "rejected", by: string): Promise<void> {
   await dbPatch(`content_knowledge_base?id=eq.${id}`, { status, approved_by: by, updated_at: new Date().toISOString() });
+}
+
+/**
+ * The Handler picks section (2026-12-02): every pick, best fit first, then
+ * the most recently picked. Nothing is hidden for not fitting.
+ */
+export async function handlerPicks(viewer: string, offset: number): Promise<{ items: Reference[]; more: boolean }> {
+  const rows = await dbGet<{ reference_id: number }[]>(`handler_picks?select=reference_id&order=fit_score.desc,last_picked_at.desc,id.asc&offset=${offset}&limit=${PAGE + 1}`);
+  const ids = rows.slice(0, PAGE).map((r) => r.reference_id);
+  if (!ids.length) return { items: [], more: false };
+  const refs = await dbGetAll<RefRow>(`references_unified?select=${REF_COLS}&id=in.(${ids.join(",")})`);
+  const byId = new Map(refs.map((r) => [r.id, r]));
+  return { items: await hydrate(ids.map((id) => byId.get(id)).filter((r): r is RefRow => Boolean(r)), viewer), more: rows.length > PAGE };
 }
