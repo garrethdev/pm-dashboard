@@ -52,8 +52,8 @@ characters come back and "All characters" is picked, the counter is off. The
 pace later, it needs changing there.
 
 **Checked:** locally in headless Chrome (not Safari) on the Physical fleet:
-at 1 month, 2 new accounts took the To do total from 241 to 259 (+18). Not yet
-seen on the live site.
+at 1 month, 2 new accounts took the To do total from 241 to 259 (+18).
+Garreth confirmed it live and working on the dashboard the same day (PR #129).
 
 ## 2026-12-02 — Comment Generator: paste a post link to find the post
 
