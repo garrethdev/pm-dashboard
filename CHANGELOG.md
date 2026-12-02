@@ -44,6 +44,41 @@ reel and a kathy.spd TikTok from Nov 24 were each looked up and matched to
 their content (SW-031, SW-005, J3-068). The TikTok was pasted on screen and
 appeared as a row with its numbers.
 
+## 2026-12-02 — Inventory: plan for new accounts from the Buffer menu
+
+**Where it came from:** Garreth asked to bring back the old "Simulate new
+accounts" option, removed with the Demand vs supply card on 2026-11-26, and
+to put it inside the Buffer button.
+
+**What changed:** the Buffer menu now has a "New accounts" counter below
+7 days / 14 days / 1 month. Set it to the number of accounts you plan to add,
+and "To do" grows to cover their posts. The button then reads, for example,
+"Buffer: 1 month + 2 new accounts". The counter starts at 0 each time the page
+opens.
+
+**How a new account is counted** (Garreth's choice, "like our newest
+accounts"): no posts in its first 8 days, as the scheduler does, then 3 a week,
+which is what Character 6's newest accounts are set to today. Its posts are
+split between the lanes in the same proportions the existing accounts use.
+Ready posts count against them too, so a lane with spare stock may not go up.
+So 2 new accounts add about 18 posts at 1 month, about 4 at 14 days, and
+nothing at 7 days, because they are not posting yet.
+
+**Why not the old calculation:** it gave each new account Character 6's full
+limit (18 a week, from day 16), far more than new accounts really post. At
+1 month it added 48 posts for 2 accounts. That calculation is still in the
+database and is not used by the page.
+
+**Limits:** the new accounts belong to the character picked in the Character
+menu, or the only character there is (Character 6 today). If several
+characters come back and "All characters" is picked, the counter is off. The
+3-a-week figure is written into the page, so if new accounts get a different
+pace later, it needs changing there.
+
+**Checked:** locally in headless Chrome (not Safari) on the Physical fleet:
+at 1 month, 2 new accounts took the To do total from 241 to 259 (+18). Not yet
+seen on the live site.
+
 ## 2026-12-02 — Comment Generator: paste a post link to find the post
 
 **Where it came from:** asked for in a session on 2026-12-02, so Yurie can

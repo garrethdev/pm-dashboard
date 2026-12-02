@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newTypeDetail, toProduce } from "@/lib/data/production-order-rules";
+import { newAccountPosts, newTypeDetail, shareByDemand, toProduce } from "@/lib/data/production-order-rules";
 
 /**
  * The numbers are Character 6's on 2026-10-19, read from
@@ -31,6 +31,45 @@ describe("toProduce", () => {
   it("never asks for a negative amount", () => {
     const row = { weeklyDemand: 0, normalWeeklyDemand: 8.6, currentRateDays: 7, usablePool: 38 };
     expect(toProduce(row, 21)).toBe(0);
+  });
+});
+
+describe("toProduce with new accounts", () => {
+  it("adds their share before taking off what is ready", () => {
+    const row = { weeklyDemand: 12, normalWeeklyDemand: 12, currentRateDays: null, usablePool: 25 };
+    expect(toProduce(row, 14)).toBe(0); // 24 needed, 25 ready
+    expect(toProduce(row, 14, 4.3)).toBe(4); // 28.3 - 25
+  });
+});
+
+describe("newAccountPosts", () => {
+  it("asks for nothing in an account's first 8 days", () => {
+    expect(newAccountPosts(2, 7)).toBe(0);
+    expect(newAccountPosts(2, 9)).toBe(0);
+  });
+
+  it("is 3 a week from day 9", () => {
+    expect(newAccountPosts(2, 14)).toBeCloseTo(30 / 7); // 5 posting days each
+    expect(newAccountPosts(2, 30)).toBe(18); // 21 posting days each
+    expect(newAccountPosts(0, 30)).toBe(0);
+  });
+});
+
+describe("shareByDemand", () => {
+  it("follows each lane's usual demand", () => {
+    const a = { normalWeeklyDemand: 12 };
+    const b = { normalWeeklyDemand: 36 };
+    const c = { normalWeeklyDemand: 0 };
+    const shares = shareByDemand([a, b, c], 8);
+    expect(shares.get(a)).toBe(2);
+    expect(shares.get(b)).toBe(6);
+    expect(shares.get(c)).toBe(0);
+  });
+
+  it("splits evenly when no lane has demand", () => {
+    const a = { normalWeeklyDemand: 0 };
+    const b = { normalWeeklyDemand: 0 };
+    expect(shareByDemand([a, b], 4).get(a)).toBe(2);
   });
 });
 
