@@ -20,6 +20,35 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-03 — Claude's read-only connection (MCP) is live
+
+**Where it came from:** Garreth asked Czedrick to finish the MCP work
+(2026-12-03). Phase 1 was merged on 2026-11-26 but never switched on: the live
+address still answered "not set up".
+
+**What changed:**
+- **Production now holds one token, for Czedrick** (`MCP_TOKENS` in Vercel
+  Production; Vercel keeps only a scrambled copy). The site was redeployed so
+  the setting took effect. Nothing in the code changed.
+- **Claude Code on Czedrick's Mac is connected** as `pm-dashboard`, for all
+  projects. Garreth and anyone else need their own token: run
+  `node scripts/mcp-token.mjs <email>`, then add the printed line to
+  `MCP_TOKENS` with a comma between entries. The setting cannot be read back,
+  so adding someone means entering every line again; the simplest way is to
+  make Czedrick a fresh token at the same time.
+
+**How far it is checked (confirmed live, 2026-12-03):** no token and a wrong
+token both got "not allowed" (401). With the token, the server listed 18
+tools (17 in the plan plus the Comment Generator's). Every tool was called
+once with its default view and all answered; Accounts returned 31 physical
+accounts, the same as on 2026-11-26. No unmasked email appeared in the
+Reports, Warmups, Carousels, Trends or Stories replies. The database
+connection log for the test window shows only normal connects and closes.
+`claude mcp get pm-dashboard` shows "Connected". Not yet used for a real
+question from inside a Claude Code chat.
+
+---
+
 ## 2026-12-03 — Storage cleanup: old Character 1–5 files archived (best posts kept), session pictures kept 14 days
 
 **Where it came from:** Garreth, 2026-12-03. Supabase kept running low on

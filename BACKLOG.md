@@ -1810,14 +1810,9 @@ with all phases: https://claude.ai/artifact/VE88TW8UTsoFdYU4ePQKtk. How to
 connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
 (2026-12-03).
 
-1. **Phase 1 is not live yet.** Checked 2026-12-03: the live address answers
-   503 ("not set up") because `MCP_TOKENS` is empty in Vercel Production, and
-   Claude Code on this Mac has no `pm-dashboard` connection. To finish: run
-   `node scripts/mcp-token.mjs <email>` for each person (their email must be
-   in Production `ALLOWED_EMAILS`), put the printed line in Production
-   `MCP_TOKENS`, redeploy, run the printed `claude mcp add` command, then ask
-   it a few real questions and compare with the pages. Read the pooler log
-   for that minute, as the outage notes ask.
+1. **Phase 1: live since 2026-12-03** for Czedrick (token in Vercel, Claude
+   Code connected; see the changelog). Still to do: tokens for Garreth and
+   anyone else who wants it, and a first real question from a Claude chat.
 2. **Phase 2: the table path.** One migration (a read-only database role that
    cannot see the password, token and 2FA columns, a read function in a
    read-only transaction with an 8-second limit, a check that lists any
