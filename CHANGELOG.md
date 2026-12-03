@@ -20,6 +20,24 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-03 — Claude's MCP connection: first sign-in from claude.ai works
+
+**Where it came from:** Czedrick's first try at connecting claude.ai ended in
+"Authorization with PM Dashboard failed".
+
+**What changed:** a Supabase setting only, no code. The "Claude" app in
+Supabase (Authentication → OAuth Apps) had been set to receive its secret one
+way (`client_secret_basic`, which Claude Code had recommended), and claude.ai
+sends it the other way (`client_secret_post`). The sign-in and the Allow
+button worked, then Supabase refused to hand claude.ai its pass. Czedrick
+switched the app to `client_secret_post`.
+
+**Verified:** confirmed live, 11:28 UTC. Supabase issued claude.ai a pass for
+Czedrick, and claude.ai's calls to the dashboard came back successful. Not yet
+tried from the desktop app or the phone.
+
+---
+
 ## 2026-12-03 — Claude's MCP connection: sign-in from the Claude apps (phase 3)
 
 **Where it came from:** Garreth asked Czedrick to finish the MCP phases
