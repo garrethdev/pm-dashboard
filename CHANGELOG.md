@@ -20,6 +20,68 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-03 — Storage cleanup: old Character 1–5 files archived (best posts kept), session pictures kept 14 days
+
+**Where it came from:** Garreth, 2026-12-03. Supabase kept running low on
+storage. File storage was 74.8 GB against a 2 GB database, worked out from the
+handover list "PM Storage Cleanup List" (checked 2026-12-01). Garreth chose to
+free about 80%, to back the old files up first, and to keep recorded session
+pictures for 14 days.
+
+**What changed:**
+
+- **Characters 1–5 files moved out of Supabase** (46.7 GB, 7,447 files): 26
+  whole buckets (Cleora, Divorce Horror Stories, Glow Up, Embarrassed Angle,
+  Eat Whatever, Conspiracy Kitchen, Grandma BA and the smaller paused or retired
+  lanes) and six old folders (`rich-life-images`: `owg_renders`,
+  `jun06_renders`, `char2_renders`, `archive/non-c6-2026-11-23`, `fx_samples`;
+  `carousel-renders/celebrity-verdict`). Every file was first copied to
+  Cloudflare R2, bucket `pm-thumbnails`, folder `supabase-archive-2026-12/`,
+  under its old bucket and path, with a file list `_manifest-2026-12-03.json`.
+  A file was deleted from Supabase only once R2 held it at the same size. The
+  key we have cannot create a separate R2 bucket, so the archive shares the
+  picture-copies bucket. The picture Worker serves only `.webp` copies, so
+  none of it is reachable from the web.
+- **The best old posts stay in Supabase** (Garreth asked, 2026-12-03, so each
+  old format can be looked at again later). The top 3 posts by total views
+  (TikTok, Instagram and Facebook together) of each of the 18 old lanes that
+  have view numbers were copied into a new private bucket,
+  `legacy-top-content`: 54 posts, 109 files, 829 MB, one folder per lane,
+  `<lane>/<rank>-<post id>/`. Its `index.json` gives each post's lane,
+  character, views, caption and old location. Mito Hooks, BA Evidence and
+  Cooking Reframe have no view numbers, so none of their posts are in it;
+  their files are only in the R2 archive.
+- Before deleting, every table column holding a file link was searched. Only
+  paused or retired lanes, and the Filler lane's already-missing
+  `viral-filler` files, point into what was removed. No live Character 6 lane
+  does. Those old rows now point at files that are gone. The lane thumbnails
+  are unaffected: they were already copies in `content-type-thumbs`.
+- **Left alone on purpose:** `kitchen-character` (its Character 4 clips are
+  0.35 GB and `kitchen_character_clips` still marks them active),
+  `rich-life-images/bg` and the loose root files (owner unclear), and every
+  table. Dropping the old lanes' tables would save about 5 MB and break the
+  views that read them.
+- **Recorded session pictures are now kept 14 days.** The `phone-sessions`
+  bucket was 19 GB and growing about 4.5 GB a week; 3 of 575 sessions had been
+  reviewed. A daily job (06:00 UTC, `/api/sessions/retention`, `?dry=1` to
+  count only) deletes the pictures of sessions older than 14 days and stamps
+  the new `phone_sessions.frames_deleted_at`. The session row, its review and
+  its matched post stay, so the Sessions list and the posts-without-a-recording
+  check are unchanged. A session page with deleted pictures says when they
+  went, and its read button is off. A run stops picking up new sessions after
+  3½ minutes, because deleting one session's pictures took about 4 seconds;
+  whatever is left waits for the next day.
+
+**Verified:** the related tests pass and lint is clean. The column is live in the
+database. The same code, run from a local copy of the dashboard on 2026-12-03,
+cleared the 323 sessions older than 14 days (10.9 GB): the bucket went from
+19.0 GB to 8.1 GB, and no pictures are left under a cleared session. The
+scheduled daily run on Vercel has not happened yet, and no one has opened a
+cleared session's page yet.
+When this entry was written, the copy to R2 was still running and no
+Character 1–5 file had been deleted from Supabase yet. The deletion runs only
+after every file checks out on R2.
+
 ## 2026-12-02 — Trends: Handler picks
 
 **Where it came from:** Garreth, 2026-12-02. Our best post so far, SW-031 (a

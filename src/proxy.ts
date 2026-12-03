@@ -71,6 +71,13 @@ const MUSIC_LIBRARY_REFRESH_PATH = "/api/music-library/refresh";
 const AUTO_HOLDS_RUN_PATH = "/api/accounts/auto-holds/run";
 
 /**
+ * The daily clean-up of recorded session pictures older than 14 days. It
+ * demands CRON_SECRET (src/app/api/sessions/retention/route.ts). Exactly this
+ * path: the other session routes need a reviewer's sign-in.
+ */
+const SESSIONS_RETENTION_PATH = "/api/sessions/retention";
+
+/**
  * The weekly Instagram audience pull, Fridays. It demands CRON_SECRET
  * (src/app/api/audience-readings/instagram/route.ts).
  */
@@ -98,7 +105,7 @@ const MCP_PATH = "/api/mcp";
  */
 export async function proxy(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
+  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
     return NextResponse.next({ request });
   }
 

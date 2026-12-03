@@ -29,7 +29,7 @@ import {
   type MissingReason,
   type PlugSpan,
 } from "@/lib/data/phone-session-rules";
-import { listFrames, signFrameUpload } from "@/lib/data/phone-session-storage";
+import { deleteFrames, listFrames, signFrameUpload } from "@/lib/data/phone-session-storage";
 import { getPostedDeliveries, type PostDelivery } from "@/lib/data/post-deliveries";
 import { getDevices } from "@/lib/data/devices";
 import { RunnerError } from "@/lib/data/warmup-runs";
@@ -113,6 +113,8 @@ export interface PhoneSession {
   expectedFrames: number;
   frameCount: number;
   storedAt: string | null;
+  /** When the daily retention run removed this session's pictures. Null while they are kept. */
+  framesDeletedAt: string | null;
   matchedPost: MatchedPost | null;
   /** What the session was, and who said so. Null until a read or a reviewer sets it. */
   kind: SessionKind | null;
@@ -132,6 +134,7 @@ interface RawSession {
   expected_frames: number;
   frame_count: number;
   stored_at: string | null;
+  frames_deleted_at: string | null;
   kind: string | null;
   kind_set_by: string | null;
   reviewed_at: string | null;
@@ -149,7 +152,7 @@ interface RawSession {
 
 /** `accounts` carries live credentials: its columns are named, never `*`. */
 const COLS =
-  "id,device_id,started_at,ended_at,status,expected_frames,frame_count,stored_at," +
+  "id,device_id,started_at,ended_at,status,expected_frames,frame_count,stored_at,frames_deleted_at," +
   "kind,kind_set_by,reviewed_at,review_model,review_summary,review," +
   "device:devices(name)," +
   "matched:post_deliveries!phone_sessions_matched_delivery_id_fkey(id,content_type,done_at,account:accounts(username,platform))";
@@ -201,6 +204,7 @@ function toSession(r: RawSession): PhoneSession {
     expectedFrames: r.expected_frames,
     frameCount: r.frame_count,
     storedAt: r.stored_at,
+    framesDeletedAt: r.frames_deleted_at,
     matchedPost: r.matched
       ? {
           id: r.matched.id,
@@ -516,4 +520,71 @@ export async function getMissingRecordings(now: Date = new Date()): Promise<Miss
       reason,
     };
   });
+}
+
+// ── Keeping the bucket small ───────────────────────────────────────────
+
+/**
+ * How long a session's pictures are kept (Garreth, 2026-12-03). The bucket
+ * was growing about 4.5 GB a week and was the main thing filling Supabase
+ * storage. The session row stays, with its review, kind and matched post, so
+ * the Sessions list and the posts-without-a-recording check still see it.
+ */
+export const FRAME_RETENTION_DAYS = 14;
+/** Sessions handled per run: a normal day brings about 35, so this catches up quickly. */
+const RETENTION_BATCH = 150;
+/**
+ * Stop starting new sessions after this long, well inside the route's five
+ * minutes: deleting one session's pictures took about four seconds on
+ * 2026-12-03. What is left waits for the next day.
+ */
+const RETENTION_BUDGET_MS = 210_000;
+
+export interface RetentionReport {
+  dry: boolean;
+  cutoff: string;
+  sessions: number;
+  framesDeleted: number;
+  failed: { id: number; error: string }[];
+}
+
+/**
+ * Delete the pictures of every session that started more than
+ * FRAME_RETENTION_DAYS ago, then stamp `frames_deleted_at`. Any status: a
+ * session the Air never confirmed takes the same space. `dry` lists and
+ * counts but deletes nothing.
+ */
+export async function deleteOldSessionFrames(
+  opts: { dry?: boolean; now?: Date; budgetMs?: number } = {},
+): Promise<RetentionReport> {
+  const dry = opts.dry ?? false;
+  const stopAt = Date.now() + (opts.budgetMs ?? RETENTION_BUDGET_MS);
+  const cutoff = new Date((opts.now ?? new Date()).getTime() - FRAME_RETENTION_DAYS * 86_400_000).toISOString();
+  const res = await sbFetch(
+    `phone_sessions?select=id&frames_deleted_at=is.null&started_at=lt.${encodeURIComponent(cutoff)}&order=started_at.asc&limit=${RETENTION_BATCH}`,
+    {},
+  );
+  if (!res.ok) throw new Error(`Couldn't read the old sessions (HTTP ${res.status})`);
+  const ids = ((await res.json()) as { id: number }[]).map((r) => r.id);
+  const report: RetentionReport = { dry, cutoff, sessions: 0, framesDeleted: 0, failed: [] };
+  for (const id of ids) {
+    if (Date.now() > stopAt) break;
+    try {
+      const paths = await listFrames(`sessions/${id}/`);
+      if (!dry) {
+        await deleteFrames(paths);
+        const patch = await sbFetch(`phone_sessions?id=eq.${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify({ frames_deleted_at: new Date().toISOString() }),
+        });
+        if (!patch.ok) throw new Error(`Couldn't mark the session (HTTP ${patch.status})`);
+      }
+      report.sessions += 1;
+      report.framesDeleted += paths.length;
+    } catch (err) {
+      report.failed.push({ id, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return report;
 }

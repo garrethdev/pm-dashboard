@@ -121,7 +121,7 @@ export function SessionDetail({
             {session.deviceName ?? `Phone ${session.deviceId}`} · {etDateTime(session.startedAt)}
           </h1>
         </div>
-        <CtaButton onClick={ask} disabled={busy}>
+        <CtaButton onClick={ask} disabled={busy || session.framesDeletedAt !== null}>
           {busy && <Loader2 className="size-3.5 animate-spin" />}
           {busy ? "Reading the frames" : review ? "Review again" : "Review with Claude"}
         </CtaButton>
@@ -227,7 +227,11 @@ export function SessionDetail({
 
       <DashCard title="Frames" actions={<span className="text-xs text-text-muted">{frames.length}</span>}>
         {frames.length === 0 ? (
-          <p className="text-sm text-text-muted">No frames were found for this session.</p>
+          <p className="text-sm text-text-muted">
+            {session.framesDeletedAt
+              ? `Deleted ${etDateTime(session.framesDeletedAt)}, 14 days after the session.`
+              : "No frames were found for this session."}
+          </p>
         ) : (
           <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
             {frames.map((f) => {
