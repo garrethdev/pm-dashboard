@@ -4,9 +4,46 @@
 -- Phase 3 (Claude's app sign-in) must be switched off before running this,
 -- or the gap it closed is open again.
 
-grant all on all tables in schema public to authenticated;
-grant all on all sequences in schema public to authenticated;
-grant execute on all routines in schema public to authenticated;
+-- Not "grant all": several tables and functions were made service-role only
+-- on purpose (devices, warmup_sessions, retire_phone_account(), ...). Before
+-- the lockdown `authenticated` held exactly what anon holds (dry run
+-- 2026-12-03: 2100 table rights, 106 sequences, 210 functions each, and anon
+-- is unchanged since), so this copies anon's rights over, no more.
+do $copy$
+declare
+  r record;
+begin
+  for r in
+    select c.oid::regclass as rel, p.priv
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join unnest(array['select','insert','update','delete','truncate','references','trigger']) p(priv)
+    where n.nspname = 'public' and c.relkind in ('r','p','v','m','f')
+      and has_table_privilege('anon', c.oid, p.priv)
+  loop
+    execute format('grant %s on table %s to authenticated', r.priv, r.rel);
+  end loop;
+  for r in
+    select c.oid::regclass as rel, p.priv
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join unnest(array['usage','select','update']) p(priv)
+    where n.nspname = 'public' and c.relkind = 'S'
+      and case when c.relkind = 'S' then has_sequence_privilege('anon', c.oid, p.priv) else false end
+  loop
+    execute format('grant %s on sequence %s to authenticated', r.priv, r.rel);
+  end loop;
+  for r in
+    select p.oid::regprocedure as sig
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    cross join aclexplode(p.proacl) a
+    where n.nspname = 'public' and a.grantee = 'anon'::regrole and a.privilege_type = 'EXECUTE'
+  loop
+    execute format('grant execute on routine %s to authenticated', r.sig);
+  end loop;
+end
+$copy$;
 
 -- The SECURITY DEFINER functions the migration moved off PUBLIC.
 do $undo$

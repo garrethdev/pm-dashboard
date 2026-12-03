@@ -35,7 +35,9 @@ Phase 3, 2026-12-03. No token: you sign in with your dashboard email.
    the OAuth Client ID and Client Secret of the "Claude" app in Supabase
    (Authentication → OAuth Apps; the secret is in Czedrick's Passwords app).
 2. **Connect** opens the dashboard's `/oauth/consent` page. Sign in if asked,
-   then **Allow**.
+   then **Allow**. Do this from claude.ai on a computer; the connector then
+   shows up in the phone app too. Open the email link in the same browser, or
+   the page cannot bring you back (BACKLOG.md).
 
 How it works: a 401 from `/api/mcp` points to
 `/.well-known/oauth-protected-resource/api/mcp`, which names Supabase Auth as
@@ -47,9 +49,11 @@ issued to `MCP_OAUTH_CLIENT_ID` (Vercel), and the email is in
 
 The pass would also work on the database directly, so the signed-in role
 holds no rights there (migration `20261203095310_authenticated_no_data`).
-`select * from public.authenticated_exposure_check();` must stay empty; a
+`select * from public.authenticated_exposure_check();` must stay empty. A
 new SECURITY DEFINER function is runnable by everyone until you
-`revoke execute … from public` and grant it to `anon, service_role`.
+`revoke execute … from public` and grant it to `anon, service_role`;
+`src/lib/migrations-definer-lock.test.ts` fails any later migration that
+forgets.
 
 To switch it off: remove `MCP_OAUTH_CLIENT_ID` in Vercel and redeploy.
 

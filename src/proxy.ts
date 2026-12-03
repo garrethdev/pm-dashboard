@@ -166,7 +166,8 @@ export async function proxy(request: NextRequest) {
     if (!user && path === OAUTH_CONSENT_PATH) {
       redirect.cookies.set(AFTER_LOGIN_COOKIE, `${path}${request.nextUrl.search}`, {
         httpOnly: true,
-        secure: true,
+        // Safari drops a Secure cookie on http://localhost (local branch checks)
+        secure: request.nextUrl.protocol === "https:",
         sameSite: "lax",
         path: "/",
         maxAge: 15 * 60,

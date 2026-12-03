@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isEmailAllowed, isReviewer } from "@/lib/auth";
+import { underLimit } from "@/server/mcp/gate";
 import { looksLikeJwt, supabaseEmailForPass, unverifiedClaims } from "@/server/mcp/oauth";
 
 /**
@@ -123,16 +124,45 @@ export async function authenticateMcp(
 }
 
 /**
+ * Passes Supabase has confirmed, by their SHA-256, kept for up to a minute (never
+ * past the pass's own expiry). Claude sends the same pass on every call, so this
+ * keeps it to one call to Supabase a minute per person.
+ */
+const confirmed = new Map<string, { email: string; until: number }>();
+const CONFIRMED_MS = 60_000;
+/** The claims below can be forged by anyone; this caps how often that costs a call to Supabase. */
+const PASS_CHECK_KEY = "#pass-check";
+
+/** Test hook: forget every confirmed pass. */
+export function resetPassCache(): void {
+  confirmed.clear();
+}
+
+/**
  * The phase 3 door. The cheap checks come first, on the unchecked claims, so
  * a pass from another app or a dashboard browser session never costs a call
- * to Supabase; only then is the pass confirmed with Supabase.
+ * to Supabase. Since anyone can write those claims, the calls to Supabase that
+ * remain are capped per server instance (60 a minute, shared), and a confirmed
+ * pass is remembered for a minute.
  */
-async function passDoor(given: string, oauthClient: string, checkPass: PassCheck): Promise<McpAuth> {
+async function passDoor(given: string, oauthClient: string, checkPass: PassCheck, now = Date.now()): Promise<McpAuth> {
   const refused: McpAuth = { ok: false, status: 401, error: "Sign-in not accepted.", code: "unauthorized" };
   if (!oauthClient) return refused;
   const claims = unverifiedClaims(given);
   if (!claims || claims.client_id !== oauthClient || claims.role !== "authenticated") return refused;
-  const email = (await checkPass(given))?.trim().toLowerCase();
+  const exp = typeof claims.exp === "number" ? claims.exp * 1000 : now + CONFIRMED_MS;
+  if (exp <= now) return refused;
+
+  const key = createHash("sha256").update(given).digest("hex");
+  const known = confirmed.get(key);
+  let email = known && known.until > now ? known.email : null;
+  if (!email) {
+    if (!underLimit(PASS_CHECK_KEY, now)) {
+      return { ok: false, status: 401, error: "Too many sign-in checks. Try again in a minute.", code: "unauthorized" };
+    }
+    email = (await checkPass(given))?.trim().toLowerCase() ?? null;
+    if (email) confirmed.set(key, { email, until: Math.min(now + CONFIRMED_MS, exp) });
+  }
   if (!email || !isEmailAllowed(email)) return refused;
   return { ok: true, caller: { email, reviewer: isReviewer(email), via: "oauth" } };
 }

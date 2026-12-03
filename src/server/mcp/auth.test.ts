@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authenticateMcp, exportKeyFor, hashToken, parseTokenList } from "@/server/mcp/auth";
+import { authenticateMcp, exportKeyFor, hashToken, parseTokenList, resetPassCache } from "@/server/mcp/auth";
 import { CALLS_PER_MINUTE, resetGate, underLimit } from "@/server/mcp/gate";
 
 const TOKEN = "a-long-random-test-token-0123456789";
@@ -14,6 +14,8 @@ describe("MCP door", () => {
   beforeEach(() => {
     vi.stubEnv("ALLOWED_EMAILS", "garreth@example.com,czed@example.com");
     vi.stubEnv("REVIEWER_EMAILS", "garreth@example.com");
+    resetPassCache();
+    resetGate();
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -81,6 +83,24 @@ describe("MCP door", () => {
     const t = `Bearer ${pass({ client_id: CLIENT })}`;
     expect(await authenticateMcp(t, oauthEnv, async () => null)).toMatchObject({ ok: false, status: 401 });
     expect(await authenticateMcp(t, oauthEnv, async () => "stranger@example.com")).toMatchObject({ ok: false, status: 401 });
+  });
+
+  it("asks Supabase once a minute per pass, not on every call", async () => {
+    const check = vi.fn(async () => "czed@example.com");
+    const t = `Bearer ${pass({ client_id: CLIENT, exp: Math.floor(Date.now() / 1000) + 3600 })}`;
+    await authenticateMcp(t, oauthEnv, check);
+    expect(await authenticateMcp(t, oauthEnv, check)).toMatchObject({ ok: true });
+    expect(check).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an expired pass and caps checks of forged ones", async () => {
+    const check = vi.fn(async () => null);
+    expect(await authenticateMcp(`Bearer ${pass({ client_id: CLIENT, exp: 1 })}`, oauthEnv, check)).toMatchObject({ ok: false });
+    expect(check).not.toHaveBeenCalled();
+    for (let i = 0; i < CALLS_PER_MINUTE + 5; i++) {
+      await authenticateMcp(`Bearer ${pass({ client_id: CLIENT, n: i })}`, oauthEnv, check);
+    }
+    expect(check).toHaveBeenCalledTimes(CALLS_PER_MINUTE);
   });
 
   it("refuses every pass while the Claude-app door is off", async () => {

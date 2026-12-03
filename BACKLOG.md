@@ -1826,7 +1826,19 @@ connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
    (see the changelog). Still to do: a first real sign-in from claude.ai and
    the phone. The wider gap is unchanged: the anon key still holds the same
    write rights on the 191 tables without row security ("Who can reach the
-   database" above).
+   database" above). Two leftovers from the PR #134 review:
+   - The 27 functions that skip the usual checks (outlier_ingest,
+     cleora_notify_n8n, set_api_docs_state, ...) now have their own grant to
+     anon instead of reaching it through "everyone". Same reach as before, but
+     the anon-key clean-up must revoke them from anon by name; revoking from
+     "everyone" no longer closes them.
+   - Getting back to the Allow page after the email sign-in relies on a cookie
+     in the same browser. If the email link opens in another browser (common on
+     the phone, where Claude signs in inside its own window), the person lands
+     on the dashboard's home and has to press Connect again. Connecting once
+     from claude.ai on the computer should be enough, since connectors carry
+     over to the phone app. Fix if it bites: carry the return address in the
+     email link itself.
 4. **Later, out of scope for now:** tools that change things. They would be
    their own group with their own approval; the read tools stay as they are.
 

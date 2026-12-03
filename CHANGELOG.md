@@ -36,8 +36,20 @@ approved the database change below the same day.
   asks Supabase who is signed in; the database logs for the past day show the
   same), so all of those rights were taken away from it. The robots, n8n and
   the dashboard use other keys and kept exactly what they had. Claude's
-  read-only MCP role lost those 27 functions too, which suits it: most of them
-  write. One command puts it back (`scripts/authenticated-lockdown-undo.sql`).
+  read-only MCP role lost 25 of those functions too, which suits it: most of
+  them write. A script puts it back if ever needed
+  (`scripts/authenticated-lockdown-undo.sql`); it copies the anon key's rights,
+  which is what the signed-in login had before.
+- **A test now stops a new "skip the checks" database function going in
+  unlocked.** New functions of that kind can be run by everyone unless their
+  migration says otherwise, which would quietly reopen the gap. Any migration
+  after this one that adds one must also take it away from everyone in the
+  same file, or the tests fail. Found by the code review of this change.
+- **Sign-in checks are capped and remembered.** Claude sends the same pass on
+  every call, so a pass Supabase has confirmed is remembered for a minute, and
+  unconfirmed passes are checked at most 60 times a minute per server. Without
+  this, anyone could make the dashboard ask Supabase once per request. Also
+  from the code review.
 - **Sign-in for the Claude apps.** Add the dashboard in claude.ai as a custom
   connector; it opens a new dashboard page with **Allow** and **Deny**. Only
   people in the email allowlist get in, and only through the one app
