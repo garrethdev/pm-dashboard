@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { authenticateMcp } from "@/server/mcp/auth";
+import { protectedResourceMetadata, resourceMetadataUrl } from "@/server/mcp/oauth";
 import { buildServer } from "@/server/mcp/server";
 
 /**
@@ -10,19 +11,23 @@ import { buildServer } from "@/server/mcp/server";
  * is kept between calls. `src/server/mcp/README.md` says how to connect.
  *
  * This route is let past the sign-in cookie check in `proxy.ts` and demands
- * its own token instead (`authenticateMcp`).
+ * its own token instead (`authenticateMcp`): a personal token (Claude Code) or,
+ * from phase 3, a login pass from the Claude apps' sign-in. A 401 names where
+ * that sign-in starts (`resource_metadata`), which is how the apps find it.
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const auth = authenticateMcp(request.headers.get("authorization"));
+  const auth = await authenticateMcp(request.headers.get("authorization"));
   if (!auth.ok) {
+    const origin = new URL(request.url).origin;
+    const signIn = protectedResourceMetadata(origin) ? `, resource_metadata="${resourceMetadataUrl(origin)}"` : "";
     return NextResponse.json(
       { error: auth.error, code: auth.code },
       {
         status: auth.status,
-        headers: auth.status === 401 ? { "WWW-Authenticate": 'Bearer realm="pm-dashboard"' } : undefined,
+        headers: auth.status === 401 ? { "WWW-Authenticate": `Bearer realm="pm-dashboard"${signIn}` } : undefined,
       },
     );
   }

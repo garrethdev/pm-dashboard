@@ -1,5 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { isEmailAllowed, isReviewer } from "@/lib/auth";
+import { underLimit } from "@/server/mcp/gate";
+import { looksLikeJwt, supabaseEmailForPass, unverifiedClaims } from "@/server/mcp/oauth";
 
 /**
  * The door of the read-only MCP server (/api/mcp, Garreth 2026-11-26).
@@ -20,14 +22,18 @@ import { isEmailAllowed, isReviewer } from "@/lib/auth";
  * - AUTH_BYPASS is ignored here, in development as well. Claude talks to the
  *   live database through this door, so it always asks for the token.
  *
- * Phase 3 (sign-in for the Claude apps) adds a second branch here and nowhere else.
+ * Phase 3 (2026-12-03) adds the second door, for the Claude apps: a Supabase
+ * login pass from the OAuth sign-in (src/server/mcp/oauth.ts). It opens only
+ * when MCP_OAUTH_CLIENT_ID is set, only for a pass Supabase confirms and that
+ * was issued to that client, and only for an email in ALLOWED_EMAILS. Either
+ * list being set keeps the door up; with neither it answers 503.
  */
 
 export interface McpCaller {
   email: string;
   /** May read recorded posting sessions (REVIEWER_EMAILS), as on the Sessions page. */
   reviewer: boolean;
-  via: "token";
+  via: "token" | "oauth";
 }
 
 export type McpAuth =
@@ -61,26 +67,37 @@ export function hashToken(token: string): string {
 
 /**
  * The key that signs a person's export links (phase 2): their own entry in
- * MCP_TOKENS. A link stops working when their token is removed, or when their
- * email leaves ALLOWED_EMAILS. Null when they have neither.
+ * MCP_TOKENS. Someone who only signs in from the Claude apps (phase 3) has no
+ * entry, so theirs is derived from the service key and their email instead.
+ * A link stops working when their email leaves ALLOWED_EMAILS, or when the
+ * door they came through is shut. Null when there is no key for them.
  */
 export function exportKeyFor(email: string, env: Record<string, string | undefined> = process.env): Buffer | null {
   const want = email.trim().toLowerCase();
+  if (!isEmailAllowed(want)) return null;
   const entry = parseTokenList(env.MCP_TOKENS).find((e) => e.email === want);
-  if (!entry || !isEmailAllowed(entry.email)) return null;
-  return entry.hash;
+  if (entry) return entry.hash;
+  if (env.MCP_OAUTH_CLIENT_ID?.trim() && env.SUPABASE_SERVICE_ROLE_KEY) {
+    return createHmac("sha256", env.SUPABASE_SERVICE_ROLE_KEY).update(`mcp-export-oauth:${want}`).digest();
+  }
+  return null;
 }
 
-export function authenticateMcp(
+/** Looks up the email behind a Supabase login pass; replaced in tests. */
+export type PassCheck = (token: string) => Promise<string | null>;
+
+export async function authenticateMcp(
   authorization: string | null,
   env: Record<string, string | undefined> = process.env,
-): McpAuth {
+  checkPass: PassCheck = supabaseEmailForPass,
+): Promise<McpAuth> {
   const entries = parseTokenList(env.MCP_TOKENS);
-  if (entries.length === 0) {
+  const oauthClient = env.MCP_OAUTH_CLIENT_ID?.trim() ?? "";
+  if (entries.length === 0 && !oauthClient) {
     return {
       ok: false,
       status: 503,
-      error: "The PM Dashboard MCP is not set up: MCP_TOKENS is empty.",
+      error: "The PM Dashboard MCP is not set up: MCP_TOKENS and MCP_OAUTH_CLIENT_ID are both empty.",
       code: "not_configured",
     };
   }
@@ -90,6 +107,8 @@ export function authenticateMcp(
   if (!given) {
     return { ok: false, status: 401, error: "Missing token.", code: "unauthorized" };
   }
+
+  if (looksLikeJwt(given)) return passDoor(given, oauthClient, checkPass);
 
   // Compare every entry, in constant time, and only decide afterwards, so how
   // long a refusal takes says nothing about which entry came close.
@@ -102,4 +121,48 @@ export function authenticateMcp(
     return { ok: false, status: 401, error: "Wrong or missing token.", code: "unauthorized" };
   }
   return { ok: true, caller: { email: match.email, reviewer: isReviewer(match.email), via: "token" } };
+}
+
+/**
+ * Passes Supabase has confirmed, by their SHA-256, kept for up to a minute (never
+ * past the pass's own expiry). Claude sends the same pass on every call, so this
+ * keeps it to one call to Supabase a minute per person.
+ */
+const confirmed = new Map<string, { email: string; until: number }>();
+const CONFIRMED_MS = 60_000;
+/** The claims below can be forged by anyone; this caps how often that costs a call to Supabase. */
+const PASS_CHECK_KEY = "#pass-check";
+
+/** Test hook: forget every confirmed pass. */
+export function resetPassCache(): void {
+  confirmed.clear();
+}
+
+/**
+ * The phase 3 door. The cheap checks come first, on the unchecked claims, so
+ * a pass from another app or a dashboard browser session never costs a call
+ * to Supabase. Since anyone can write those claims, the calls to Supabase that
+ * remain are capped per server instance (60 a minute, shared), and a confirmed
+ * pass is remembered for a minute.
+ */
+async function passDoor(given: string, oauthClient: string, checkPass: PassCheck, now = Date.now()): Promise<McpAuth> {
+  const refused: McpAuth = { ok: false, status: 401, error: "Sign-in not accepted.", code: "unauthorized" };
+  if (!oauthClient) return refused;
+  const claims = unverifiedClaims(given);
+  if (!claims || claims.client_id !== oauthClient || claims.role !== "authenticated") return refused;
+  const exp = typeof claims.exp === "number" ? claims.exp * 1000 : now + CONFIRMED_MS;
+  if (exp <= now) return refused;
+
+  const key = createHash("sha256").update(given).digest("hex");
+  const known = confirmed.get(key);
+  let email = known && known.until > now ? known.email : null;
+  if (!email) {
+    if (!underLimit(PASS_CHECK_KEY, now)) {
+      return { ok: false, status: 401, error: "Too many sign-in checks. Try again in a minute.", code: "unauthorized" };
+    }
+    email = (await checkPass(given))?.trim().toLowerCase() ?? null;
+    if (email) confirmed.set(key, { email, until: Math.min(now + CONFIRMED_MS, exp) });
+  }
+  if (!email || !isEmailAllowed(email)) return refused;
+  return { ok: true, caller: { email, reviewer: isReviewer(email), via: "oauth" } };
 }

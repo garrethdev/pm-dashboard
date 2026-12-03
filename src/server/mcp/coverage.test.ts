@@ -16,6 +16,7 @@ const TOOLS = join(__dirname, "tools");
 /** Pages with nothing to read, and why. */
 const NO_TOOL: Record<string, string> = {
   "/login": "The sign-in page.",
+  "/oauth/consent": "The Claude apps' sign-in page (MCP phase 3).",
   "/[...missing]": "The not-found page.",
   "/generate": "A row of links into the generators; nothing of its own to read.",
   "/carousel-generator/generate": "The form that starts a batch (a write). Its types, templates and libraries are in pm_carousels.",
