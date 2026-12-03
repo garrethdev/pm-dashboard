@@ -1803,6 +1803,39 @@ meets real frames.
 
 # V1 — open work
 
+## Claude's read-only connection (MCP): what is left (listed 2026-12-03)
+
+Phase 1 (17 read-only tools at `/api/mcp`) was merged 2026-11-26. The plan
+with all phases: https://claude.ai/artifact/VE88TW8UTsoFdYU4ePQKtk. How to
+connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
+(2026-12-03).
+
+1. **Phase 1 is not live yet.** Checked 2026-12-03: the live address answers
+   503 ("not set up") because `MCP_TOKENS` is empty in Vercel Production, and
+   Claude Code on this Mac has no `pm-dashboard` connection. To finish: run
+   `node scripts/mcp-token.mjs <email>` for each person (their email must be
+   in Production `ALLOWED_EMAILS`), put the printed line in Production
+   `MCP_TOKENS`, redeploy, run the printed `claude mcp add` command, then ask
+   it a few real questions and compare with the pages. Read the pooler log
+   for that minute, as the outage notes ask.
+2. **Phase 2: the table path.** One migration (a read-only database role that
+   cannot see the password, token and 2FA columns, a read function in a
+   read-only transaction with an 8-second limit, a check that lists any
+   readable secret-looking column, and a small call log), then 5 tools:
+   list tables, describe a table, filter rows, read-only SQL, and an export
+   link (CSV or JSON Lines, 10 minutes, for the person who asked). Done when a
+   `SELECT` works, an `UPDATE` and a password column both fail with the
+   database's own error, and a full export of `post_view_snapshots` arrives
+   whole.
+3. **Phase 3: sign-in for the Claude apps** (web, desktop, phone), through
+   Supabase's sign-in for MCP servers (beta). **Close the database gap
+   first:** on 2026-11-26, 191 of 294 tables had row security off and
+   signed-in users held 888 write grants. A sign-in token from Phase 3 could
+   use those directly, so this is the first time the gap would matter. See
+   "Who can reach the database" above.
+4. **Later, out of scope for now:** tools that change things. They would be
+   their own group with their own approval; the read tools stay as they are.
+
 ## Character 6: put the new types' weekly limit back to 7 (around 2026-12-05)
 
 **Set 2026-11-26 (Garreth).** Women's Complaints, Story Wall and Kitchen Quote
@@ -2862,6 +2895,26 @@ that returned `200` on 2026-09-11 returns `401`.
 Each of these is deliberately parked, not unfinished. Every one records why it
 was deferred and what is already confirmed, so it can start from evidence rather
 than from a fresh investigation.
+
+## PM app: research the best-reviewed tracker apps to copy from (added 2026-12-03)
+
+**Asked for by Czedrick, 2026-12-03. Parked on purpose: the MCP work comes
+first.** The PM app is a
+separate product from this dashboard: a peptide tracker that helps people log
+their peptide use and keep track of their peptide products. Before designing
+it, find the best apps that work the way ours will, to learn from.
+
+- **Any kind of tracker counts**, not only peptide apps: medication and
+  supplement trackers, injection or dose logs, habit, fitness and cycle
+  trackers. What matters is that they work like our plan (log a dose, see
+  your history, keep a list of products on hand).
+- **Only apps rated 4 to 5 stars.** Leave out anything around 3 stars, even
+  if it is popular. Check the rating on both the App Store and Google Play,
+  and note how many reviews it rests on.
+- **What to bring back for each app:** name and link, rating and review
+  count, what it tracks, how logging works, what the screens look like, what
+  reviewers praise and complain about, and the price.
+- Nothing has been searched yet.
 
 ## The robot updates itself (true one-click update)
 
