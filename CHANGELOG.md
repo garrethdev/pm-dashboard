@@ -20,6 +20,44 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-03 — Claude's MCP connection: any table, SQL questions and file exports (phase 2, built, not switched on)
+
+**Where it came from:** Garreth asked Czedrick to finish the MCP phases
+(2026-12-03). Phase 2 of the 2026-11-26 plan: questions no dashboard page
+answers, and "anything can be exported".
+
+**What changed:**
+- **Five new tools for Claude:** list the tables (`pm_catalog`), see one
+  table's columns with three sample rows (`pm_describe`), read rows with
+  filters and paging (`pm_rows`), ask one read-only SQL question
+  (`pm_sql`), and get a CSV or JSON Lines download link for a table or a
+  question (`pm_export`). These read raw rows, not the pages' computed numbers.
+- **A database role that can only read** (migration `mcp_read`). Every one
+  of the five tools goes through a single function that runs the question
+  as that role and switches the transaction to read-only first. The role is
+  never given a column named like a secret (the four on `accounts`, and the
+  same on any future table), and the login tables and backup copies are
+  held back whole. A check, `mcp_exposure_check()`, lists anything that
+  slips through. Tables added later stay unreadable until someone runs
+  `mcp.sync_grants()`.
+- **Export links** work for 10 minutes, only while the person's MCP token
+  does, one export at a time. Rows stream straight from the database,
+  5,000 at a time, with emails and phone numbers masked as in replies.
+- `src/server/mcp/README.md` covers the new tools and what to run after
+  adding a table.
+
+**How far it is checked:** the new query checks and export-link signing
+have tests (13 new, all 47 MCP tests pass); the type check and lint are
+clean. On a local server pointed at the live database, the tool list showed
+the five tools, a write and a second statement were refused before reaching
+the database, the screen tools still answered, and a forged export link got
+403. **The migration has not been run anywhere.** The database tool refuses
+changes from a background session, so a rolled-back trial
+(`scripts/mcp-read-dryrun.sql`) and the real run need an interactive session.
+Until then the five tools answer "not set up yet".
+
+---
+
 ## 2026-12-03 — Claude's read-only connection (MCP) is live
 
 **Where it came from:** Garreth asked Czedrick to finish the MCP work

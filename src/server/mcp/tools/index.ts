@@ -14,11 +14,16 @@ import { pmReports } from "@/server/mcp/tools/reports";
 import { pmResources } from "@/server/mcp/tools/resources";
 import { pmSessions } from "@/server/mcp/tools/sessions";
 import { pmStories } from "@/server/mcp/tools/stories";
+import { pmCatalog, pmDescribe, pmExport, pmRows, pmSql } from "@/server/mcp/tools/tables";
 import { pmTodo } from "@/server/mcp/tools/todo";
 import { pmTrends } from "@/server/mcp/tools/trends";
 import { pmWarmups } from "@/server/mcp/tools/warmups";
 
-/** Every tool the server offers, in the order Claude sees them. All read-only. */
+/**
+ * Every tool the server offers, in the order Claude sees them. All read-only.
+ * The screen tools come first; the table path (phase 2) comes last, for what no
+ * page answers.
+ */
 export const TOOLS: McpTool[] = [
   pmOverview,
   pmAccounts,
@@ -38,4 +43,9 @@ export const TOOLS: McpTool[] = [
   pmTrends,
   pmStories,
   pmResources,
+  pmCatalog,
+  pmDescribe,
+  pmRows,
+  pmSql,
+  pmExport,
 ];

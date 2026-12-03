@@ -59,6 +59,18 @@ export function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/**
+ * The key that signs a person's export links (phase 2): their own entry in
+ * MCP_TOKENS. A link stops working when their token is removed, or when their
+ * email leaves ALLOWED_EMAILS. Null when they have neither.
+ */
+export function exportKeyFor(email: string, env: Record<string, string | undefined> = process.env): Buffer | null {
+  const want = email.trim().toLowerCase();
+  const entry = parseTokenList(env.MCP_TOKENS).find((e) => e.email === want);
+  if (!entry || !isEmailAllowed(entry.email)) return null;
+  return entry.hash;
+}
+
 export function authenticateMcp(
   authorization: string | null,
   env: Record<string, string | undefined> = process.env,

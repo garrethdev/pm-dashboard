@@ -99,13 +99,20 @@ const HANDLER_PICKS_ROBOT_PREFIX = "/api/carousel-generator/trends/handler-picks
 const MCP_PATH = "/api/mcp";
 
 /**
+ * A pm_export download (MCP phase 2, 2026-12-03). The link carries its own
+ * signed, 10-minute grant, checked against the asker's MCP token in the route
+ * (src/app/api/mcp/export/route.ts). Exactly this path.
+ */
+const MCP_EXPORT_PATH = "/api/mcp/export";
+
+/**
  * Auth gate (Next 16 "proxy", formerly middleware): refreshes the Supabase
  * session cookie and redirects unauthenticated / non-allowlisted visitors to
  * /login. API routes re-check the session themselves — this is the outer door.
  */
 export async function proxy(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
+  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
     return NextResponse.next({ request });
   }
 

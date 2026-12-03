@@ -8,6 +8,8 @@ const INSTRUCTIONS = `Read-only access to the Peptide Miracles PM Dashboard: the
 
 Start with pm_overview for today, pm_accounts for the account list, and pm_account for one account. Every reply is JSON {data, meta}. meta.fetchedAt says when the data was read (the dashboard caches for 60 seconds) and meta.stale is true when a remembered copy was served because a live read failed. Lists come a page at a time: meta.total is how many exist, meta.returned how many came back, and meta.nextCursor goes back as cursor for the next page. meta.cut names any list shortened to fit one reply.
 
+For anything no pm_ screen tool covers, use the table tools: pm_catalog lists the tables, pm_describe shows one table's columns, pm_rows reads rows with filters, pm_sql runs one read-only SELECT, and pm_export gives a CSV or JSON Lines download link. They read the database directly, so their numbers are raw rows, not the dashboard's computed figures. Secret columns (passwords, tokens, 2FA seeds) and backup copies cannot be read.
+
 Tools read the physical fleet (real iPhones) unless fleet: "cloud" is passed. Emails, phone numbers and proxy addresses come back masked on purpose. Files in private storage are not linked.`;
 
 /**
