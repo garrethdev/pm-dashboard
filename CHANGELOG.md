@@ -421,6 +421,87 @@ title is white like the other cards.
 **Checked:** type check and tests on this Mac; not yet looked at on the live
 site.
 
+## 2026-11-30 — Captions sound like her, more emoji, and every new caption is logged
+
+**Where it came from:** Garreth's review of the first samples, the same day.
+He said the questions on Journey, Viral Theories, Divorce, Camera Roll, Kitchen
+Quote and Story Wall sounded "too AI and formal". He suggested learning from the
+copy writers, asked for more emoji, and asked that posts with the new captions
+be marked so experiments can track them.
+
+**What changed:**
+- **The caption maker now reads the writers' voice guide live.** This is the
+  same "how she writes" guide every Character 6 lane writer uses
+  (`writer_resources.story_voice`, built from 2,000 real posts by women 40+).
+  Captions and slides now share one voice: casual words, CAPS, lol, a little
+  attitude.
+- **Questions are blunt and everyday** ("what does your ex still text u about
+  like YOU did nothing?🙄"), about the actual people and things in the post.
+  Therapist-style questions ("what was the moment you realized…", "what's the
+  small thing…") now fail the check.
+- **About 2 in 3 captions carry emoji**, one or two.
+- **A light "Her Typing" pass**, like the writers' own step: sometimes a
+  lowercase start, no final period, "??", "u", "bc".
+- **New table `caption_log`.** Every caption the maker saves gets a row: which
+  post, the caption, rules version (v4.1), question type, length, and the
+  story it was written from. Experiments can join it to post results by
+  carousel or content id. Only the service key can read it; the public key
+  gets 401 (checked).
+- Some checks were loosened because they fought the new voice: "it was NOT
+  done" no longer fails the contraction rule, one rhetorical question before
+  the real one is allowed, a missing "?" is added, and long captions get a few
+  more words of slack.
+
+**Verification:** in a local test on 52 real stock decks, 39 passed. New
+samples are on the review page (same link as before). A live run in n8n
+(execution 221471) loaded the voice guide and finished cleanly. It wrote
+nothing, because no deck was waiting for a caption, so `caption_log` is still
+empty. The first real row lands with the next new deck.
+
+## 2026-11-30 — One caption maker for every Character 6 post, with new rules aimed at comments
+
+**Where it came from:** Garreth asked to improve every Character 6 caption
+writer for engagement, alongside the bought-comments test. A study of our
+captions against 1,672 viral posts in our niche found that our writers asked
+the wrong kind of question ("anyone else?", "same?"), kept captions too short,
+and typed too many in lowercase. Garreth then asked for a single caption maker
+that knows each post's real story, and approved the proposed rules.
+
+**What changed (all in n8n, outside this repo):**
+- **One place writes Character 6 captions.** The hourly caption workflow is
+  now "[Captions] Character 6 Caption Maker" and covers all nine lanes:
+  Journey, Viral Theories, Comparison, Jealousy, Divorce Recovery, Camera
+  Roll, Women's Complaints (new to it), Kitchen Quote and Story Wall. The
+  Jealousy, Viral Theories, Divorce Recovery, Camera Roll, Comparison and
+  Women's Complaints writers now save their decks with the caption empty, and
+  their own caption checks no longer hold a deck back.
+- **It reads the real story behind each post.** Before writing, it looks up
+  the story the deck was made from and the top real comments under it, so the
+  caption can use a true detail and ask the question women actually argued
+  about. In the samples, 44 of 52 posts had a story found.
+- **New rules (version 4).** Most captions end with an open question about
+  this exact post ("who in your life took your weight loss the worst?"), some
+  ask for the viewer's take, a quarter have no question so we can compare.
+  Length varies from short to two or three sentences. Mostly normal capitals.
+  Generic questions, a current husband, copying her real post and the old
+  banned words all fail the checks. The full rules are in
+  `docs/CAPTION-RULES.md`.
+- **Cleora ASMR is no longer captioned.** That lane is retired.
+
+**Verification:** the new code ran locally on 52 real stock decks with the same
+model and passed 37 of them. The failures were real problems, mostly too long,
+which the live workflow retries next hour. Samples are on a review page:
+https://claude.ai/artifact/7xryc4xqaWZhkEfWNqdScK. One live run in n8n
+(execution 221445) went through the new steps without errors but wrote
+nothing, because no deck was waiting for a caption. **The first live caption
+lands when a writer saves its next deck.** Captions already written stay as
+they are. Backups of all seven workflows from before the change are in
+`~/story-writer-backups/2026-11-30/caption-unify/`.
+
+**Still open:** the lane writers still draft a caption internally that is then
+thrown away; removing that step is a later clean-up. Their story editors can
+still comment on that thrown-away caption.
+
 ## 2026-11-28 — Story Research Agent looks for weight stories on TikTok
 
 **Where it came from:** Garreth, 2026-11-28, after the third Story Wall batch:
