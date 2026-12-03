@@ -78,9 +78,11 @@ cleared the 323 sessions older than 14 days (10.9 GB): the bucket went from
 19.0 GB to 8.1 GB, and no pictures are left under a cleared session. The
 scheduled daily run on Vercel has not happened yet, and no one has opened a
 cleared session's page yet.
-When this entry was written, the copy to R2 was still running and no
-Character 1–5 file had been deleted from Supabase yet. The deletion runs only
-after every file checks out on R2.
+**Confirmed live, later on 2026-12-03:** all 7,447 Character 1–5 files
+were on R2 at their full size, and only then deleted from Supabase. 47 small
+text files were checked by downloading them back, because R2 does not report
+the size of text files. File storage went from 74.8 GB to 18.1 GB, of which
+8.1 GB is session pictures and 0.8 GB is the kept top posts.
 
 ## 2026-12-02 — Trends: Handler picks
 
