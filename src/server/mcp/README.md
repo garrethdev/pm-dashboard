@@ -26,6 +26,33 @@ It only reads. Nothing it offers can change anything.
 
 To switch a token off, delete its entry from `MCP_TOKENS` and redeploy.
 
+### From the Claude apps (web, desktop, phone)
+
+Phase 3, 2026-12-03. No token: you sign in with your dashboard email.
+
+1. claude.ai → Settings → Connectors → **Add custom connector**. URL
+   `https://pm-dashboard-ashen.vercel.app/api/mcp`. Under Advanced settings,
+   the OAuth Client ID and Client Secret of the "Claude" app in Supabase
+   (Authentication → OAuth Apps; the secret is in Czedrick's Passwords app).
+2. **Connect** opens the dashboard's `/oauth/consent` page. Sign in if asked,
+   then **Allow**.
+
+How it works: a 401 from `/api/mcp` points to
+`/.well-known/oauth-protected-resource/api/mcp`, which names Supabase Auth as
+the sign-in server. Supabase sends you to `/oauth/consent` (set as the
+Authorization Path under Authentication → OAuth Server), then gives Claude a
+Supabase login pass. `/api/mcp` takes it only if Supabase confirms it, it was
+issued to `MCP_OAUTH_CLIENT_ID` (Vercel), and the email is in
+`ALLOWED_EMAILS`. Dynamic client registration stays off in Supabase.
+
+The pass would also work on the database directly, so the signed-in role
+holds no rights there (migration `20261203095310_authenticated_no_data`).
+`select * from public.authenticated_exposure_check();` must stay empty; a
+new SECURITY DEFINER function is runnable by everyone until you
+`revoke execute … from public` and grant it to `anon, service_role`.
+
+To switch it off: remove `MCP_OAUTH_CLIENT_ID` in Vercel and redeploy.
+
 ## Tools
 
 | Tool | What you can ask |
@@ -107,8 +134,8 @@ To hold a table back, add it to `mcp.held_back` first, then sync.
 - **Private data.** Passwords, tokens and keys are dropped from every reply.
   Links to private files are not passed on. Emails, phone numbers and proxy
   addresses are masked.
-- **Shut by default.** With `MCP_TOKENS` empty the address answers "not set up".
-  The dev sign-in bypass does not open it.
+- **Shut by default.** With `MCP_TOKENS` and `MCP_OAUTH_CLIENT_ID` both empty
+  the address answers "not set up". The dev sign-in bypass does not open it.
 - **Gentle on the database.** At most 3 questions at once, 60 a minute per
   person. One log line per call in Vercel's logs. Nothing is written to the
   database. Exports run one at a time and read 5,000 rows a page.
@@ -121,7 +148,10 @@ To hold a table back, add it to `mcp.held_back` first, then sync.
 | `src/app/api/mcp/export/route.ts` | The file behind a `pm_export` link |
 | `src/lib/data/mcp-read.ts` | The table tools' one door into the database |
 | `sql.ts` | Query checks, filters and export-link signing |
-| `auth.ts` | Checks the token and the email |
+| `auth.ts` | Checks the token or sign-in pass, and the email |
+| `oauth.ts` | The Claude apps' sign-in (phase 3) |
+| `src/app/oauth/consent/page.tsx` | The Allow / Deny page |
+| `src/app/.well-known/oauth-protected-resource/` | Tells the apps where to sign in |
 | `server.ts` | Registers the tools as read-only |
 | `gate.ts` | The 3-at-once line, the call limit, the log line |
 | `shape.ts` | Removes secrets, masks, pages and sizes every reply |
@@ -130,14 +160,14 @@ To hold a table back, add it to `mcp.held_back` first, then sync.
 | `scripts/mcp-token.mjs` | Makes a token |
 | `supabase/migrations/20261203090626_mcp_read.sql` | The read-only role and `mcp_read` |
 | `scripts/mcp-read-dryrun.sql` | Tries that migration and undoes it |
+| `supabase/migrations/20261203095310_authenticated_no_data.sql` | Takes the signed-in role's database rights away |
+| `scripts/authenticated-lockdown-dryrun.sql`, `-undo.sql` | Tries it; puts it back |
 
 A new dashboard page needs a tool, or a reason in `coverage.test.ts`, or that
 test fails.
 
 ## Coming later
 
-- **Sign-in for the Claude apps** (web, desktop, phone). Waits on closing the
-  database's row-security gap first (see BACKLOG.md).
 - **Writing back,** as its own group of tools with its own approval.
 
 The plan: https://claude.ai/artifact/VE88TW8UTsoFdYU4ePQKtk

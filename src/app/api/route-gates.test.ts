@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 // and tokens one table away from every one of these routes.
 
 const API = join(__dirname);
-const GATES = /\b(requireSession|requireReviewer|requireSchedulerToken|requireRunnerToken|requireBearerToken|guard|authenticateMcp)\(/;
+const GATES = /\b(requireSession|requireReviewer|requireSchedulerToken|requireRunnerToken|requireBearerToken|guard|authenticateMcp|verifyExport)\(/;
 const WORK = /\b(req|request)\.(json|formData|text)\(|\b(sbRest|sbRpc|dbGet|dbGetAll|dbInsert|dbPatch|dbDelete|fetch)\(/;
 
 /** Routes proxy.ts lets in with no session, and the token check each must make. */
@@ -27,6 +27,8 @@ const OPEN: { prefix: string; token: RegExp }[] = [
   { prefix: "follow-creators/refresh", token: /requireSchedulerToken\(/ },
   // The n8n robot "Trends: Handler picks" (2026-12-02).
   { prefix: "carousel-generator/trends/handler-picks/robot/", token: /requireSchedulerToken\(/ },
+  // A pm_export download (MCP phase 2, 2026-12-03): the link is its own signed grant.
+  { prefix: "mcp/export", token: /verifyExport\(/ },
   // The read-only MCP server Claude connects to (2026-11-26): a personal token.
   { prefix: "mcp", token: /authenticateMcp\(/ },
 ];

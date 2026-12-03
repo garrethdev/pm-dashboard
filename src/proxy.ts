@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authBypassed, isEmailAllowed } from "@/lib/auth";
+import { AFTER_LOGIN_COOKIE, authBypassed, isEmailAllowed } from "@/lib/auth";
 
 const PUBLIC_PATHS = ["/login", "/auth/confirm"];
 
@@ -106,13 +106,27 @@ const MCP_PATH = "/api/mcp";
 const MCP_EXPORT_PATH = "/api/mcp/export";
 
 /**
+ * Where the Claude apps learn how to sign in to /api/mcp (MCP phase 3,
+ * 2026-12-03). Public facts only, no data
+ * (src/app/.well-known/oauth-protected-resource/).
+ */
+const MCP_RESOURCE_METADATA_PREFIX = "/.well-known/oauth-protected-resource";
+
+/**
+ * The Claude apps' sign-in page (MCP phase 3). It stays behind the sign-in
+ * below; when that sends someone to /login first, this cookie remembers the
+ * page, and /auth/confirm returns them to it after the email link.
+ */
+const OAUTH_CONSENT_PATH = "/oauth/consent";
+
+/**
  * Auth gate (Next 16 "proxy", formerly middleware): refreshes the Supabase
  * session cookie and redirects unauthenticated / non-allowlisted visitors to
  * /login. API routes re-check the session themselves — this is the outer door.
  */
 export async function proxy(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
+  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(MCP_RESOURCE_METADATA_PREFIX) || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
     return NextResponse.next({ request });
   }
 
@@ -148,7 +162,17 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = user ? "?error=not-allowed" : "";
-    return NextResponse.redirect(url);
+    const redirect = NextResponse.redirect(url);
+    if (!user && path === OAUTH_CONSENT_PATH) {
+      redirect.cookies.set(AFTER_LOGIN_COOKIE, `${path}${request.nextUrl.search}`, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+        maxAge: 15 * 60,
+      });
+    }
+    return redirect;
   }
 
   if (isPublic && user && isEmailAllowed(user.email) && path.startsWith("/login")) {

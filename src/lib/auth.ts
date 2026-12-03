@@ -44,3 +44,10 @@ export function isReviewer(email: string | undefined | null): boolean {
 export function authBypassed(): boolean {
   return process.env.NODE_ENV !== "production" && process.env.AUTH_BYPASS === "true";
 }
+
+/**
+ * Remembers the Claude apps' sign-in page (/oauth/consent, MCP phase 3) while
+ * someone goes through the email link: set in proxy.ts, read and cleared in
+ * /auth/confirm.
+ */
+export const AFTER_LOGIN_COOKIE = "pm_after_login";

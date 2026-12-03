@@ -20,6 +20,44 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-03 — Claude's MCP connection: sign-in from the Claude apps (phase 3)
+
+**Where it came from:** Garreth asked Czedrick to finish the MCP phases
+(2026-12-03). Phase 3 of the 2026-11-26 plan: use the dashboard from Claude on
+the web, the desktop app and the phone, not only from Claude Code. Garreth
+approved the database change below the same day.
+
+**What changed:**
+- **A signed-in login can no longer touch the database directly** (migration
+  `authenticated_no_data`). The sign-in hands Claude an ordinary Supabase
+  login pass, and until today that kind of pass could read and change 191
+  tables and run 27 functions that skip the usual checks, without going
+  through the dashboard. Nothing we run used it for data (the dashboard only
+  asks Supabase who is signed in; the database logs for the past day show the
+  same), so all of those rights were taken away from it. The robots, n8n and
+  the dashboard use other keys and kept exactly what they had. Claude's
+  read-only MCP role lost those 27 functions too, which suits it: most of them
+  write. One command puts it back (`scripts/authenticated-lockdown-undo.sql`).
+- **Sign-in for the Claude apps.** Add the dashboard in claude.ai as a custom
+  connector; it opens a new dashboard page with **Allow** and **Deny**. Only
+  people in the email allowlist get in, and only through the one app
+  registered in Supabase ("Claude"). Claude Code keeps working with its
+  personal tokens as before. Steps: `src/server/mcp/README.md`.
+- **Supabase settings** (done by Czedrick in the Supabase dashboard): the
+  OAuth server is on, the sign-in page is `/oauth/consent`, apps cannot
+  register themselves, and one app called "Claude" is registered.
+- **A test that checks every API route has a lock had been failing since
+  phase 2:** it did not recognise the signed download link on the export
+  route as a lock. It does now. The route was locked all along.
+
+**Verified:** the database change was tried first and undone, then applied,
+and its check came back empty: the signed-in login reaches nothing, the anon
+and service keys still reach what they did, no "permission denied" errors in
+the first seconds after. This is confirmed live. The sign-in itself has
+passed tests and a production build but **has not been used for real yet**.
+It also needs `MCP_OAUTH_CLIENT_ID` set in Vercel (Production) before it
+switches on.
+
 ## 2026-12-03 — Claude's MCP connection: any table, SQL questions and file exports (phase 2)
 
 **Where it came from:** Garreth asked Czedrick to finish the MCP phases

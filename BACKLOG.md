@@ -1820,12 +1820,13 @@ connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
    lists any that were missed). Not built from the plan: the small call-log
    table (it would make the connection write); Vercel's log line per call
    stays the record.
-3. **Phase 3: sign-in for the Claude apps** (web, desktop, phone), through
-   Supabase's sign-in for MCP servers (beta). **Close the database gap
-   first:** on 2026-11-26, 191 of 294 tables had row security off and
-   signed-in users held 888 write grants. A sign-in token from Phase 3 could
-   use those directly, so this is the first time the gap would matter. See
-   "Who can reach the database" above.
+3. **Phase 3: sign-in for the Claude apps** (web, desktop, phone). The
+   database gap is closed for it (2026-12-03, migration
+   `20261203095310_authenticated_no_data`); the sign-in itself is built
+   (see the changelog). Still to do: a first real sign-in from claude.ai and
+   the phone. The wider gap is unchanged: the anon key still holds the same
+   write rights on the 191 tables without row security ("Who can reach the
+   database" above).
 4. **Later, out of scope for now:** tools that change things. They would be
    their own group with their own approval; the read tools stay as they are.
 
