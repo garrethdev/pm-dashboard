@@ -4,7 +4,7 @@
  *
  * That function runs the query as `mcp_readonly`, a role that holds SELECT
  * only and was never granted a secret column, inside a read-only transaction
- * with an 8-second limit (supabase/migrations/20261203090000_mcp_read.sql).
+ * with an 8-second limit (supabase/migrations/20261203090626_mcp_read.sql).
  * This file calls nothing else, so it cannot be used to reach a function that
  * writes; that is why the MCP fence allows it while it blocks `sbRpc`.
  */

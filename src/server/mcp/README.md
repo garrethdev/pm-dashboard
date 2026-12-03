@@ -128,7 +128,7 @@ To hold a table back, add it to `mcp.held_back` first, then sync.
 | `tools/` | One file per tool |
 | `*.test.ts` | The import fence, page coverage, the reply rules, the door |
 | `scripts/mcp-token.mjs` | Makes a token |
-| `supabase/migrations/20261203090000_mcp_read.sql` | The read-only role and `mcp_read` |
+| `supabase/migrations/20261203090626_mcp_read.sql` | The read-only role and `mcp_read` |
 | `scripts/mcp-read-dryrun.sql` | Tries that migration and undoes it |
 
 A new dashboard page needs a tool, or a reason in `coverage.test.ts`, or that

@@ -8,6 +8,11 @@
 --                     never granted a column whose name says secret (passwords,
 --                     access tokens, 2FA seeds...), and backup copies and the
 --                     login tables are held back whole.
+--                     It skips row-level security (BYPASSRLS, approved by
+--                     Garreth 2026-12-03): 115 of 307 tables have RLS on with
+--                     no policy for it, so without this it saw 0 rows there
+--                     (accounts read as empty). What it may see is decided by
+--                     the column grants and held_back below, not by RLS.
 --   * mcp.read()      runs the query AS mcp_readonly (it owns the function) and
 --                     switches the transaction to read-only first, so even a
 --                     function that writes behind the scenes is refused.
@@ -22,7 +27,7 @@
 -- public.mcp_read(text,int), public.mcp_exposure_check(); drop owned by
 -- mcp_readonly; drop role mcp_readonly.
 
-create role mcp_readonly nologin noinherit;
+create role mcp_readonly nologin noinherit bypassrls;
 -- Postgres 16+: the creator holds ADMIN on the role but may not act as it.
 -- Acting as it is needed once, below, to hand it the reader function.
 grant mcp_readonly to postgres with inherit false, set true;
@@ -122,7 +127,9 @@ as $$
 declare
   result jsonb;
 begin
-  -- Read-only for the rest of this transaction, whatever opened it.
+  -- Read-only while the query runs, whatever opened the transaction. Postgres
+  -- undoes it when this function ends (it has a SET clause), so it cannot be
+  -- read back afterwards; a write inside is refused with 25006.
   perform set_config('transaction_read_only', 'on', true);
   execute format(
     'select coalesce(jsonb_agg(t), ''[]''::jsonb) from (select * from (%s) q limit %s) t',
@@ -132,10 +139,13 @@ begin
 end
 $$;
 revoke all on function mcp.read(text, int) from public, anon, authenticated;
+-- Grant before handing it over: postgres is not a superuser here, so once it
+-- no longer owns the function it cannot grant on it (the grant survives the
+-- change of owner).
+grant execute on function mcp.read(text, int) to service_role;
 grant create on schema mcp to mcp_readonly;
 alter function mcp.read(text, int) owner to mcp_readonly;
 revoke create on schema mcp from mcp_readonly;
-grant execute on function mcp.read(text, int) to service_role;
 
 -- What the dashboard calls. STABLE makes PostgREST open a read-only
 -- transaction too; the timeout is applied to that transaction.
@@ -170,11 +180,14 @@ as $$
     and not exists (select 1 from mcp.held_back h where h.relname = c.relname)
     and not has_any_column_privilege('mcp_readonly', c.oid, 'select')
   union all
-  -- A schema the role can reach beyond its own two.
+  -- A schema the role can reach beyond its own two. `net` (pg_net, web
+  -- calls) is a known exception: Supabase grants its USAGE to PUBLIC, so no
+  -- role can be kept out of it. A call through it is still refused, because
+  -- mcp.read runs the query read-only and pg_net must INSERT to send.
   select 'schema_reachable', s.nspname::text, 'usage'
   from pg_namespace s
   where has_schema_privilege('mcp_readonly', s.oid, 'usage')
-    and s.nspname not in ('public', 'mcp', 'pg_catalog', 'information_schema')
+    and s.nspname not in ('public', 'mcp', 'pg_catalog', 'information_schema', 'net')
     and s.nspname not like 'pg\_%'
 $$;
 revoke all on function public.mcp_exposure_check() from public, anon, authenticated;

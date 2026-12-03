@@ -1,4 +1,4 @@
--- Dry run for supabase/migrations/20261203090000_mcp_read.sql (MCP phase 2).
+-- Dry run for supabase/migrations/20261203090626_mcp_read.sql (MCP phase 2).
 --
 -- Run as ONE query, from an interactive Claude Code session (execute_sql) or
 -- the Supabase SQL editor:
@@ -11,7 +11,9 @@
 -- message is the result, which undoes the migration too. Read the result,
 -- then apply the migration for real (apply_migration) only if:
 --   * every "REFUSED" test was refused and every "OK" test answered;
---   * read_only_after is "on";
+--   * read_only_held is true (the write tests were refused as read-only,
+--     25006; the read-only switch itself ends with the function, so it
+--     cannot be read back afterwards);
 --   * exposure has no secret_column_readable and no schema_reachable.
 
 do $test$
@@ -47,7 +49,9 @@ begin
       out := out || jsonb_build_object(tests[i][1], 'refused: ' || sqlstate || ' ' || left(sqlerrm, 90));
     end;
   end loop;
-  out := out || jsonb_build_object('read_only_after', current_setting('transaction_read_only'));
+  out := out || jsonb_build_object('read_only_held',
+    out->>'REFUSED write_function' like 'refused: 25006%'
+    and out->>'REFUSED pg_net' like 'refused: 25006%');
   reset role;
   select out || jsonb_build_object('exposure', coalesce((select jsonb_object_agg(kind, n) from (select kind, count(*) n from public.mcp_exposure_check() group by kind) x), '{}'::jsonb)) into out;
   select out || jsonb_build_object('grants', jsonb_build_object(

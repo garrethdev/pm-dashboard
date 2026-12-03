@@ -20,7 +20,7 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
-## 2026-12-03 — Claude's MCP connection: any table, SQL questions and file exports (phase 2, built, not switched on)
+## 2026-12-03 — Claude's MCP connection: any table, SQL questions and file exports (phase 2)
 
 **Where it came from:** Garreth asked Czedrick to finish the MCP phases
 (2026-12-03). Phase 2 of the 2026-11-26 plan: questions no dashboard page
@@ -51,10 +51,30 @@ have tests (13 new, all 47 MCP tests pass); the type check and lint are
 clean. On a local server pointed at the live database, the tool list showed
 the five tools, a write and a second statement were refused before reaching
 the database, the screen tools still answered, and a forged export link got
-403. **The migration has not been run anywhere.** The database tool refuses
-changes from a background session, so a rolled-back trial
-(`scripts/mcp-read-dryrun.sql`) and the real run need an interactive session.
-Until then the five tools answer "not set up yet".
+403.
+
+**Switched on the same day, after a trial run on the live database that
+undoes itself** (`scripts/mcp-read-dryrun.sql`). The first two trials found
+three problems, fixed before anything was kept:
+- **The set-up itself failed** at one step, because of the order of two
+  lines. They were swapped; the result is the same.
+- **Most tables read as empty.** 115 of the 307 tables only show rows to
+  people a rule names, and no rule named the new role, so Claude would have
+  been told "0 accounts" (there are 85). **Garreth approved letting the
+  role skip those rules** (2026-12-03). What it can see is still decided
+  by the column and table lists above, so passwords and tokens stay out.
+- **Two checks were wrong, not the protection.** The database's web-call
+  tool is open to every role on Supabase; a call through it is still
+  refused because every question runs read-only, so the check now lists it
+  as known. And "read-only" cannot be read back after a question ends, so
+  the trial now checks that writes were refused instead.
+
+The final trial: `accounts` gave 85 rows, `post_view_snapshots` 78,363;
+the access-token column, all of `accounts` at once, the Google logins
+table, the sign-in users, stored secrets, server files, a hidden update, a
+function that writes, a web call and an attempt to slip in a delete were
+all refused. Then the migration was applied for real (version
+`20261203090626`) and the permissions read back as intended.
 
 ---
 
