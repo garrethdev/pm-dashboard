@@ -25,6 +25,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     const session = await getSession(id);
     if (!session || session.status !== "stored") return NextResponse.json({ error: "not found" }, { status: 404 });
+    if (session.framesDeletedAt) {
+      return NextResponse.json({ error: "This session's pictures were deleted after 14 days." }, { status: 410 });
+    }
     const [frames, device, by] = await Promise.all([
       getSessionFrames(id),
       getDevice(session.deviceId).then((d) => d.data),

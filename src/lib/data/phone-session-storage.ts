@@ -93,3 +93,17 @@ export async function readFrame(path: string): Promise<{ bytes: Buffer; type: st
 export function signFrameUrls(paths: string[], expiresInSeconds = 600): Promise<Record<string, string>> {
   return signStorageUrls(SESSIONS_BUCKET, paths, expiresInSeconds);
 }
+
+/** Remove files from the bucket, a few hundred per request. Missing files are not an error. */
+export async function deleteFrames(paths: string[]): Promise<void> {
+  for (let i = 0; i < paths.length; i += 500) {
+    const res = await fetch(`${base()}/object/${SESSIONS_BUCKET}`, {
+      method: "DELETE",
+      headers: auth({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ prefixes: paths.slice(i, i + 500) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+    if (!res.ok) await fail(res, "delete frames");
+  }
+}
