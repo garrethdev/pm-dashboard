@@ -76,6 +76,15 @@ function that writes, a web call and an attempt to slip in a delete were
 all refused. Then the migration was applied for real (version
 `20261203090626`) and the permissions read back as intended.
 
+**Confirmed live** after the merge and deploy, by calling the live
+connection with Czedrick's token: a question counting accounts answered 85;
+an UPDATE was refused; asking for the access-token column was refused by
+the database; a function that writes, sent as a SELECT, was refused as
+read-only; and an export of `post_view_snapshots` downloaded all 78,363
+rows (21 MB, about 22 seconds), every row different, matching the count
+taken just before and after. This session was opened before the deploy, so
+its own tool list did not show the five new tools yet; a new session will.
+
 ---
 
 ## 2026-12-03 — Claude's read-only connection (MCP) is live
