@@ -1813,15 +1813,13 @@ connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
 1. **Phase 1: live since 2026-12-03** for Czedrick (token in Vercel, Claude
    Code connected; see the changelog). Still to do: tokens for Garreth and
    anyone else who wants it, and a first real question from a Claude chat.
-2. **Phase 2: the table path.** One migration (a read-only database role that
-   cannot see the password, token and 2FA columns, a read function in a
-   read-only transaction with an 8-second limit, a check that lists any
-   readable secret-looking column, and a small call log), then 5 tools:
-   list tables, describe a table, filter rows, read-only SQL, and an export
-   link (CSV or JSON Lines, 10 minutes, for the person who asked). Done when a
-   `SELECT` works, an `UPDATE` and a password column both fail with the
-   database's own error, and a full export of `post_view_snapshots` arrives
-   whole.
+2. **Phase 2: the table path. Live since 2026-12-03** (PR #133; migration
+   `supabase/migrations/20261203090626_mcp_read.sql`, see the changelog).
+   Still to do: after adding a table, run `select * from mcp.sync_grants();`
+   or the new table stays unreadable (`select * from mcp_exposure_check();`
+   lists any that were missed). Not built from the plan: the small call-log
+   table (it would make the connection write); Vercel's log line per call
+   stays the record.
 3. **Phase 3: sign-in for the Claude apps** (web, desktop, phone), through
    Supabase's sign-in for MCP servers (beta). **Close the database gap
    first:** on 2026-11-26, 191 of 294 tables had row security off and

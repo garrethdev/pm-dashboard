@@ -1,9 +1,9 @@
 # PM Dashboard MCP
 
 Lets Claude read the dashboard's data directly. Claude Code connects to
-`https://pm-dashboard-ashen.vercel.app/api/mcp` and asks questions through 17
-tools. Each tool runs the same code as its page, so Claude and the screens give
-the same numbers.
+`https://pm-dashboard-ashen.vercel.app/api/mcp` and asks questions through 23
+tools. 18 run the same code as their page, so Claude and the screens give the
+same numbers; 5 more read any table directly.
 
 It only reads. Nothing it offers can change anything.
 
@@ -51,6 +51,35 @@ To switch a token off, delete its entry from `MCP_TOKENS` and redeploy.
 
 Tools read the **physical** fleet unless Claude asks for `cloud`.
 
+### Table tools (phase 2)
+
+For anything no page answers. They read raw rows, not the dashboard's
+computed figures.
+
+| Tool | What you can ask |
+|---|---|
+| `pm_catalog` | Which tables and views exist, roughly how many rows, what is held back |
+| `pm_describe` | One table's columns and types, which ones are readable, three sample rows |
+| `pm_rows` | Rows from one table with filters, a sort and paging (200 a page, exact total) |
+| `pm_sql` | One read-only SELECT, for counts, joins and grouping (8 seconds, 1,000 rows a page) |
+| `pm_export` | A CSV or JSON Lines download link for a table or a query (10 minutes) |
+
+They all go through one database function, `mcp_read`, which runs the query
+as `mcp_readonly`: a role that holds SELECT only, was never granted a column
+named like a secret, and cannot see the login tables or backup copies. The
+function also switches the transaction to read-only, so even a function that
+writes behind the scenes is refused.
+
+**After adding a table to the database,** the role cannot read it until
+someone runs, in the SQL editor:
+
+```sql
+select * from mcp.sync_grants();      -- grants every table not held back
+select * from public.mcp_exposure_check();  -- should return no rows
+```
+
+To hold a table back, add it to `mcp.held_back` first, then sync.
+
 ## What a reply looks like
 
 ```json
@@ -82,13 +111,16 @@ Tools read the **physical** fleet unless Claude asks for `cloud`.
   The dev sign-in bypass does not open it.
 - **Gentle on the database.** At most 3 questions at once, 60 a minute per
   person. One log line per call in Vercel's logs. Nothing is written to the
-  database.
+  database. Exports run one at a time and read 5,000 rows a page.
 
 ## Files
 
 | File | What it does |
 |---|---|
 | `src/app/api/mcp/route.ts` | The address Claude calls |
+| `src/app/api/mcp/export/route.ts` | The file behind a `pm_export` link |
+| `src/lib/data/mcp-read.ts` | The table tools' one door into the database |
+| `sql.ts` | Query checks, filters and export-link signing |
 | `auth.ts` | Checks the token and the email |
 | `server.ts` | Registers the tools as read-only |
 | `gate.ts` | The 3-at-once line, the call limit, the log line |
@@ -96,15 +128,16 @@ Tools read the **physical** fleet unless Claude asks for `cloud`.
 | `tools/` | One file per tool |
 | `*.test.ts` | The import fence, page coverage, the reply rules, the door |
 | `scripts/mcp-token.mjs` | Makes a token |
+| `supabase/migrations/20261203090626_mcp_read.sql` | The read-only role and `mcp_read` |
+| `scripts/mcp-read-dryrun.sql` | Tries that migration and undoes it |
 
 A new dashboard page needs a tool, or a reason in `coverage.test.ts`, or that
 test fails.
 
 ## Coming later
 
-- **Table tools:** any table, SQL questions and file exports, through a
-  read-only database role.
-- **Sign-in for the Claude apps** (web, desktop, phone).
+- **Sign-in for the Claude apps** (web, desktop, phone). Waits on closing the
+  database's row-security gap first (see BACKLOG.md).
 - **Writing back,** as its own group of tools with its own approval.
 
 The plan: https://claude.ai/artifact/VE88TW8UTsoFdYU4ePQKtk

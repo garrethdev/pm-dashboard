@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authenticateMcp, hashToken, parseTokenList } from "@/server/mcp/auth";
+import { authenticateMcp, exportKeyFor, hashToken, parseTokenList } from "@/server/mcp/auth";
 import { CALLS_PER_MINUTE, resetGate, underLimit } from "@/server/mcp/gate";
 
 const TOKEN = "a-long-random-test-token-0123456789";
@@ -11,6 +11,14 @@ describe("MCP door", () => {
     vi.stubEnv("REVIEWER_EMAILS", "garreth@example.com");
   });
   afterEach(() => vi.unstubAllEnvs());
+
+  it("signs export links with the person's own token hash, and only while they are allowed", () => {
+    const tokens = env(`garreth@example.com=${hashToken(TOKEN)}`);
+    expect(exportKeyFor("Garreth@example.com", tokens)?.toString("hex")).toBe(hashToken(TOKEN));
+    expect(exportKeyFor("czed@example.com", tokens)).toBeNull();
+    vi.stubEnv("ALLOWED_EMAILS", "czed@example.com");
+    expect(exportKeyFor("garreth@example.com", tokens)).toBeNull();
+  });
 
   it("stays shut when no token is configured", () => {
     const r = authenticateMcp(`Bearer ${TOKEN}`, env(""));
