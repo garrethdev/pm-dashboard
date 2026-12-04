@@ -30,6 +30,7 @@ import {
   Power,
   Robot,
   ShieldAlert,
+  SignOut,
   SmartphoneOff,
   Sparkle,
   UserSwitch,
@@ -51,6 +52,7 @@ const STOP_ICON: Record<StopKind, React.ComponentType<{ className?: string }>> =
   connection: Globe,
   wrong_account: UserSwitch,
   warning: ShieldAlert,
+  logged_out: SignOut,
   lost: Compass,
   popup: ChatCircleDots,
   feed: Hourglass,
@@ -423,10 +425,10 @@ export function WarmupsView({ data }: { data: WarmupOverview }) {
         <Tile label="Stopped today" value={String(today.stopped)} tone={today.stopped > 0 ? "danger" : undefined} />
         <Tile label="Running now" value={String(today.running)} tone={today.running > 0 ? "accent" : undefined} />
         <Tile
-          label="Finish rate · 7 days"
+          label="RPA finish rate · 7 days"
           value={rate == null ? "–" : `${Math.round(rate * 100)}%`}
           ring={rate}
-          hint="Warmups stopped because a phone was disconnected, or its connection was not American, are left out."
+          hint="Only the robot's own stops count. Left out: a disconnected phone, a connection that is not American, a warning on the account, a logged-out account."
         />
       </div>
 

@@ -139,6 +139,31 @@ describe("buildOverview", () => {
     expect(o.needsLook.map((n) => n.kind)).toEqual(["connection"]);
   });
 
+  it("the RPA finish rate also leaves out a warning on the account and a logged-out account, but keeps a wrong account (2026-12-04)", () => {
+    expect(stopKind("logged_out")).toBe("logged_out");
+    expect(stopKind("warning_on_screen")).toBe("warning");
+    const o = buildOverview({
+      now,
+      accounts: [account("10", "a")],
+      runs: [],
+      reports: [
+        report({ id: "1" }),
+        report({ id: "2", outcome: "stopped", note: "logged_out", startedAt: "2026-10-27T14:00:00Z" }),
+        report({ id: "3", outcome: "stopped", note: "warning_on_screen", startedAt: "2026-10-26T14:00:00Z" }),
+        report({ id: "4", outcome: "stopped", note: "wrong_account", startedAt: "2026-10-26T18:00:00Z", sessionNo: 2 }),
+      ],
+    });
+    // One finished of the two the robot is answerable for (the finish and the wrong account).
+    expect(o.today.finishRate).toBe(0.5);
+    expect(o.reasons).toEqual(
+      expect.arrayContaining([
+        { kind: "logged_out", count: 1 },
+        { kind: "warning", count: 1 },
+        { kind: "wrong_account", count: 1 },
+      ]),
+    );
+  });
+
   it("asks for a look only when an account's newest warmup stopped", () => {
     const o = buildOverview({
       now,

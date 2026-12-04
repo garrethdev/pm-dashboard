@@ -13,6 +13,7 @@ export type StopKind =
   | "connection"
   | "wrong_account"
   | "warning"
+  | "logged_out"
   | "lost"
   | "popup"
   | "feed"
@@ -24,6 +25,7 @@ export const STOP_LABEL: Record<StopKind, string> = {
   connection: "Connection not American",
   wrong_account: "Wrong account",
   warning: "Warning on screen",
+  logged_out: "Logged out",
   lost: "Lost its place",
   popup: "Unexpected pop-up",
   feed: "Feed not loading",
@@ -32,12 +34,15 @@ export const STOP_LABEL: Record<StopKind, string> = {
 };
 
 /**
- * The stops that are about the phone's setup, not the robot: a phone off its
- * cable (Czedrick, 2026-11-13) or on an internet connection that is not
- * American (Garreth, 2026-11-18). They are left out of the robot's finish
- * rate, neither finished nor failed, but still show as stops everywhere else.
+ * The stops that are not the robot's doing (the RPA finish rate, Garreth,
+ * 2026-12-04): a phone off its cable (Czedrick, 2026-11-13), an internet
+ * connection that is not American (Garreth, 2026-11-18), a warning the app
+ * put on the account, and an account the app has logged out (a person logs
+ * it back in). They are left out of the robot's finish rate, neither
+ * finished nor failed, but still show as stops everywhere else. A wrong
+ * account stays in: lately it is mostly the robot misreading a name.
  */
-export const NOT_THE_ROBOTS_STOPS: readonly StopKind[] = ["phone", "connection"];
+export const NOT_THE_ROBOTS_STOPS: readonly StopKind[] = ["phone", "connection", "warning", "logged_out"];
 
 /** The robot's note when the phone's internet connection is not American,
  *  sent as `connection_not_us: <country>` (warmup-connection.ts). */
@@ -69,6 +74,9 @@ export function stopKind(note: string | null): StopKind {
   if (noteCode(n) === CONNECTION_NOT_US) return "connection";
   if (n === "wrong_account") return "wrong_account";
   if (n === "warning_on_screen") return "warning";
+  // logged_out: the app showed its login screen, so a person must log the
+  // account back in (Facebook's "Session expired", report 806).
+  if (n === "logged_out") return "logged_out";
   if (n === "feed_not_loading") return "feed";
   if (n === "shut_down") return "shut_down";
   if (n.includes("unexpected dialog")) return "popup";
@@ -181,11 +189,11 @@ export function buildOverview(input: {
   const todays = reports.filter((r) => etDay(r.startedAt) === today);
   const weekReports = reports.filter((r) => week.has(etDay(r.startedAt)));
   const weekFinished = weekReports.filter((r) => r.outcome === "finished").length;
-  // The finish rate measures the robot, not the cables (Czedrick, 2026-11-13):
-  // a warmup stopped because the phone was disconnected, or because its
-  // internet connection was not American (Garreth, 2026-11-18), is left out
-  // of it altogether, neither finished nor failed. It still shows as a stop,
-  // under its own name, in the reasons, the strips and Needs a look.
+  // The RPA finish rate measures the robot, not the cables or the accounts
+  // (Czedrick, 2026-11-13; Garreth, 2026-12-04): a warmup stopped by one of
+  // NOT_THE_ROBOTS_STOPS is left out of it altogether, neither finished nor
+  // failed. It still shows as a stop, under its own name, in the reasons,
+  // the strips and Needs a look.
   const weekRated = weekReports.filter(
     (r) => !(r.outcome === "stopped" && NOT_THE_ROBOTS_STOPS.includes(stopKind(r.note))),
   ).length;
