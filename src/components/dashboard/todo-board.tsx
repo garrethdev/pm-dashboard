@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CtaButton } from "@/components/ui/cta-button";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { HoldButton } from "@/components/ui/hold-button";
-import { Check, Film, Globe, ListChecks, Robot, SignOut, Smartphone, X } from "@/components/ui/icons";
+import { Check, Film, Globe, Images, ListChecks, Robot, SignOut, Smartphone, X } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/pill";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Stepper } from "@/components/ui/stepper";
@@ -416,6 +416,9 @@ export function TodoLogSheet({
 }) {
   const { item, handle } = target;
   const isPost = item.kind === "post";
+  // A Story/Highlight (Character 6): Posted (as a story, and added to the
+  // highlight) or Didn't post, which puts it back on the shelf.
+  const isStory = item.kind === "story";
   const alreadyDone = isItemFinished(item) || item.status === "failed" || item.status === "scheduled";
 
   // Scheduled is offered only on a post still to do. Once it is scheduled the
@@ -480,6 +483,15 @@ export function TodoLogSheet({
   function request(): (() => Promise<string | null>) | undefined {
     if (!live) return undefined;
 
+    if (isStory) {
+      const storyId = extras?.[item.id]?.storyId;
+      if (!storyId) return () => Promise.resolve("This story is no longer on the list.");
+      return () =>
+        send(`/api/story-highlights/${encodeURIComponent(storyId)}`, {
+          action: outcome === "failed" ? "skip" : "posted",
+        });
+    }
+
     if (!isPost) {
       const parsed = parseWarmupItemId(item.id);
       if (!parsed) return () => Promise.resolve("This warmup cannot be saved from here.");
@@ -530,6 +542,9 @@ export function TodoLogSheet({
   }
 
   function override(): Override {
+    if (isStory) {
+      return outcome === "failed" ? { status: "skipped", doneAt: nowHHMM() } : { status: "posted", doneAt: nowHHMM() };
+    }
     if (!isPost) {
       const reached = minutes >= targetMinutes;
       return {
@@ -569,11 +584,14 @@ export function TodoLogSheet({
     setBusy(true);
     setError(null);
     const deliveryId = extras?.[item.id]?.deliveryId;
+    const storyId = extras?.[item.id]?.storyId;
     const why = await onUndo(
       item.id,
-      live && isPost && deliveryId !== undefined
-        ? () => send(`/api/deliveries/${deliveryId}`, { action: "undo", expect: item.status })
-        : undefined,
+      live && isStory && storyId
+        ? () => send(`/api/story-highlights/${encodeURIComponent(storyId)}`, { action: "undo" })
+        : live && isPost && deliveryId !== undefined
+          ? () => send(`/api/deliveries/${deliveryId}`, { action: "undo", expect: item.status })
+          : undefined,
     );
     setBusy(false);
     if (why) setError(why);
@@ -613,12 +631,19 @@ export function TodoLogSheet({
         <div className="flex items-center justify-between gap-3 border-b border-border p-5 sm:p-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
-              {isPost ? <Film className="size-5" /> : <ListChecks className="size-5" />}
+              {isPost ? (
+                <Film className="size-5" />
+              ) : isStory ? (
+                <Images className="size-5" />
+              ) : (
+                <ListChecks className="size-5" />
+              )}
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold">{item.label}</h2>
               <p className="tnum truncate text-xs text-text-muted">
                 {handle} · {item.due}
+                {item.highlight ? ` · Highlight: ${item.highlight}` : ""}
               </p>
             </div>
           </div>
@@ -632,7 +657,16 @@ export function TodoLogSheet({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-6">
-          {isPost ? (
+          {isStory ? (
+            <FilterPills
+              options={[
+                { value: "done", label: "Posted" },
+                { value: "failed", label: "Didn't post" },
+              ]}
+              value={outcome}
+              onChange={(v) => setOutcome(v as "done" | "failed")}
+            />
+          ) : isPost ? (
             <>
               <FilterPills
                 options={[

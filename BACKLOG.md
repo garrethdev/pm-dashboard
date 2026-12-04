@@ -1842,6 +1842,14 @@ connect: `src/server/mcp/README.md`. Garreth asked Czedrick to finish these
 4. **Later, out of scope for now:** tools that change things. They would be
    their own group with their own approval; the read tools stay as they are.
 
+## Story/Highlight follow-ups (2026-12-04)
+
+- **The next batch.** 28 items cover about one week at 30 a week. Load each
+  new batch with `node --env-file=.env.local scripts/story-highlights/import-manifest.mjs --batch <date>`.
+- **TikTok stories?** Left out for now (open question in the handover doc).
+- **Bell and calendar.** Stories show on the To-do and each phone's page only:
+  the bell and the calendar do not count them. Nobody has asked for that yet.
+
 ## Character 6: put the new types' weekly limit back to 7 (around 2026-12-05)
 
 **Set 2026-11-26 (Garreth).** Women's Complaints, Story Wall and Kitchen Quote

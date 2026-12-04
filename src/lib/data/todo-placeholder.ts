@@ -18,8 +18,10 @@ import type { TodoExtras } from "@/lib/data/todo";
  * DELETE THIS FILE when PF-07 lands.
  */
 
-/** A post to make by hand, or a warmup session to run. */
-export type TodoItemKind = "post" | "warmup";
+/** A post to make by hand, a warmup session to run, or a Story/Highlight
+ *  (Character 6, 2026-12-04): an everyday story posted by hand and added to
+ *  the account's highlights, never counted as a post. */
+export type TodoItemKind = "post" | "warmup" | "story";
 
 /**
  * Every status a to-do item can be in (decision 7, Garreth 2026-09-19).
@@ -69,6 +71,8 @@ export type TodoItem = {
   loggedMinutes?: number;
   /** Posts only: false when the video has not rendered, so Download cannot work. */
   videoReady?: boolean;
+  /** Stories only: the highlight it is added to after posting ("Food"). */
+  highlight?: string;
   /**
    * Warmups on an account set to Automated (P4). They stay on the list so the
    * day can be read in one place — and so a script that has stopped running

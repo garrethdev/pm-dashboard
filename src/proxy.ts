@@ -71,6 +71,13 @@ const MUSIC_LIBRARY_REFRESH_PATH = "/api/music-library/refresh";
 const AUTO_HOLDS_RUN_PATH = "/api/accounts/auto-holds/run";
 
 /**
+ * The daily Story/Highlight planner (Character 6). It demands CRON_SECRET
+ * (src/app/api/story-highlights/plan/route.ts). Exactly this path: ticking a
+ * story needs a sign-in.
+ */
+const STORY_PLAN_PATH = "/api/story-highlights/plan";
+
+/**
  * The daily clean-up of recorded session pictures older than 14 days. It
  * demands CRON_SECRET (src/app/api/sessions/retention/route.ts). Exactly this
  * path: the other session routes need a reviewer's sign-in.
@@ -126,7 +133,7 @@ const OAUTH_CONSENT_PATH = "/oauth/consent";
  */
 export async function proxy(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(MCP_RESOURCE_METADATA_PREFIX) || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
+  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === STORY_PLAN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(MCP_RESOURCE_METADATA_PREFIX) || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
     return NextResponse.next({ request });
   }
 

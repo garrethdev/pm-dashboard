@@ -14,6 +14,7 @@ import {
   Download,
   ExternalLink,
   Film,
+  Images,
   LinkSimple,
   ListChecks,
   Rows,
@@ -594,6 +595,9 @@ function ItemRow({
 }) {
   const finished = isItemFinished(item);
   const isPost = item.kind === "post";
+  // A Story/Highlight: the picture or video to download, and no caption.
+  const isStory = item.kind === "story";
+  const hasMedia = isPost || isStory;
   // Scheduled inside the platform: the media and caption have already been
   // used, so the row stops offering them.
   const scheduled = item.status === "scheduled";
@@ -627,7 +631,13 @@ function ItemRow({
             item.status === "failed" ? "text-pill-red" : "text-text-muted",
           )}
         >
-          {isPost ? <Film className="size-4" /> : <ListChecks className="size-4" />}
+          {isPost ? (
+            <Film className="size-4" />
+          ) : isStory ? (
+            <Images className="size-4" />
+          ) : (
+            <ListChecks className="size-4" />
+          )}
         </span>
       </span>
 
@@ -655,10 +665,10 @@ function ItemRow({
         <ItemDetail item={item} />
         {item.connectionWarning && <ConnectionWarning text={item.connectionWarning} />}
         {isPost && post?.song && <SongLine song={post.song} />}
-        {!finished && !scheduled && isPost && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
+        {!finished && !scheduled && hasMedia && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
       </div>
 
-      {!finished && !scheduled && isPost && item.status !== "postedNoLink" && (
+      {!finished && !scheduled && hasMedia && item.status !== "postedNoLink" && (
         // `w-full` is what breaks the line: a child that wide cannot sit
         // beside anything, so the pair takes the row's whole width. At `@lg:`
         // it hugs its buttons again and centres against the row.
@@ -671,14 +681,16 @@ function ItemRow({
           >
             {download.full}
           </RowButton>
-          <RowButton
-            icon={<CopiedIcon copied={media.copied} />}
-            short={media.copied ? "Copied" : "Caption"}
-            disabled={post !== undefined && !post.caption}
-            onClick={post ? () => void media.copyCaption() : undefined}
-          >
-            {media.copied ? "Caption copied" : "Copy caption"}
-          </RowButton>
+          {isPost && (
+            <RowButton
+              icon={<CopiedIcon copied={media.copied} />}
+              short={media.copied ? "Copied" : "Caption"}
+              disabled={post !== undefined && !post.caption}
+              onClick={post ? () => void media.copyCaption() : undefined}
+            >
+              {media.copied ? "Caption copied" : "Copy caption"}
+            </RowButton>
+          )}
         </div>
       )}
     </li>
@@ -756,6 +768,7 @@ function ItemDetail({ item }: { item: TodoItem }) {
   const bits: string[] = [];
 
   if (item.carriedOverFrom && !pill) bits.push(`Due ${item.carriedOverFrom}`);
+  if (item.highlight) bits.push(`Highlight: ${item.highlight}`);
   if (item.kind === "warmup" && item.targetMinutes) {
     bits.push(
       item.loggedMinutes && !isItemFinished(item)

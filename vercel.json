@@ -10,6 +10,7 @@
     { "path": "/api/follow-creators/refresh?part=topup", "schedule": "30 13 1 * *" },
     { "path": "/api/music-library/refresh", "schedule": "0 12 * * 2" },
     { "path": "/api/accounts/auto-holds/run", "schedule": "30 5 * * *" },
+    { "path": "/api/story-highlights/plan", "schedule": "20 6 * * *" },
     { "path": "/api/sessions/retention", "schedule": "0 6 * * *" },
     { "path": "/api/carousel-generator/trends/handler-picks/robot/weekly-post", "schedule": "0 11 * * 5" },
     { "path": "/api/carousel-generator/trends/handler-picks/robot/run", "schedule": "15 13 * * *" }

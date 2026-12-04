@@ -13,6 +13,7 @@ import {
   type InventoryRangeKey,
   type ProductionOrderRow,
 } from "@/lib/data/inventory";
+import type { StoryInventory } from "@/lib/data/story-highlights";
 import { newAccountPosts, newTypeDetail, shareByDemand, toProduce } from "@/lib/data/production-order-rules";
 import { cn } from "@/lib/utils";
 
@@ -57,9 +58,13 @@ const short = (c: string) => c.replace("Character ", "Char ");
 /** The scheduler's own ranking, worst cover first. */
 export function ProductionOrderCard({
   rows,
+  story,
   fetchedAt,
 }: {
   rows: ProductionOrderRow[];
+  /** Story/Highlight (Character 6): its own line under the table, never in
+   *  the regular rows. Absent on the Cloud fleet. */
+  story?: StoryInventory;
   fetchedAt?: string;
 }) {
   const [char, setChar] = useState("all");
@@ -161,12 +166,55 @@ export function ProductionOrderCard({
           </tbody>
         </table>
       </div>
+      {story && (char === "all" || char === "Character 6") && (
+        <StoryLine story={story} days={bufferEntry.days} />
+      )}
       {shown.length === 0 && (
         <EmptyState icon={Sparkles}>
           {rows.length === 0 ? "Nothing to make yet" : "Nothing to make for this character"}
         </EmptyState>
       )}
     </DashCard>
+  );
+}
+
+/**
+ * Story/Highlight's line (Character 6, 2026-12-04): a table of its own under
+ * the regular one, in the same columns, so it reads alongside them without
+ * being one of them. Demand is the story accounts times three a week; Ready is
+ * the approved, cleaned stock nobody has been given yet. Stories are optional,
+ * so running out stops them rather than missing a post.
+ */
+function StoryLine({ story, days }: { story: StoryInventory; days: number }) {
+  const todo = toProduce(
+    { weeklyDemand: story.weeklyDemand, normalWeeklyDemand: story.weeklyDemand, currentRateDays: null, usablePool: story.stock },
+    days,
+  );
+  return (
+    <div className="mt-4 overflow-x-auto border-t border-border pt-2">
+      <table className="w-full min-w-[720px] table-fixed text-left text-sm [&_td]:px-3 [&_td:first-child]:pl-0 [&_td:last-child]:pr-0">
+        <tbody>
+          <tr>
+            <td className="py-2.5 text-xs font-medium whitespace-nowrap text-text-muted">Story/Highlight</td>
+            <td className="w-32 py-2.5">
+              <StatusPill tone={ORDER_TONE[story.status] ?? "neutral"}>{story.status.toLowerCase()}</StatusPill>
+            </td>
+            <td className="w-32 py-2.5 tnum">{story.stock}</td>
+            <td
+              className={cn(
+                "w-32 rounded-lg bg-card-raised py-2.5 text-center text-base font-semibold tnum",
+                todo > 0 ? "text-pill-red" : "text-text-muted",
+              )}
+            >
+              {todo}
+            </td>
+            <td className="w-32 py-2.5">
+              <GenerateButton contentType="story_highlight" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   );
 }
 
