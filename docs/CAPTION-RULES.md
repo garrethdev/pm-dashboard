@@ -85,6 +85,13 @@ words, and never copies six or more words in a row.
     tirzepatide, cure, guaranteed, miracle, dosing; where the story came from
     (Reddit, TikTok, a thread). No em or en dashes, no semicolons, at most one
     "!".
+12. **She is American** (added 2026-12-04, after Yurie found £ in Divorce
+    captions). Money in dollars with the $ sign, Mom not Mum, American words
+    and spelling. A caption with £ or a British word or spelling (mum,
+    mate, bloody, colour, favourite, neighbour, realise, apologising,
+    fortnight, jumper, "the tip", "car park", "12 December" and others)
+    fails the check. The same list runs in the Divorce writer and in the
+    nightly Pre-Publish Gate, which rejects the post in every lane.
 
 ## What the rules are based on
 

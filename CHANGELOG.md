@@ -20,6 +20,74 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-04 — Every lane now blocks £ and British wording before it can post
+
+**Where it came from:** Garreth, after the entry below: "make sure in the
+future this will not happen."
+
+**What changed:**
+- **The nightly safety check now rejects British wording in every lane.**
+  That's the Pre-Publish Gate in n8n. Until now it only screened for
+  ban-risk words. It now also rejects any post whose hook, slides or caption
+  has £, a British word or a British spelling: mum, mate, bloody, colour,
+  favourite, neighbour, realise, jumper, "the tip", "car park", dates
+  written "12 December", and so on. A rejected post can't be scheduled, and
+  its note says which word to fix.
+- **The safety check now reads all nine Divorce slides.** It was only
+  reading slides 1–6, and several of the £ amounts were on slides 8 and 9.
+- **The same word list now runs in the Divorce writer** (which already
+  repairs a deck once when its check fails) **and in the caption maker.** So
+  most problems get fixed while the post is written, and the safety check is
+  the backstop.
+- **20 captions waiting to post were corrected in place:** 19 filler
+  captions ("realise", "apologising", "car park") and one Viral Theories
+  caption ("jumper" → "sweater").
+
+**Checked first:** the new check was run over every unposted post in every
+live lane. It found no false alarms. It flagged DRC-0199, which Garreth is
+keeping for now, plus "neighbour" in the slide images of DRC-0202 and
+VTS-261111-06. Those two were already approved and are left as they are.
+
+**Verified:** the gate change was tried on sample posts (a £ hook and a
+"12 December" date were rejected, a "$25"/"mom" post was approved). All
+three n8n changes are the live versions. None has met a real post yet: the
+gate's next run is 02:00 UTC tonight, and the 07:00 caption run had no
+posts to caption. The caption fixes were read back from the database.
+
+---
+
+## 2026-12-04 — British decks pulled, and captions can no longer use £
+
+**Where it came from:** Yurie saw pounds (£) in some carousel slides and
+captions. Garreth: our accounts and audience are US.
+
+**What we found:** only the Divorce Recovery lane had it. Its writer was told
+the character is American on 2026-11-17, and everything written after that
+(the 19 November batch) is clean. The problem is decks written before that
+fix: £ amounts, "Mum", "mate", "bloody", "the tip", "favourite". Eight of them
+already posted between 31 October and mid-November. Those are live and were
+left alone.
+
+**What changed:**
+- **Six decks pulled from the posting pool** and put on Hold: DRC-0200, 0201,
+  0203, 0205, 0206 and 0207. DRC-0200 was on today's To-do for
+  @trina_triumphs and Trina Vickers at 14:30. Those two posts are now marked
+  skipped, with the reason in the note.
+- **The caption maker** ("[Captions] Character 6 Caption Maker" in n8n) now
+  tells the writer she is American: dollars with $, Mom not Mum, American
+  words. It also rejects any caption with £ or one of those British words,
+  and tries that post again the next hour. The rule is number 12 in
+  `docs/CAPTION-RULES.md`.
+- **Already on Hold, left there:** 14 older Divorce decks with the same
+  problem (DRC-0157 to 0180). Don't release them as they are.
+
+**Verified:** the deck and To-do changes were read back from the database.
+The new caption check was tested on real captions: it catches the £ and
+"mum" ones and lets "$25" and "mom" through. The n8n change is the live
+version, but no hourly run has used it yet.
+
+---
+
 ## 2026-12-04 — Warmups: "RPA finish rate" counts only the robot's own stops
 
 **Where it came from:** Garreth, after the Friday check of the 1 December robot
