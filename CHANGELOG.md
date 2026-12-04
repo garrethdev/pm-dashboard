@@ -20,6 +20,29 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-04 — Warmups: "RPA finish rate" counts only the robot's own stops
+
+**Where it came from:** Garreth, after the Friday check of the 1 December robot
+update. Phone 3 failing at start-up and phone 1 losing its connection made the
+week look worse than the robot itself was doing; he asked for the rate to
+leave out failures that have nothing to do with the robot.
+
+**What changed:** the Warmups page's tile is now "RPA finish rate · 7 days".
+It already left out warmups stopped by a disconnected phone or a connection
+that is not American. It now also leaves out two more that are about the
+account, not the robot:
+- **a warning on the account** (the app put one on screen), and
+- **a logged-out account** (a person has to log it back in). These used to be
+  filed under "Other"; they now show as their own "Logged out" reason.
+
+A "wrong account" stop still counts against the robot: lately those have
+mostly been the robot misreading a name. Left-out stops still appear
+everywhere else on the page (reasons, strips, Needs a look).
+
+**What it does to the number:** on the 7 days to 4 December, 37 finished out
+of 92 warmups. The old tile showed 56% (37 of 66); the new one shows 59%
+(37 of 63). Worked out from the database, not yet seen on the live page.
+
 ## 2026-12-03 — Claude's MCP connection: first sign-in from claude.ai works
 
 **Where it came from:** Czedrick's first try at connecting claude.ai ended in
