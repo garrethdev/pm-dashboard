@@ -74,9 +74,13 @@ and Friends (Garreth agreed, 2026-12-04).
 the live accounts on Friday 2026-12-04 found 10 story accounts and placed 10
 stories (5 on Friday, 5 on Saturday), leaving 18 for next week. The first dry
 run gave every account two stories in those two days; that catch-up was
-removed before anything was written. 15 tests cover the rules. **Not yet
-seen:** a real run of the planner on the live site, or a story ticked on a
-phone.
+removed before anything was written. 15 tests cover the rules.
+
+**Confirmed live (PR #136, 2026-12-04):** the first real planning ran from
+Claude's session against the live database (the scheduled run starts
+tomorrow, 01:20 ET): 10 stories placed, 18 left. The live To-do showed
+Friday's 5 cards, with each Facebook twin showing its Instagram account's card.
+**Not yet seen:** a story ticked on a phone, or the scheduled run itself.
 
  £ and British wording before it can post
 
