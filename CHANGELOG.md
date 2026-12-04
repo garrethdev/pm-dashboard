@@ -20,7 +20,65 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
-## 2026-12-04 — Every lane now blocks £ and British wording before it can post
+## 2026-12-04 — Story/Highlight: everyday stories for Character 6, planned apart from regular posts
+
+**Where it came from:** the Story/Highlight handover doc (Garreth, 2026-12-03),
+plus Garreth's answers on 2026-12-04: plan stories in a planner of their own,
+outside the Smart Scheduler; Facebook twins work the way Yurie already posts
+Instagram and Facebook; place stories only while there is stock, because
+unlike regular posts they are optional; start right away.
+
+**What changed:**
+- **A new library of everyday stories.** The 28 approved, watermark-free
+  items from the first batch (18 pictures, 10 videos) are loaded into a table
+  of their own. Each later batch is loaded the same way from its
+  manifest.json with one command
+  (`scripts/story-highlights/import-manifest.mjs`).
+- **A small daily planner of its own**, separate from the Smart Scheduler,
+  runs each morning at about 1:20 ET, just after the regular posts are handed
+  out. It gives each story account up to three stories a week on three spread-out days,
+  never two on one day, never on the day off, never the same category twice
+  in a row or twice in a week, about two pictures to one video and never three
+  videos. Each item goes to one account only. It plans today and the next two
+  days, like the regular posts.
+- **Stories never count as posts.** No content-type entry, nothing in the
+  regular hand-out list, so the posting limits, the gap between posts, the
+  account-health checks, the calendar and the Comment Generator never see
+  them.
+- **Running out is not a problem to report.** With no stock, the planner
+  simply places nothing, and no shortfall email goes out. There is no catching
+  up either: a week that starts on a Friday gets one story per account, not
+  three crammed into two days.
+- **Story cards on Yurie's To-do.** Labelled Story/Highlight with a pictures
+  icon, the highlight it belongs in ("Highlight: Food"), and a Download button
+  (no caption). Its tick offers Posted (posted as a story and added to the
+  highlight) or Didn't post, which puts the item back on the shelf for another
+  account. An unticked story carries over for three working days like a post,
+  is never marked Overdue, and after that is retired rather than reused, in
+  case it went up without a tick.
+- **Facebook twins**: a Facebook account that cross-posts its Instagram twin
+  shows the twin's story card too, and one tick covers both, as with regular
+  posts. A Facebook account whose twin is out (Profile 81 today) gets stories
+  of its own.
+- **Inventory** has a Story/Highlight line under the table (Physical fleet
+  only), never added into the regular numbers: Ready is the stock nobody has
+  been given yet, and To do is what keeps the chosen buffer at three a week
+  per story account (10 accounts, 30 a week today).
+
+**Highlight names:** Garreth's groups are Food, Travel, Outfits, Family, Home,
+Pets and Me. Selfies and shots of her go under Me. The library also has
+scenery and social, which his list does not name: they are filed under Views
+and Friends (Garreth agreed, 2026-12-04).
+
+**Verified:** table created and its access read back. All 28 items loaded. A dry run against
+the live accounts on Friday 2026-12-04 found 10 story accounts and placed 10
+stories (5 on Friday, 5 on Saturday), leaving 18 for next week. The first dry
+run gave every account two stories in those two days; that catch-up was
+removed before anything was written. 15 tests cover the rules. **Not yet
+seen:** a real run of the planner on the live site, or a story ticked on a
+phone.
+
+ £ and British wording before it can post
 
 **Where it came from:** Garreth, after the entry below: "make sure in the
 future this will not happen."

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { DashCard } from "@/components/ui/card";
 import { CardSkeleton } from "@/components/ui/card-skeleton";
 import { getInventory } from "@/lib/data/inventory";
+import { getStoryInventory, type StoryInventory } from "@/lib/data/story-highlights";
 import { ProductionOrderCard } from "@/components/dashboard/production-order-card";
 import { getFleet } from "@/lib/fleet-server";
 import { formatEtShort } from "@/lib/data/format";
@@ -12,10 +13,14 @@ import { formatEtShort } from "@/lib/data/format";
  */
 async function InventoryLive() {
   let data, fetchedAt;
+  let story: StoryInventory | undefined;
   try {
     // Only the fleet being looked at (Cloud or Physical, top right).
     const fleet = await getFleet();
     ({ data, fetchedAt } = await getInventory(fleet));
+    // Story/Highlight is posted by hand, so only the Physical fleet has it.
+    // Its own line, never in the regular numbers; a failed read leaves it out.
+    if (fleet === "physical") story = (await getStoryInventory().catch(() => null))?.data;
   } catch (err) {
     return (
       <DashCard title="What to make next">
@@ -26,7 +31,7 @@ async function InventoryLive() {
     );
   }
 
-  return <ProductionOrderCard rows={data.productionOrder} fetchedAt={formatEtShort(fetchedAt)} />;
+  return <ProductionOrderCard rows={data.productionOrder} story={story} fetchedAt={formatEtShort(fetchedAt)} />;
 }
 
 export default function InventoryPage() {

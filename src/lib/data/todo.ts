@@ -22,6 +22,8 @@ import {
   progressToday,
   type WarmupSession,
 } from "@/lib/data/warmup-sessions";
+import { readStoriesForBoard, type StoryRow } from "@/lib/data/story-highlights";
+import { STORY_DUE, STORY_LABEL, highlightFor } from "@/lib/data/story-highlight-rules";
 import type {
   TodoAccount,
   TodoDevice,
@@ -236,6 +238,7 @@ interface RawAccount {
   device_id: number | null;
   warmup_mode: string | null;
   posting_paused: boolean | null;
+  mirrors_account_id: string | null;
 }
 
 interface RawDevice {
@@ -309,8 +312,11 @@ function statusOf(row: RawDelivery, now: Date, daysOff: readonly number[]): Todo
 }
 
 export interface TodoPost {
-  /** The delivery row, which is what a tick writes back to. */
-  deliveryId: number;
+  /** The delivery row, which is what a tick writes back to. Absent on a
+   *  story, which is ticked by `storyId` instead. */
+  deliveryId?: number;
+  /** A Story/Highlight's row (story_highlight_posts.content_id). */
+  storyId?: string;
   caption: string | null;
   /** Everything there is to download: one video, or a carousel's slides. */
   media: string[];
@@ -372,7 +378,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     ),
     sbRest<RawAccount[]>(
       `accounts?select=${ACCOUNT_ID_COL},geelark_profile,username,display_name,character,platform,device_id,` +
-        "warmup_mode,posting_paused&is_active=eq.true&order=id.asc" +
+        "warmup_mode,posting_paused,mirrors_account_id:mirrors_account_id::text&is_active=eq.true&order=id.asc" +
         (onePhone ? `&device_id=eq.${only.deviceId}` : "&device_id=not.is.null"),
     ),
     getDaysOff(),
@@ -413,13 +419,20 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   // A ban's clean-up is read without a fallback, unlike the warmups: a list
   // that quietly dropped a banned account's sign-out would look finished when
   // it is not, and a list that says it could not load is the honest failure.
-  const [deliveries, sessions, cleanups, runs] = await Promise.all([
+  // A Facebook account that cross-posts its Instagram twin shows the twin's
+  // stories (Garreth, 2026-12-04), so the twins' stories are read too.
+  const storyOwners = [
+    ...new Set([...posting.values()].flatMap((a) => [a.id, ...(a.mirrors_account_id ? [a.mirrors_account_id] : [])])),
+  ];
+  const [deliveries, sessions, cleanups, runs, stories] = await Promise.all([
     readDeliveries([...posting.keys()], from),
     getSessionsOnDay({}, dayOffset, now).catch(() => [] as WarmupSession[]),
     getCleanupsByDevice(from, to),
     // The script's Running record (PF-13). Falls back to none, like the
     // warmups: without it the items still read correctly, only unmarked.
     getRunsOnDay(dayOffset, now).catch(() => [] as RunRow[]),
+    // Stories are extra: a list without them is still the day's work.
+    readStoriesForBoard(storyOwners, from).catch(() => [] as StoryRow[]),
   ]);
 
   // Only the content rows we actually need, one request, keyed for the join.
@@ -534,6 +547,22 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     };
   }
 
+  // Story/Highlight cards (Character 6). Its own rows, never post_deliveries,
+  // so they never count as posts. An account shows its own stories and, if it
+  // is a Facebook account cross-posting its Instagram twin, the twin's: one
+  // row, so a tick on either card is the same tick. No Overdue: stories are
+  // optional (Garreth, 2026-12-04).
+  for (const account of posting.values()) {
+    const owners = new Set([account.id, ...(account.mirrors_account_id ? [account.mirrors_account_id] : [])]);
+    for (const row of stories) {
+      if (!row.account_id || !owners.has(row.account_id) || !row.due_date) continue;
+      const item = storyItem(row, account.id, day, dayOffset, off, daysOff);
+      if (!item) continue;
+      push(itemsByAccount, account.id, item);
+      extras[item.id] = { storyId: row.content_id, caption: null, media: [row.media_url], song: null };
+    }
+  }
+
   // The two warmups every account owes that day, worked out from what was
   // logged rather than stored as rows of their own. None on a day off.
   for (const account of working) {
@@ -566,6 +595,41 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   }));
 
   return { devices: board, extras, noPhones: false, ...(off ? { dayOff: DAY_NAMES[weekdayOf(day)] } : {}) };
+}
+
+/**
+ * One story as a To-do item, or null when it does not belong on this day.
+ * The same day rules as a post: a posted one stays on the day it was posted;
+ * an open one shows on its day and carries over for three working days, and
+ * a day ahead shows only its own.
+ */
+function storyItem(
+  row: StoryRow,
+  accountId: AccountId,
+  day: string,
+  dayOffset: number,
+  off: boolean,
+  daysOff: readonly number[],
+): TodoItem | null {
+  const dueDay = row.due_date!;
+  const posted = row.posting_status === "posted";
+  if (posted) {
+    if (!row.posted_at || etDay(row.posted_at) !== day) return null;
+  } else {
+    if (off || dueDay > day) return null;
+    if (dueDay !== day && dayOffset > 0) return null;
+    if (dueDay !== day && workingDaysBetween(dueDay, day, daysOff) > CARRY_OVER_DAYS) return null;
+  }
+  return {
+    id: `h${accountId}-${row.content_id}`,
+    kind: "story",
+    label: STORY_LABEL,
+    due: STORY_DUE,
+    status: posted ? "posted" : "todo",
+    highlight: highlightFor(row.category),
+    ...(dueDay !== day ? { carriedOverFrom: daysAgo(daysBetween(dueDay, day)) } : {}),
+    ...(posted && row.posted_at ? { doneAt: etTime(row.posted_at) } : {}),
+  };
 }
 
 function push<K, T>(map: Map<K, T[]>, key: K, value: T) {
