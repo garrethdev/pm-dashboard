@@ -20,6 +20,21 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-04 — Buyer Psychology on the Resources page
+
+**Where it came from:** Garreth's request: "the buyer psych needs to be a page on
+pm-resources ... a doc here of buyer-psych that evolves over time".
+
+**What changed:** a Resources card links the Claude Doc "Buyer Psychology"
+(https://claude.ai/artifact/5Pf5MV5T3eFCvzTDhJRGgF). It covers who the buyer is,
+why she starts now, what holds her back, who judges her, what she wants and her
+own words, each with its source. It grows as new research comes in, including
+quotes from the Facebook group miner (~/story-research/buyer-psych/fb-group-miner,
+local, not in this repo).
+
+**Verified:** a one-entry data change in `src/lib/resources/index.ts`. Not
+type-checked or opened in a browser.
+
 ## 2026-12-04 — Story/Highlight: everyday stories for Character 6, planned apart from regular posts
 
 **Where it came from:** the Story/Highlight handover doc (Garreth, 2026-12-03),

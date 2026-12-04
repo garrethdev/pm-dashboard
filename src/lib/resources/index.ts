@@ -38,6 +38,11 @@ export const RESOURCES: Resource[] = [
     url: "https://claude.ai/artifact/SrXti77NWD4Tp11PY9Neng",
   },
   {
+    title: "Buyer Psychology",
+    summary: "Who the buyer is, why she starts now, what holds her back, who judges her, what she wants and her own words, with sources. A living doc that grows as new research comes in.",
+    url: "https://claude.ai/artifact/5Pf5MV5T3eFCvzTDhJRGgF",
+  },
+  {
     title: "Wiring a New Content Type",
     summary: "The columns a new carousel table needs, the eight wiring steps across Supabase and n8n, and the query that proves a lane is live.",
     url: "https://claude.ai/artifact/XUj99rfkXJfy4HMzCYtLp2",
