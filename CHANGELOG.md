@@ -60,7 +60,14 @@ were created in the live database on Garreth's go-ahead the same day and read
 back (service role only). A dry run of the planner against live data for
 Monday 2026-12-07 picked 6 accounts (heyheyjenks and hey.imani.vaughn for views
 dropped, two Facebook accounts on watch, two on hold) and wrote nothing.
-**Not yet seen:** a real planner run, and Yurie ticking tasks on the To-do page.
+A real planner run for Monday 2026-12-07, run from a script on Garreth's
+go-ahead, wrote 6 runs and 14 tasks, and Monday's To-do data shows each one
+under the right phone and account. Ticking a follow task wrote its follow
+record, a second tick was refused, and undo removed the follow. A dry run for
+Tuesday planned nothing new, and the 14 open tasks still showed on Tuesday's
+and Friday's To-do. **Not yet seen:** the rows and the tick sheet on screen
+(the local page timed out on its other database reads), the tick through the
+web route, and Yurie using it.
 Facebook accounts get only a "reply to your own comments" task until Facebook
 pages are added to the follow list.
 
