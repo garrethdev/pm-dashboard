@@ -58,8 +58,6 @@ export const MAX_OPEN_RUNS = 6;
 export const OVERDUE_DAYS = 4;
 /** Healthy readings in a row that end a run early. */
 export const HEALTHY_TO_END = 2;
-/** Working days an unticked day stays on the list before the run moves on. */
-export const CARRY_OVER_DAYS = 3;
 /** Days an account waits after a run before another can start. */
 export const REST_DAYS = 3;
 /** And after a run that ended with no recovery: Garreth decides first. */
@@ -395,8 +393,9 @@ export type RunStep =
  *  2. A healthy reading adds one to the count, anything else sets it to 0
  *     (once a day). Two in a row end a views or watch run as recovered.
  *  3. Today's tasks already planned: nothing to do.
- *  4. The current day still has open tasks: they carry over, up to three
- *     working days, after which they expire and the run moves on.
+ *  4. The current day still has open tasks: they roll over to the next day,
+ *     and keep rolling over until each is ticked Done or Couldn't do it
+ *     (Garreth, 2026-12-06). The run waits for them.
  *  5. All days done: the run ends, as no_recovery when a views or watch run
  *     is still flagged, otherwise finished.
  *  6. Otherwise the next day is planned for today. Never on a day off.
@@ -423,12 +422,8 @@ export function stepRun(
   }
   if (dayTasks.some((t) => t.dueDate === today)) return { kind: "wait", healthyChecks, expire: [] };
 
-  let expire: number[] = [];
-  if (run.currentDay > 0 && open.length > 0) {
-    const due = dayTasks[0]!.dueDate;
-    if (workingDaysBetween(due, today, daysOff) <= CARRY_OVER_DAYS) return { kind: "wait", healthyChecks, expire: [] };
-    expire = open;
-  }
+  if (run.currentDay > 0 && open.length > 0) return { kind: "wait", healthyChecks, expire: [] };
+  const expire: number[] = [];
   if (run.currentDay >= run.daysPlanned) {
     const still = viewsRun && isFlaggedHealth(account.health);
     return { kind: "end", outcome: still ? "no_recovery" : "finished", healthyChecks, expire };

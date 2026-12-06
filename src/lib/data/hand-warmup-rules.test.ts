@@ -198,12 +198,14 @@ describe("stepRun", () => {
     expect(stepRun(run(), flagged, [open(1, MON)], TUE, SUNDAY_OFF)).toMatchObject({ kind: "wait" });
   });
 
-  it("moves on after three working days of carry-over and expires the old tasks", () => {
-    expect(stepRun(run(), flagged, [open(1, MON)], FRI, SUNDAY_OFF)).toMatchObject({
-      kind: "plan",
-      dayNo: 2,
-      expire: [1],
-    });
+  it("keeps rolling an unticked day over, however long, until it is ticked", () => {
+    expect(stepRun(run(), flagged, [open(1, MON)], FRI, SUNDAY_OFF)).toMatchObject({ kind: "wait", expire: [] });
+    expect(stepRun(run(), flagged, [open(1, MON)], "2026-12-21", SUNDAY_OFF)).toMatchObject({ kind: "wait", expire: [] });
+  });
+
+  it("moves on once the rolled-over tasks are ticked, even as Couldn't do it", () => {
+    const skipped: TaskState = { id: 1, dayNo: 1, dueDate: MON, status: "skipped" };
+    expect(stepRun(run(), flagged, [skipped], FRI, SUNDAY_OFF)).toMatchObject({ kind: "plan", dayNo: 2, expire: [] });
   });
 
   it("ends early after two healthy readings in a row", () => {

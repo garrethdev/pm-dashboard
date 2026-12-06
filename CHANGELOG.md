@@ -47,12 +47,14 @@ stays in trouble, Instagram and Facebook only (no TikTok).
   and the day of the run ("Views dropped · Day 2 of 5"). Ticking one asks
   Done or Couldn't do it; a follow that is ticked done is also recorded as a
   follow, so the Creators to follow page knows about it. Undo works.
-- An unticked day carries over for up to 3 working days, then the run moves on.
+- A task that is not ticked rolls over to the next day, and keeps rolling over
+  until it is ticked Done or Couldn't do it (Garreth, 2026-12-06). The run
+  waits for it, so the next day's tasks start once it is ticked.
 
 **What it does not touch:** the robot's two daily warm-up sessions and the
 posting records. These tasks are kept in their own tables.
 
-**Verified:** 26 new rule tests and the full suite pass (1,163 tests), and the
+**Verified:** 27 new rule tests and the full suite pass (1,164 tests), and the
 type check is clean apart from an older error in `layout.tsx`. The tables
 were created in the live database on Garreth's go-ahead the same day and read
 back (service role only). A dry run of the planner against live data for

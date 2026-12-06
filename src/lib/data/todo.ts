@@ -588,7 +588,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     if (platform !== "instagram" && platform !== "facebook") continue;
     for (const row of handTasks) {
       if (row.account_id !== account.id) continue;
-      const item = handItem(row, platform, day, dayOffset, off, daysOff);
+      const item = handItem(row, platform, day, dayOffset, off);
       if (!item) continue;
       push(itemsByAccount, account.id, item);
       extras[item.id] = { handTaskId: row.id, caption: null, media: [], song: null };
@@ -668,9 +668,9 @@ const HAND_TONE = { views_dropped: "danger", watch: "warn", auto_hold: "warn", w
 
 /**
  * One hand warm-up task as a To-do item, or null when it does not belong on
- * this day. The same day rules as a story: a ticked one stays on the day it
- * was ticked; an open one shows on its day and carries over (the planner
- * expires it after three working days), and a day ahead shows only its own.
+ * this day. A ticked one stays on the day it was ticked; an open one shows on
+ * its day and rolls over to every later day until it is ticked (Garreth,
+ * 2026-12-06); a day ahead shows only its own.
  */
 function handItem(
   row: HandTaskRow,
@@ -678,7 +678,6 @@ function handItem(
   day: string,
   dayOffset: number,
   off: boolean,
-  daysOff: readonly number[],
 ): TodoItem | null {
   const dueDay = row.due_date;
   const ticked = row.status === "done" || row.status === "skipped";
@@ -687,7 +686,6 @@ function handItem(
   } else {
     if (off || dueDay > day) return null;
     if (dueDay !== day && dayOffset > 0) return null;
-    if (dueDay !== day && workingDaysBetween(dueDay, day, daysOff) > CARRY_OVER_DAYS) return null;
   }
   const reason = row.run?.reason ?? "warmup_overdue";
   const hint = taskHint(row.action, platform);
