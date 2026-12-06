@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_OPEN_RUNS,
   chooseNewRuns,
+  fitUnderCap,
   planDay,
   reasonFor,
   resting,
@@ -253,5 +254,21 @@ describe("stepRun", () => {
 
   it("plans nothing on a day off", () => {
     expect(stepRun(run(), flagged, [done(1, SAT)], SUN, SUNDAY_OFF)).toMatchObject({ kind: "wait" });
+  });
+});
+
+describe("fitUnderCap", () => {
+  it("keeps the day to five tasks, worst first, each account's day whole", () => {
+    // Two views runs (4 each), a Facebook watch run (1), two hold runs (2 each).
+    expect(fitUnderCap([4, 4, 1, 2, 2], 0)).toEqual([true, false, true, false, false]);
+  });
+
+  it("counts tasks rolled over from earlier days", () => {
+    expect(fitUnderCap([4, 1], 3)).toEqual([false, true]);
+    expect(fitUnderCap([1], 5)).toEqual([false]);
+  });
+
+  it("never plans an empty day", () => {
+    expect(fitUnderCap([0, 2], 0)).toEqual([false, true]);
   });
 });

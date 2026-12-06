@@ -8,6 +8,9 @@ import { insertNotification } from "@/lib/data/notifications";
 import { addDays } from "@/lib/data/story-highlight-rules";
 import { RUN_TABLE, TASK_TABLE } from "@/lib/data/hand-warmups";
 import {
+  DAILY_TASK_CAP,
+  fitUnderCap,
+  severityRank,
   RUN_DAYS,
   chooseNewRuns,
   planDay,
@@ -220,6 +223,11 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
   const expire: number[] = [];
   const inserts: { run: RunRow | null; accountId: string; reason: RunReason; dayNo: number; tasks: TaskSpec[] }[] = [];
   const stillOpen = new Set<string>();
+  const wantsDay: { run: RunRow; dayNo: number; tasks: TaskSpec[]; body: Record<string, unknown> }[] = [];
+
+  // What is already on today's list: every task still open (rolled over or
+  // due today) and every task of today already ticked. The cap counts them all.
+  let used = runTasks.filter((t) => t.status === "todo" || t.due_date === today).length;
 
   // ---- 1. Every open run takes its step.
   for (const run of openRuns) {
@@ -247,8 +255,7 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
     } else if (step.kind === "plan") {
       stillOpen.add(run.account_id);
       const tasks = planDay(step.dayNo, run.reason, account.platform as Platform, historyFor(run.account_id, run.id), ctx);
-      body.current_day = step.dayNo;
-      inserts.push({ run, accountId: run.account_id, reason: run.reason, dayNo: step.dayNo, tasks });
+      wantsDay.push({ run, dayNo: step.dayNo, tasks, body });
     } else {
       stillOpen.add(run.account_id);
       report.waiting.push({
@@ -260,14 +267,31 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
     runUpdates.push({ id: run.id, body });
   }
 
-  // ---- 2. New runs for the worst-off accounts.
+  // ---- 2. Runs already going get the day's room first, worst reason first.
+  // A day that does not fit waits for a later day, whole.
+  wantsDay.sort((a, b) => severityRank(a.run.reason) - severityRank(b.run.reason) || a.run.id - b.run.id);
+  const fits = fitUnderCap(wantsDay.map((w) => w.tasks.length), used);
+  wantsDay.forEach((w, i) => {
+    if (fits[i]) {
+      w.body.current_day = w.dayNo;
+      used += w.tasks.length;
+      inserts.push({ run: w.run, accountId: w.run.account_id, reason: w.run.reason, dayNo: w.dayNo, tasks: w.tasks });
+    } else {
+      report.waiting.push({ accountId: w.run.account_id, username: name(w.run.account_id), why: "no room on today's list" });
+    }
+  });
+
+  // ---- 3. New runs for the worst-off accounts, in whatever room is left.
   const ended: EndedRun[] = [
     ...endedRows.map((r) => ({ accountId: r.account_id, outcome: r.outcome, endedOn: etDay(new Date(r.ended_at)) })),
     ...report.ended.map((r) => ({ accountId: r.accountId, outcome: r.outcome, endedOn: today })),
   ];
   const candidates = accountRows.map((a) => stateOf(a.id));
   for (const { account, reason } of chooseNewRuns(candidates, stillOpen, ended, today, daysOff)) {
+    if (used >= DAILY_TASK_CAP) break;
     const tasks = planDay(1, reason, account.platform as Platform, historyFor(account.id, null), ctx);
+    if (!fitUnderCap([tasks.length], used)[0]) continue;
+    used += tasks.length;
     inserts.push({ run: null, accountId: account.id, reason, dayNo: 1, tasks });
     report.started.push({ accountId: account.id, username: name(account.id), reason });
   }

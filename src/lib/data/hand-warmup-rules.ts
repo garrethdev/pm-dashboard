@@ -54,6 +54,12 @@ export type Action =
 
 /** Most accounts with an open run at once (Garreth's list, 2026-12-06). */
 export const MAX_OPEN_RUNS = 6;
+/**
+ * The most hand warm-up tasks on Yurie's list in one day, across every
+ * account, tasks rolled over from earlier days included (Garreth, 2026-12-06:
+ * "0-5 tasks per day, 14 is too much to start").
+ */
+export const DAILY_TASK_CAP = 5;
 /** Days without a warmup that put an account on the list. */
 export const OVERDUE_DAYS = 4;
 /** Healthy readings in a row that end a run early. */
@@ -80,7 +86,7 @@ export const TASKS_PER_DAY: Record<RunReason, number> = {
 };
 
 /** The worst first, for choosing who gets the last places on the list. */
-const SEVERITY: RunReason[] = ["views_dropped", "watch", "auto_hold", "warmup_overdue"];
+export const SEVERITY: RunReason[] = ["views_dropped", "watch", "auto_hold", "warmup_overdue"];
 
 /** What Yurie reads on the card, instead of our health words. */
 export const REASON_LABEL: Record<RunReason, string> = {
@@ -472,4 +478,24 @@ export function chooseNewRuns(
         a.account.id.localeCompare(b.account.id, "en", { numeric: true }),
     )
     .slice(0, places);
+}
+
+/**
+ * Which days of tasks fit under today's cap, in the order given (the caller
+ * puts the worst first). A day goes on whole or not at all, so an account
+ * never gets half a day; a smaller day further down can still take the room
+ * a bigger one left. `used` is what is already on today's list.
+ */
+export function fitUnderCap(sizes: readonly number[], used: number, cap = DAILY_TASK_CAP): boolean[] {
+  let room = Math.max(0, cap - used);
+  return sizes.map((n) => {
+    if (n === 0 || n > room) return false;
+    room -= n;
+    return true;
+  });
+}
+
+/** The order in which runs get the day's room: the worst reason first. */
+export function severityRank(reason: RunReason): number {
+  return SEVERITY.indexOf(reason);
 }

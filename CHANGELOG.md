@@ -50,11 +50,15 @@ stays in trouble, Instagram and Facebook only (no TikTok).
 - A task that is not ticked rolls over to the next day, and keeps rolling over
   until it is ticked Done or Couldn't do it (Garreth, 2026-12-06). The run
   waits for it, so the next day's tasks start once it is ticked.
+- No more than 5 tasks a day on Yurie's list, across all accounts, rolled-over
+  tasks included (Garreth, 2026-12-06: "14 is too much to start"). The worst
+  accounts get the room first, and an account always gets its whole day or
+  waits for a later one.
 
 **What it does not touch:** the robot's two daily warm-up sessions and the
 posting records. These tasks are kept in their own tables.
 
-**Verified:** 27 new rule tests and the full suite pass (1,164 tests), and the
+**Verified:** 30 new rule tests and the full suite pass (1,167 tests), and the
 type check is clean apart from an older error in `layout.tsx`. The tables
 were created in the live database on Garreth's go-ahead the same day and read
 back (service role only). A dry run of the planner against live data for
@@ -65,7 +69,9 @@ go-ahead, wrote 6 runs and 14 tasks, and Monday's To-do data shows each one
 under the right phone and account. Ticking a follow task wrote its follow
 record, a second tick was refused, and undo removed the follow. A dry run for
 Tuesday planned nothing new, and the 14 open tasks still showed on Tuesday's
-and Friday's To-do. **Not yet seen:** the rows and the tick sheet on screen
+and Friday's To-do. After the 5-task cap, those 14 untouched tasks were
+deleted and Monday planned again: 5 tasks (heyheyjenks 4, one Facebook
+account on watch 1). A dry run for Tuesday with nothing ticked adds none. **Not yet seen:** the rows and the tick sheet on screen
 (the local page timed out on its other database reads), the tick through the
 web route, and Yurie using it.
 Facebook accounts get only a "reply to your own comments" task until Facebook
