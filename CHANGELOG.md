@@ -53,9 +53,12 @@ stays in trouble, Instagram and Facebook only (no TikTok).
 posting records. These tasks are kept in their own tables.
 
 **Verified:** 26 new rule tests and the full suite pass (1,163 tests), and the
-type check is clean apart from an older error in `layout.tsx`. **Not yet run
-for real:** the database tables are not created yet (waiting for Garreth's
-go-ahead), so the planner and the To-do block have not met live data.
+type check is clean apart from an older error in `layout.tsx`. The tables
+were created in the live database on Garreth's go-ahead the same day and read
+back (service role only). A dry run of the planner against live data for
+Monday 2026-12-07 picked 6 accounts (heyheyjenks and hey.imani.vaughn for views
+dropped, two Facebook accounts on watch, two on hold) and wrote nothing.
+**Not yet seen:** a real planner run, and Yurie ticking tasks on the To-do page.
 Facebook accounts get only a "reply to your own comments" task until Facebook
 pages are added to the follow list.
 
