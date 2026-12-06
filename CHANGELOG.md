@@ -20,6 +20,47 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-06 — Hand warm-up list for Yurie on the To-do page
+
+**Where it came from:** Garreth's request: a daily list for Yurie of the
+accounts to warm up by hand, with real tasks (follow creators, comment, react
+to and share stories, repost, reply), driven by what already detects trouble
+rather than a new detector. His rules the same day: no "scroll the feed"
+tasks, about 5 minutes an account, several days in a row when an account
+stays in trouble, Instagram and Facebook only (no TikTok).
+
+**What changed:**
+- A daily planner (6:40 am New York, `/api/hand-warmups/plan`) reads the same
+  health verdict the dashboard and the n8n View-Collapse Detector read, plus
+  open automatic holds and how long since each account's last warm-up. It
+  picks at most 6 accounts at a time, worst first: views dropped (5 days),
+  watch (5 days), on hold (2 days), warm-up overdue by 4 days or more (2 days).
+- Each day of a run is 2 to 4 short tasks that name the creator from the
+  "Creators to follow" list. Day 1 follows two creators and comments on one;
+  later days go back to creators the account already follows (react to her
+  story, share it, save a post, repost). Never more than 2 new follows a day,
+  and never the same creator to two accounts on the same day.
+- A run ends early after two healthy readings in a row. If all its days are
+  done and the account is still flagged, the bell tells Garreth, and the
+  account rests 10 working days before it can be picked again.
+- The tasks show on the To-do page under each account, with "Open profile"
+  and the day of the run ("Views dropped · Day 2 of 5"). Ticking one asks
+  Done or Couldn't do it; a follow that is ticked done is also recorded as a
+  follow, so the Creators to follow page knows about it. Undo works.
+- An unticked day carries over for up to 3 working days, then the run moves on.
+
+**What it does not touch:** the robot's two daily warm-up sessions and the
+posting records. These tasks are kept in their own tables.
+
+**Verified:** 26 new rule tests and the full suite pass (1,163 tests), and the
+type check is clean apart from an older error in `layout.tsx`. **Not yet run
+for real:** the database tables are not created yet (waiting for Garreth's
+go-ahead), so the planner and the To-do block have not met live data.
+Facebook accounts get only a "reply to your own comments" task until Facebook
+pages are added to the follow list.
+
+---
+
 ## 2026-12-04 — Buyer Psychology on the Resources page
 
 **Where it came from:** Garreth's request: "the buyer psych needs to be a page on
