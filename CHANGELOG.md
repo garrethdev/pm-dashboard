@@ -30,7 +30,7 @@ tasks, about 5 minutes an account, several days in a row when an account
 stays in trouble, Instagram and Facebook only (no TikTok).
 
 **What changed:**
-- A daily planner (6:40 am New York, `/api/hand-warmups/plan`) reads the same
+- A daily planner (6:40 UTC, which is 1:40 am New York, `/api/hand-warmups/plan`) reads the same
   health verdict the dashboard and the n8n View-Collapse Detector read, plus
   open automatic holds and how long since each account's last warm-up. It
   picks at most 6 accounts at a time, worst first: views dropped (5 days),
