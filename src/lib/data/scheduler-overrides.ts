@@ -16,8 +16,8 @@ import { sbRest } from "@/lib/data/supabase";
  * The dashboard treats them as one setting and writes them as a unit; the
  * bucket split is a storage detail, never shown to the user.
  *
- * `bypass_guards` and `only_content_types` are read off the bucket = null row,
- * which is the account-level row.
+ * `bypass_guards`, `only_content_types` and `post_days` are read off the
+ * bucket = null row, which is the account-level row.
  */
 
 export const OVERRIDE_SCOPE = "account";
@@ -32,6 +32,9 @@ export interface AccountOverride {
   fillerWeekCap: number | null;
   /** null = every active content type for the character. */
   onlyContentTypes: string[] | null;
+  /** Weekdays it may post on, 0 = Sunday ... 6 = Saturday (New York days).
+   *  null = every working day (Czedrick, 2026-12-07). */
+  postDays: number[] | null;
   note: string | null;
 }
 
@@ -69,12 +72,13 @@ interface RawOverride {
   max_posts_per_day: number | null;
   bypass_guards: boolean;
   only_content_types: string[] | null;
+  post_days: number[] | null;
   active: boolean;
   note: string | null;
 }
 
 const OVERRIDE_COLS =
-  "scope_key,bucket,weekly_cap,daily_cap,max_posts_per_day,bypass_guards,only_content_types,active,note";
+  "scope_key,bucket,weekly_cap,daily_cap,max_posts_per_day,bypass_guards,only_content_types,post_days,active,note";
 
 /** Collapse the per-bucket rows for one account back into a single setting. */
 function foldRows(rows: RawOverride[]): AccountOverride {
@@ -89,6 +93,7 @@ function foldRows(rows: RawOverride[]): AccountOverride {
     glpWeekCap: glp?.weekly_cap ?? null,
     fillerWeekCap: fil?.weekly_cap ?? null,
     onlyContentTypes: acct?.only_content_types ?? null,
+    postDays: acct?.post_days?.length ? [...acct.post_days].sort((a, b) => a - b) : null,
     note: acct?.note ?? null,
   };
 }
@@ -300,5 +305,16 @@ export function summarizeOverride(
         : `${ov.onlyContentTypes.length} types`,
     );
   }
+  if (ov.postDays?.length) bits.push(postDaysLabel(ov.postDays));
   return { label: bits.length ? bits.join(", ") : "Custom", tone: "custom", clamped };
+}
+
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** "Tue Thu Sat": an account's posting days, Monday first. */
+export function postDaysLabel(days: readonly number[]): string {
+  return [1, 2, 3, 4, 5, 6, 0]
+    .filter((d) => days.includes(d))
+    .map((d) => SHORT_DAYS[d])
+    .join(" ");
 }

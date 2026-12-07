@@ -384,6 +384,8 @@ export interface SchedulerOverrideInput {
   glpWeekCap: number | null;
   fillerWeekCap: number | null;
   onlyContentTypes: string[] | null;
+  /** Weekdays it may post on, 0 = Sunday. null = every working day. */
+  postDays: number[] | null;
   bypassGuards: boolean;
   note: string | null;
 }
@@ -394,7 +396,7 @@ const OVERRIDE_PATH = (profile: string) =>
 /** Current override rows for an account (for audit old_value). */
 export async function getSchedulerOverrideRows(profile: string): Promise<unknown[]> {
   const res = await sbFetch(
-    `${OVERRIDE_PATH(profile)}&select=bucket,weekly_cap,max_posts_per_day,bypass_guards,only_content_types,active`,
+    `${OVERRIDE_PATH(profile)}&select=bucket,weekly_cap,max_posts_per_day,bypass_guards,only_content_types,post_days,active`,
     { method: "GET" },
   );
   if (!res.ok) throw new Error(`Supabase read failed (HTTP ${res.status})`);
@@ -430,6 +432,7 @@ export async function saveSchedulerOverride(
     max_posts_per_day: fields.max_posts_per_day ?? null,
     bypass_guards: bucket === null ? input.bypassGuards : false,
     only_content_types: bucket === null ? input.onlyContentTypes : null,
+    post_days: bucket === null ? input.postDays : null,
     active: true,
     note,
   });
@@ -445,6 +448,25 @@ export async function saveSchedulerOverride(
     { p_scope: "account", p_scope_key: profile, p_rows: rows },
     `Override save failed for ${profile}`,
   );
+}
+
+/**
+ * Return an account's booked posts on days it no longer posts to the pool
+ * (Czedrick, 2026-12-07). Runs after posting days are saved, so a flagged
+ * account slows down straight away rather than after the three days the
+ * scheduler has already booked. Posts a person has already acted on (set up
+ * in the app, posted, skipped) are left where they are.
+ */
+export async function releasePostsOffDays(
+  profile: string,
+  postDays: number[],
+): Promise<{ released: number; kept: number }> {
+  const out = (await sbRpcWrite(
+    "release_posts_off_days",
+    { p_profile: profile, p_post_days: postDays },
+    `Couldn't move ${profile}'s booked posts off the other days`,
+  )) as { released?: number; kept?: number } | null;
+  return { released: out?.released ?? 0, kept: out?.kept ?? 0 };
 }
 
 /** Switch an override off without losing the values behind it. */
@@ -675,6 +697,7 @@ const CARRIED_COLUMNS = {
   window_end: null,
   bypass_guards: false,
   only_content_types: null,
+  post_days: null,
 } as const;
 
 type CarriedRow = Record<string, unknown> & { bucket: string | null };
