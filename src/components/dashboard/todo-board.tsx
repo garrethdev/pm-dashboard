@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CtaButton } from "@/components/ui/cta-button";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { HoldButton } from "@/components/ui/hold-button";
-import { Check, Film, Globe, Images, ListChecks, Robot, SignOut, Smartphone, X } from "@/components/ui/icons";
+import { Check, Film, Globe, Images, ListChecks, Robot, SignOut, Smartphone, UserPlus, X } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/pill";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Stepper } from "@/components/ui/stepper";
@@ -419,6 +419,9 @@ export function TodoLogSheet({
   // A Story/Highlight (Character 6): Posted (as a story, and added to the
   // highlight) or Didn't post, which puts it back on the shelf.
   const isStory = item.kind === "story";
+  // A hand warm-up task (Garreth, 2026-12-06): Done, or Couldn't do it (the
+  // creator had no story, the post was gone). Either way the run moves on.
+  const isHand = item.kind === "hand";
   const alreadyDone = isItemFinished(item) || item.status === "failed" || item.status === "scheduled";
 
   // Scheduled is offered only on a post still to do. Once it is scheduled the
@@ -483,6 +486,12 @@ export function TodoLogSheet({
   function request(): (() => Promise<string | null>) | undefined {
     if (!live) return undefined;
 
+    if (isHand) {
+      const taskId = extras?.[item.id]?.handTaskId;
+      if (taskId === undefined) return () => Promise.resolve("This task is no longer on the list.");
+      return () => send(`/api/hand-warmups/tasks/${taskId}`, { action: outcome === "failed" ? "skip" : "done" });
+    }
+
     if (isStory) {
       const storyId = extras?.[item.id]?.storyId;
       if (!storyId) return () => Promise.resolve("This story is no longer on the list.");
@@ -542,6 +551,9 @@ export function TodoLogSheet({
   }
 
   function override(): Override {
+    if (isHand) {
+      return outcome === "failed" ? { status: "skipped", doneAt: nowHHMM() } : { status: "logged", doneAt: nowHHMM() };
+    }
     if (isStory) {
       return outcome === "failed" ? { status: "skipped", doneAt: nowHHMM() } : { status: "posted", doneAt: nowHHMM() };
     }
@@ -585,9 +597,12 @@ export function TodoLogSheet({
     setError(null);
     const deliveryId = extras?.[item.id]?.deliveryId;
     const storyId = extras?.[item.id]?.storyId;
+    const handTaskId = extras?.[item.id]?.handTaskId;
     const why = await onUndo(
       item.id,
-      live && isStory && storyId
+      live && isHand && handTaskId !== undefined
+        ? () => send(`/api/hand-warmups/tasks/${handTaskId}`, { action: "undo" })
+        : live && isStory && storyId
         ? () => send(`/api/story-highlights/${encodeURIComponent(storyId)}`, { action: "undo" })
         : live && isPost && deliveryId !== undefined
           ? () => send(`/api/deliveries/${deliveryId}`, { action: "undo", expect: item.status })
@@ -635,6 +650,8 @@ export function TodoLogSheet({
                 <Film className="size-5" />
               ) : isStory ? (
                 <Images className="size-5" />
+              ) : isHand ? (
+                <UserPlus className="size-5" />
               ) : (
                 <ListChecks className="size-5" />
               )}
@@ -644,6 +661,7 @@ export function TodoLogSheet({
               <p className="tnum truncate text-xs text-text-muted">
                 {handle} · {item.due}
                 {item.highlight ? ` · Highlight: ${item.highlight}` : ""}
+                {item.handRun ? ` · ${item.handRun.day}` : ""}
               </p>
             </div>
           </div>
@@ -657,7 +675,29 @@ export function TodoLogSheet({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-6">
-          {isStory ? (
+          {isHand ? (
+            <>
+              {item.hint && <p className="text-sm text-text-muted">{item.hint}</p>}
+              {item.profileUrl && (
+                <a
+                  href={item.profileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="self-start text-sm font-medium text-accent hover:underline"
+                >
+                  Open the profile
+                </a>
+              )}
+              <FilterPills
+                options={[
+                  { value: "done", label: "Done" },
+                  { value: "failed", label: "Couldn't do it" },
+                ]}
+                value={outcome}
+                onChange={(v) => setOutcome(v as "done" | "failed")}
+              />
+            </>
+          ) : isStory ? (
             <FilterPills
               options={[
                 { value: "done", label: "Posted" },

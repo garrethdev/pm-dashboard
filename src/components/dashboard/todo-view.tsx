@@ -15,6 +15,7 @@ import {
   ExternalLink,
   Film,
   Images,
+  UserPlus,
   LinkSimple,
   ListChecks,
   Rows,
@@ -635,6 +636,8 @@ function ItemRow({
             <Film className="size-4" />
           ) : isStory ? (
             <Images className="size-4" />
+          ) : item.kind === "hand" ? (
+            <UserPlus className="size-4" />
           ) : (
             <ListChecks className="size-4" />
           )}
@@ -664,6 +667,7 @@ function ItemRow({
         </span>
         <ItemDetail item={item} />
         {item.connectionWarning && <ConnectionWarning text={item.connectionWarning} />}
+        {item.kind === "hand" && item.hint && !finished && <p className="text-xs text-text-muted">{item.hint}</p>}
         {isPost && post?.song && <SongLine song={post.song} />}
         {!finished && !scheduled && hasMedia && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
       </div>
@@ -691,6 +695,21 @@ function ItemRow({
               {media.copied ? "Caption copied" : "Copy caption"}
             </RowButton>
           )}
+        </div>
+      )}
+
+      {/* A hand warm-up task names a creator: one tap opens her profile. */}
+      {!finished && item.kind === "hand" && item.profileUrl && (
+        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-center">
+          <a
+            href={item.profileUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised"
+          >
+            <ExternalLink className="size-3.5" />
+            Open profile
+          </a>
         </div>
       )}
     </li>
@@ -769,6 +788,8 @@ function ItemDetail({ item }: { item: TodoItem }) {
 
   if (item.carriedOverFrom && !pill) bits.push(`Due ${item.carriedOverFrom}`);
   if (item.highlight) bits.push(`Highlight: ${item.highlight}`);
+  // A hand warm-up task: why the account is on the list and how far along.
+  if (item.handRun) bits.push(`${item.handRun.label} · ${item.handRun.day}`);
   if (item.kind === "warmup" && item.targetMinutes) {
     bits.push(
       item.loggedMinutes && !isItemFinished(item)
