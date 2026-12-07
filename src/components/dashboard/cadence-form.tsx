@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Minus, Plus, ShieldAlert } from "@/components/ui/icons";
-import { useWorkingDays } from "@/components/dashboard/use-work-week";
+import { useDaysOff } from "@/components/dashboard/use-work-week";
 import type { AccountOverride, ContentTypeOption, EffectiveConfig } from "@/lib/data/scheduler-overrides";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +33,21 @@ export function useCadenceForm({ override, effective, options, paused }: Cadence
   const [types, setTypes] = useState<Set<string>>(
     new Set(override?.onlyContentTypes ?? options.map((o) => o.contentType)),
   );
+  // Posting days (Czedrick, 2026-12-07). Empty = every working day.
+  const [postDays, setPostDays] = useState<Set<number>>(new Set(override?.postDays ?? []));
 
   const allSelected = types.size === options.length;
-  // Days a week the account can post on: 6 with Sunday off (2026-10-16).
-  const workingDays = useWorkingDays();
+  // The business's days off (Sunday, 2026-10-16) can never be posting days.
+  const daysOff = useDaysOff();
+
+  function toggleDay(d: number) {
+    setPostDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(d)) next.delete(d);
+      else next.add(d);
+      return next;
+    });
+  }
 
   function toggleType(ct: string) {
     setTypes((prev) => {
@@ -68,6 +79,13 @@ export function useCadenceForm({ override, effective, options, paused }: Cadence
   const perDayField = enabled ? perDay : "";
   const glpField = enabled ? glpWeek : "";
   const fillerField = enabled ? fillerWeek : "";
+  const pickedDays = enabled ? [...postDays].filter((d) => !daysOff.includes(d)).sort((a, b) => a - b) : [];
+  // Days a week the account can post on: its own posting days when picked,
+  // otherwise every working day (6 with Sunday off).
+  const workingDays = pickedDays.length || 7 - new Set(daysOff).size;
+  const weekWords = pickedDays.length
+    ? `on its ${pickedDays.length} posting ${pickedDays.length === 1 ? "day" : "days"}`
+    : `in a ${workingDays}-day week`;
 
   const effDay = perDayField.trim() === ""
     ? (effective?.maxPostsPerDay ?? null)
@@ -113,6 +131,10 @@ export function useCadenceForm({ override, effective, options, paused }: Cadence
     setTypes,
     toggleType,
     allSelected,
+    daysOff,
+    pickedDays,
+    toggleDay,
+    weekWords,
     fieldsLive,
     perDayField,
     glpField,
@@ -140,6 +162,7 @@ export function useCadenceForm({ override, effective, options, paused }: Cadence
       glpWeekCap: fieldToNum(glpWeek),
       fillerWeekCap: fieldToNum(fillerWeek),
       onlyContentTypes: allSelected ? null : [...types],
+      postDays: pickedDays.length ? pickedDays : null,
       bypassGuards: bypass,
     }),
   };
@@ -173,13 +196,16 @@ export function CadenceFields({
     setTypes,
     toggleType,
     allSelected,
+    daysOff,
+    pickedDays,
+    toggleDay,
+    weekWords,
     fieldsLive,
     perDayField,
     glpField,
     fillerField,
     effDay,
     weekCeiling,
-    workingDays,
     glpNow,
     fillerNow,
     glpMax,
@@ -242,6 +268,42 @@ export function CadenceFields({
             max={fillerMax}
           />
         </div>
+        {/* Posting days (Czedrick, 2026-12-07): the weekdays this account may
+            post on. None picked = any working day, the scheduler's choice.
+            Monday first; the business's day off cannot be picked. */}
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-medium">Posting days</span>
+            {pickedDays.length === 0 && (
+              <span className="text-xs text-text-muted">Any working day</span>
+            )}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+              const off = daysOff.includes(d);
+              const on = !off && pickedDays.includes(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => toggleDay(d)}
+                  disabled={off || busy}
+                  aria-pressed={on}
+                  title={off ? "Day off" : undefined}
+                  className={cn(
+                    "rounded-nested border py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-30",
+                    on
+                      ? "border-accent/40 bg-accent-soft/40 text-text-primary"
+                      : "border-border text-text-muted hover:bg-card-raised/60",
+                  )}
+                >
+                  {DAY_SHORT[d]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* The ceiling needs no explaining — the + button stops at it. What
             does need saying is the opposite case: caps that add up to LESS
             than the account is allowed leave it idle, and nothing else on
@@ -250,8 +312,8 @@ export function CadenceFields({
           <p className="text-xs text-danger">
             GLP + filler come to <span className="tnum font-semibold">{glpNow + fillerNow}</span>{" "}
             a week, but at {effDay}/day this account can post at most{" "}
-            <span className="tnum font-semibold">{weekCeiling}</span> times in a {workingDays}-day
-            week. That is{" "}
+            <span className="tnum font-semibold">{weekCeiling}</span> times {weekWords}. That
+            is{" "}
             <span className="tnum font-semibold">{weekOver}</span> too many, so the scheduler
             would quietly plan the smaller number. Raise posts/day, or lower GLP or filler.
           </p>
@@ -261,7 +323,8 @@ export function CadenceFields({
           <p className="text-xs text-danger">
             GLP + filler come to <span className="tnum font-semibold">{glpNow + fillerNow}</span>{" "}
             a week, but at {effDay}/day this account is allowed{" "}
-            <span className="tnum font-semibold">{weekCeiling}</span>. It will sit idle for{" "}
+            <span className="tnum font-semibold">{weekCeiling}</span> {weekWords}. It will sit idle
+            for{" "}
             <span className="tnum">{weekUnspent}</span>{" "}
             {weekUnspent === 1 ? "slot" : "slots"} a week. Raise GLP or filler to use the full
             allowance.
@@ -365,6 +428,8 @@ export function CadenceFields({
     </>
   );
 }
+
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 export function numToField(n: number | null | undefined): string {
   return n === null || n === undefined ? "" : String(n);

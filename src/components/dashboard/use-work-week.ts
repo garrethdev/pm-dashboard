@@ -25,7 +25,8 @@ function readDaysOff(): Promise<number[]> {
   return pending;
 }
 
-export function useWorkingDays(): number {
+/** The days off themselves (0 = Sunday), for a form that shows the week. */
+export function useDaysOff(): readonly number[] {
   const [daysOff, setDaysOff] = useState<readonly number[]>(DEFAULT_DAYS_OFF);
   useEffect(() => {
     let live = true;
@@ -36,5 +37,9 @@ export function useWorkingDays(): number {
       live = false;
     };
   }, []);
-  return workingDaysPerWeek(daysOff);
+  return daysOff;
+}
+
+export function useWorkingDays(): number {
+  return workingDaysPerWeek(useDaysOff());
 }

@@ -20,6 +20,63 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-07 — Posting days: pick which weekdays one account posts on
+
+**Where it came from:** Czedrick, 2026-12-07. When an account is on watch or
+flagged, Yurie cuts its cadence by hand, for example to "3 a week, on Tuesday,
+Thursday and Saturday". The weekly number could already be set per account,
+but not the days. The Smart Scheduler filled the week from the front, so 3 a
+week came out as Monday, Tuesday, Wednesday and then nothing. Czedrick also
+chose to move posts that were already booked on the dropped days back to the
+pool, so the slowdown starts straight away.
+
+**What changed:**
+- **Day buttons in the account's Posting settings** (and in Edit account on
+  the Physical side, which uses the same form), under the per-day and
+  per-week numbers: Mon to Sun. Sunday, the team's day off, can't be picked.
+  With no day picked the account posts on any working day, as before. The
+  Accounts table shows the days on the account's line, e.g.
+  `1/day, 3/wk, Tue Thu Sat`.
+- **The weekly number has to fit the days.** At 1 a day on 3 days, the most
+  is 3 a week. The form and the server both refuse a number that cannot fit,
+  and say why, so an account is never quietly short.
+- **The Smart Scheduler (1.5.0, n8n) follows the days.** It plans nothing for
+  the account on other days and spreads its weekly number over the days
+  picked: 3 a week on Tue/Thu/Sat is one post on each.
+- **Saving the days moves booked posts off the other days.** Posts the
+  scheduler had already booked for that account, from today on, on a day it
+  no longer posts, go back into the pool for other accounts. A post somebody
+  has already acted on (set up in the app, posted, skipped) is left where it
+  is. If its Facebook twin had a copy waiting on the To-do list, that copy
+  goes too.
+
+**Verified:** types and lint pass, and the full test suite passes (1138, with
+3 new tests for the Accounts table label). The scheduler change is live in n8n
+(the live version is the new one). It does nothing until an account has
+posting days. The database change (`20261207120000_account_posting_days.sql`)
+was applied on 2026-12-07 at about 04:05 ET and checked by query: the
+scheduler's account list reads with the new column (14 accounts, as before),
+and the two save functions can only be run by the server, not from a browser.
+
+Tested with made-up data the same day (Czedrick asked for a mock test
+instead of a real account):
+- **The scheduler's real code**, run on a laptop with fake accounts and
+  posts in place of the database, planning one week from two planning
+  nights. Tue/Thu/Sat at 3 a week got one post on each of those days. Mon,
+  Wed, Fri at 2 a day and 4 a week got 2, 1, 1. Saturday-only got Saturday.
+  An account that had already posted Monday and Tuesday before being moved
+  to Thu/Sat got just Thursday, which completes its 3. Accounts with no days
+  set planned exactly as the old version did.
+- **Moving booked posts back to the pool**, run on the live database against
+  six fake posts and then undone in the same step (nothing was left behind,
+  checked by query). The post on a kept day stayed. The two on a dropped day
+  went back to the pool, and the To-do item and Facebook copy of one of them
+  were removed. Kept as they were: a post already set up in the app, a post
+  already sent to a phone robot, and a post dated in the past.
+
+Not yet used on a real account, so Yurie's To-do list updating on save is
+still unseen.
+
 ## 2026-12-04 — Story/Highlight: everyday stories for Character 6, planned apart from regular posts
 
 **Where it came from:** the Story/Highlight handover doc (Garreth, 2026-12-03),

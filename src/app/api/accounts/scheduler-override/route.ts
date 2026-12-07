@@ -3,12 +3,13 @@ import { revalidateTag } from "next/cache";
 import { ACCOUNTS_TAG } from "@/lib/data/cache";
 import { requireSession } from "@/lib/api-auth";
 import { getContentTypeOptions, readEffectiveFor } from "@/lib/data/scheduler-overrides";
-import { getDaysOff, workingDaysPerWeek } from "@/lib/data/work-week";
+import { DAY_NAMES, getDaysOff, workingDaysPerWeek } from "@/lib/data/work-week";
 import {
   actingUserEmail,
   auditLog,
   getAccountState,
   getSchedulerOverrideRows,
+  releasePostsOffDays,
   saveSchedulerOverride,
   setSchedulerOverrideActive,
   validProfile,
@@ -18,9 +19,13 @@ import {
  * POST /api/accounts/scheduler-override — per-account Smart Scheduler override.
  *
  * Body: { profile, enabled, maxPostsPerDay?, glpWeekCap?, fillerWeekCap?,
- *         onlyContentTypes?, bypassGuards?, note? }
+ *         onlyContentTypes?, postDays?, bypassGuards?, note? }
  *
  * enabled=false switches an existing override off (values are kept).
+ *
+ * postDays (Czedrick, 2026-12-07): the weekdays the account may post on,
+ * 0 = Sunday ... 6 = Saturday. Saving them also returns the account's booked
+ * posts on every other day to the pool.
  */
 
 /** Caps are per account per day/week — anything past these is a typo, not intent. */
@@ -95,6 +100,30 @@ export async function POST(request: Request) {
       }
     }
 
+    // Posting days: weekdays only, none of them the business's day off. All
+    // the working days ticked is the same as none, so it is stored as null
+    // and the scheduler takes its normal path.
+    const daysOff = await getDaysOff();
+    let postDays: number[] | null = null;
+    if (body.postDays !== undefined && body.postDays !== null) {
+      const raw = body.postDays;
+      if (
+        !Array.isArray(raw) ||
+        !raw.every((d) => typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 6)
+      ) {
+        return NextResponse.json({ error: "Posting days must be days of the week" }, { status: 400 });
+      }
+      const days = [...new Set(raw as number[])].sort((a, b) => a - b);
+      const onDayOff = days.filter((d) => daysOff.includes(d));
+      if (onDayOff.length) {
+        return NextResponse.json(
+          { error: `${onDayOff.map((d) => DAY_NAMES[d]).join(" and ")} is a day off for everyone` },
+          { status: 400 },
+        );
+      }
+      postDays = days.length === 0 || days.length === workingDaysPerWeek(daysOff) ? null : days;
+    }
+
     // A week cannot hold more posts than (posts/day x working days: 6 with
     // Sunday off, Garreth 2026-10-16). The UI bounds the
     // steppers, but the rule belongs here too - the endpoint is reachable
@@ -114,7 +143,8 @@ export async function POST(request: Request) {
     const fillerForWeek =
       (body.fillerWeekCap as number | null | undefined) ?? eff?.fillerWeekCap ?? null;
     if (dayForWeek !== null && (glpForWeek !== null || fillerForWeek !== null)) {
-      const workingDays = workingDaysPerWeek(await getDaysOff());
+      // With posting days set, the week is only those days.
+      const workingDays = postDays ? postDays.length : workingDaysPerWeek(daysOff);
       const weekCeiling = dayForWeek * workingDays;
       const wk = (glpForWeek ?? 0) + (fillerForWeek ?? 0);
       if (wk > weekCeiling) {
@@ -128,7 +158,9 @@ export async function POST(request: Request) {
           {
             error:
               `At ${dayForWeek} posts/day this account can post at most ${weekCeiling} times ` +
-              `in a ${workingDays}-day week. ` +
+              (postDays
+                ? `on its ${workingDays} posting ${workingDays === 1 ? "day" : "days"}. `
+                : `in a ${workingDays}-day week. `) +
               `GLP + filler come to ${wk}` +
               (inherited.length ? ` (${inherited.join(" and ")} inherited from the defaults)` : "") +
               `. Raise posts/day, or set GLP and filler explicitly.`,
@@ -171,20 +203,46 @@ export async function POST(request: Request) {
       glpWeekCap: (body.glpWeekCap ?? null) as number | null,
       fillerWeekCap: (body.fillerWeekCap ?? null) as number | null,
       onlyContentTypes,
+      postDays,
       bypassGuards: body.bypassGuards === true,
       note: typeof body.note === "string" ? body.note : null,
     };
 
     await saveSchedulerOverride(profile, input, userEmail);
+
+    // Posts already booked on the days it no longer posts go back to the pool
+    // (Czedrick, 2026-12-07), so the slowdown starts now rather than after the
+    // three days the scheduler has already planned.
+    let released: { released: number; kept: number } | null = null;
+    let releaseError: string | null = null;
+    if (postDays) {
+      try {
+        released = await releasePostsOffDays(profile, postDays);
+      } catch (err) {
+        releaseError = err instanceof Error ? err.message : "moving the booked posts failed";
+      }
+    }
+
     await auditLog({
       userEmail,
       action: "scheduler_override_set",
       target: profile,
       oldValue: before,
-      newValue: input,
+      newValue: { ...input, released },
     });
 
     revalidateTag(ACCOUNTS_TAG, { expire: 0 });
+
+    if (releaseError) {
+      return NextResponse.json(
+        {
+          error:
+            `The schedule was saved, but the posts already booked on other days were not ` +
+            `moved: ${releaseError.replace(/\. Nothing was changed$/, "")}. Save again to retry.`,
+        },
+        { status: 502 },
+      );
+    }
 
     // Tell the caller what the scheduler will ACTUALLY do. The age ramp and the
     // health throttle can clamp a daily cap below what was asked for, and a
@@ -201,7 +259,7 @@ export async function POST(request: Request) {
           }
         : null;
 
-    return NextResponse.json({ ok: true, profile, enabled: true, clamped });
+    return NextResponse.json({ ok: true, profile, enabled: true, clamped, released });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "override failed" },
