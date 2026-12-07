@@ -312,6 +312,19 @@ reading data frozen at Sept 12. The new agent (`iW82SsE2IcVucaZY`) should be on
 whatever watch list this item produces: the check that matters is "new rows in
 `story_bank` in the last 4 days", not "the workflow ran".
 
+## Hand warm-up list follow-ups (2026-12-06)
+
+- **No Facebook pages to follow yet.** `follow_creators` has Instagram and
+  TikTok creators only, so Facebook accounts get one "reply to your own
+  comments" task a day. Pages need adding (by hand or a ScrapeCreators search,
+  which costs credits: ask first).
+- **The Instagram list is small** (11 live creators). With 6 accounts each
+  taking 2 follows on day 1, it runs low within a week. The refresh job's
+  target of 40 would cover it once it fills.
+- **Check the repost button.** Instagram's repost is newer and may not be on
+  every phone's app version. If Yurie cannot find it, "Couldn't do it" moves
+  the run on, but the task shape should change.
+
 ## Trends: Handler picks follow-ups (2026-12-02)
 
 - **Handler's slide pictures are on Handler's own storage**

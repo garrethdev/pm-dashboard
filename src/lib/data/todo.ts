@@ -24,6 +24,16 @@ import {
 } from "@/lib/data/warmup-sessions";
 import { readStoriesForBoard, type StoryRow } from "@/lib/data/story-highlights";
 import { STORY_DUE, STORY_LABEL, highlightFor } from "@/lib/data/story-highlight-rules";
+import { readHandTasksForBoard, type HandTaskRow } from "@/lib/data/hand-warmups";
+import {
+  HAND_DUE,
+  REASON_LABEL,
+  creatorUrl,
+  reasonLine,
+  taskHint,
+  taskText,
+  type Platform as HandPlatform,
+} from "@/lib/data/hand-warmup-rules";
 import type {
   TodoAccount,
   TodoDevice,
@@ -317,6 +327,8 @@ export interface TodoPost {
   deliveryId?: number;
   /** A Story/Highlight's row (story_highlight_posts.content_id). */
   storyId?: string;
+  /** A hand warm-up task's row (hand_warmup_tasks.id). */
+  handTaskId?: number;
   caption: string | null;
   /** Everything there is to download: one video, or a carousel's slides. */
   media: string[];
@@ -424,7 +436,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   const storyOwners = [
     ...new Set([...posting.values()].flatMap((a) => [a.id, ...(a.mirrors_account_id ? [a.mirrors_account_id] : [])])),
   ];
-  const [deliveries, sessions, cleanups, runs, stories] = await Promise.all([
+  const [deliveries, sessions, cleanups, runs, stories, handTasks] = await Promise.all([
     readDeliveries([...posting.keys()], from),
     getSessionsOnDay({}, dayOffset, now).catch(() => [] as WarmupSession[]),
     getCleanupsByDevice(from, to),
@@ -433,6 +445,11 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     getRunsOnDay(dayOffset, now).catch(() => [] as RunRow[]),
     // Stories are extra: a list without them is still the day's work.
     readStoriesForBoard(storyOwners, from).catch(() => [] as StoryRow[]),
+    // Hand warm-up tasks (Garreth, 2026-12-06): extra too, like stories.
+    readHandTasksForBoard(
+      working.map((a) => a.id),
+      from,
+    ).catch(() => [] as HandTaskRow[]),
   ]);
 
   // Only the content rows we actually need, one request, keyed for the join.
@@ -563,6 +580,21 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     }
   }
 
+  // Hand warm-up tasks: a few minutes of real activity on an account the
+  // health verdict has flagged, over several days (hand-warmup-rules.ts).
+  // Their own rows, never post_deliveries or warmup_sessions.
+  for (const account of working) {
+    const platform = toPlatform(account.platform);
+    if (platform !== "instagram" && platform !== "facebook") continue;
+    for (const row of handTasks) {
+      if (row.account_id !== account.id) continue;
+      const item = handItem(row, platform, day, dayOffset, off);
+      if (!item) continue;
+      push(itemsByAccount, account.id, item);
+      extras[item.id] = { handTaskId: row.id, caption: null, media: [], song: null };
+    }
+  }
+
   // The two warmups every account owes that day, worked out from what was
   // logged rather than stored as rows of their own. None on a day off.
   for (const account of working) {
@@ -629,6 +661,50 @@ function storyItem(
     highlight: highlightFor(row.category),
     ...(dueDay !== day ? { carriedOverFrom: daysAgo(daysBetween(dueDay, day)) } : {}),
     ...(posted && row.posted_at ? { doneAt: etTime(row.posted_at) } : {}),
+  };
+}
+
+const HAND_TONE = { views_dropped: "danger", watch: "warn", auto_hold: "warn", warmup_overdue: "gray" } as const;
+
+/**
+ * One hand warm-up task as a To-do item, or null when it does not belong on
+ * this day. A ticked one stays on the day it was ticked; an open one shows on
+ * its day and rolls over to every later day until it is ticked (Garreth,
+ * 2026-12-06); a day ahead shows only its own.
+ */
+function handItem(
+  row: HandTaskRow,
+  platform: HandPlatform,
+  day: string,
+  dayOffset: number,
+  off: boolean,
+): TodoItem | null {
+  const dueDay = row.due_date;
+  const ticked = row.status === "done" || row.status === "skipped";
+  if (ticked) {
+    if (!row.done_at || etDay(row.done_at) !== day) return null;
+  } else {
+    if (off || dueDay > day) return null;
+    if (dueDay !== day && dayOffset > 0) return null;
+  }
+  const reason = row.run?.reason ?? "warmup_overdue";
+  const hint = taskHint(row.action, platform);
+  return {
+    id: `hw${row.id}`,
+    kind: "hand",
+    label: taskText(row.action, platform, row.creator_handle),
+    due: HAND_DUE,
+    status: row.status === "done" ? "logged" : row.status === "skipped" ? "skipped" : "todo",
+    handRun: {
+      label: REASON_LABEL[reason],
+      line: reasonLine(reason, row.run?.evidence?.days_since_warmup ?? null),
+      day: `Day ${row.day_no} of ${row.run?.days_planned ?? row.day_no}`,
+      tone: HAND_TONE[reason],
+    },
+    ...(hint ? { hint } : {}),
+    ...(row.creator_handle ? { profileUrl: creatorUrl(platform, row.creator_handle) } : {}),
+    ...(dueDay !== day ? { carriedOverFrom: daysAgo(daysBetween(dueDay, day)) } : {}),
+    ...(ticked && row.done_at ? { doneAt: etTime(row.done_at) } : {}),
   };
 }
 

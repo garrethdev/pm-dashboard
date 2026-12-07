@@ -21,7 +21,7 @@ import type { TodoExtras } from "@/lib/data/todo";
 /** A post to make by hand, a warmup session to run, or a Story/Highlight
  *  (Character 6, 2026-12-04): an everyday story posted by hand and added to
  *  the account's highlights, never counted as a post. */
-export type TodoItemKind = "post" | "warmup" | "story";
+export type TodoItemKind = "post" | "warmup" | "story" | "hand";
 
 /**
  * Every status a to-do item can be in (decision 7, Garreth 2026-09-19).
@@ -73,6 +73,16 @@ export type TodoItem = {
   videoReady?: boolean;
   /** Stories only: the highlight it is added to after posting ("Food"). */
   highlight?: string;
+  /**
+   * Hand warm-up tasks only (Garreth, 2026-12-06): why the account is on the
+   * list in Yurie's words ("Views dropped"), the sentence under it, and how
+   * far through its run it is ("Day 2 of 5").
+   */
+  handRun?: { label: string; line: string; day: string; tone: "danger" | "warn" | "gray" };
+  /** Hand warm-up tasks only: a line of advice under the task. */
+  hint?: string;
+  /** Hand warm-up tasks only: the creator's profile, opened from the row. */
+  profileUrl?: string;
   /**
    * Warmups on an account set to Automated (P4). They stay on the list so the
    * day can be read in one place — and so a script that has stopped running
