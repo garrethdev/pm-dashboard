@@ -10,8 +10,10 @@
  * account that we should retire."
  *
  * RULE 2, robot failing (TikTok and Instagram). An Automated account that has
- * gone 2 working days without a finished warmup is handed to a person for one
- * day, then back to Automated once both of that day's warmups are done.
+ * gone 2 working days without a finished warmup is handed to a person, then
+ * back to Automated once one warmup has been done by hand (Czedrick changed it
+ * from "both of a day's warmups" on 2026-12-07: Yurie does one hand warmup an account a
+ * day, so holds stayed open for up to 11 days).
  *
  * Days off never count (Garreth: "No, Sunday should not count").
  *
@@ -28,6 +30,11 @@ export type HoldOutcome = "restored" | "overridden" | "retired";
 export const ZERO_VIEWS_HOLD_DAYS = 2;
 /** Days of finished hand warmups before a robot-failing hold is put back. */
 export const ROBOT_FAILING_HOLD_DAYS = 1;
+/**
+ * Hand warmups that make a robot-failing hold's day count: one, not both
+ * (Czedrick, 2026-12-07). A zero-views hold still needs both warmups on each day.
+ */
+export const ROBOT_FAILING_WARMUPS_PER_DAY = 1;
 /** Full working days with no finished warmup before Rule 2 steps in. */
 export const ROBOT_FAILING_MISSED_DAYS = 2;
 /** Posts in a row at 0 views that set Rule 1 off. */
@@ -125,11 +132,11 @@ export interface SessionLite {
 }
 
 /**
- * New York days, from `startDay` on, on which both of the day's warmups were
- * finished by hand. Minutes add up per session across rows, the same way the
- * To-do list decides a warmup is done.
+ * New York days, from `startDay` on, on which at least `perDay` of the day's
+ * warmups were finished by hand. Minutes add up per session across rows, the
+ * same way the To-do list decides a warmup is done.
  */
-export function daysBothWarmupsDone(sessions: SessionLite[], startDay: string): number {
+export function daysWarmupsDone(sessions: SessionLite[], startDay: string, perDay: number): number {
   const minutes = new Map<string, number>();
   for (const s of sessions) {
     if (s.mode !== "manual") continue;
@@ -142,13 +149,18 @@ export function daysBothWarmupsDone(sessions: SessionLite[], startDay: string): 
   for (const key of minutes.keys()) days.add(key.split("#")[0]!);
   let done = 0;
   for (const day of days) {
-    let all = true;
+    let finished = 0;
     for (let n = 1; n <= SESSIONS_PER_DAY; n += 1) {
-      if ((minutes.get(`${day}#${n}`) ?? 0) < SESSION_TARGET_MINUTES) all = false;
+      if ((minutes.get(`${day}#${n}`) ?? 0) >= SESSION_TARGET_MINUTES) finished += 1;
     }
-    if (all) done += 1;
+    if (finished >= perDay) done += 1;
   }
   return done;
+}
+
+/** Days on which both of the day's warmups were finished by hand. */
+export function daysBothWarmupsDone(sessions: SessionLite[], startDay: string): number {
+  return daysWarmupsDone(sessions, startDay, SESSIONS_PER_DAY);
 }
 
 // ------------------------------------------------------------- open holds
@@ -184,7 +196,8 @@ export function settleOpenHold(
     return "overridden";
   }
   if (hold.rule === "zero_views_again" || hold.daysNeeded === null) return null;
-  return daysBothWarmupsDone(sessions, hold.startDay) >= hold.daysNeeded ? "restored" : null;
+  const perDay = hold.rule === "robot_failing" ? ROBOT_FAILING_WARMUPS_PER_DAY : SESSIONS_PER_DAY;
+  return daysWarmupsDone(sessions, hold.startDay, perDay) >= hold.daysNeeded ? "restored" : null;
 }
 
 /** Whether a day is one the team works (for starting Rule 2). */
@@ -223,7 +236,7 @@ export function startCopy(rule: HoldRule, name: string, missedDays?: number): Be
       return {
         severity: "warning",
         title: `${name} warmups set to Manual`,
-        body: `No finished robot warmup in ${missedDays ?? ROBOT_FAILING_MISSED_DAYS} working days. Back to Automated after one day of hand warmups`,
+        body: `No finished robot warmup in ${missedDays ?? ROBOT_FAILING_MISSED_DAYS} working days. Back to Automated after one hand warmup`,
       };
   }
 }
@@ -234,7 +247,7 @@ export function restoreCopy(rule: HoldRule, name: string, prevMode: string | nul
     return {
       severity: "success",
       title: `${name} warmups back to Automated`,
-      body: "Both warmups were done by hand for a day",
+      body: "A warmup was done by hand",
     };
   }
   return {

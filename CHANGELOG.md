@@ -20,6 +20,67 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-07 — "Robot failing" hold ends after one hand warmup
+
+**Where it came from:** the same Inventory check, 2026-12-07. When the robot
+misses an account's warmups for 2 working days, the account is handed to
+Yurie. It went back to the robot only after a day on which she logged both
+of its warmups, morning and evening. She logs one a day on these accounts
+(the evening one), so five accounts had been off the robot for 6 to 11 days:
+kathy_spd (since 2026-11-26), ander_sonsophie14, annaturner7745 (Instagram),
+trina_triumphs and kathy.spd. Czedrick decided, 2026-12-07: one hand warmup
+is enough.
+
+**What changed:**
+- A "robot failing" hold now ends, and the account goes back to Automated,
+  once **one** warmup (morning or evening) has been done by hand since the
+  hold started. The bell messages say so.
+- The zero-views hold is unchanged: posting stays paused until 2 days on which
+  both warmups were done by hand.
+
+**Verified:** tests pass, including new ones for one evening warmup, one
+morning warmup, a warmup that is too short, a robot warmup, and a warmup from
+before the hold, plus one showing the zero-views hold still needs both. Not
+yet live: it takes effect once deployed, and then the five accounts above
+should go back to Automated at the next daily run (05:30 UTC) or the next
+logged warmup, because each already has a hand warmup since its hold started.
+nikki_wilsonxoxo's hold started today and needs its first hand warmup.
+
+## 2026-12-07 — Inventory counts an account's posting days
+
+**Where it came from:** an Inventory accuracy check Czedrick asked for on
+2026-12-07, after the posting-days change below. The Smart Scheduler already
+followed an account's posting days, but the Inventory page did not. It still
+counted every account as posting on all six working days. So an account cut
+to 1 a day on Tue/Thu/Sat would have been counted at 6 posts a week while it
+posts 3, and the page would have asked for more content than the accounts can
+use.
+
+**What changed:**
+- **The Inventory demand counts each account's own posting days** (its chosen
+  days, less Sunday), the same way the scheduler does. Accounts with no days
+  picked are counted as before. The same number feeds the production order
+  and the Monday/Friday emails, so they follow too.
+- **A rounding fix to the 14-day target.** Splitting an account's week across
+  content types left tiny fractions, and the page rounds the target up, so a
+  target of exactly 200 could show as 201. The target is now tidied before it
+  is rounded up.
+
+**Verified:** confirmed live by query on 2026-12-07. No account has posting
+days yet, so today's numbers did not move: 14-day target 216, scheduled 16,
+ready 104, still to make 96 (30-day target 468), and every content type's
+line is the same as before. Before applying, the change was tried on the live
+database inside a step that undid itself. With made-up posting days,
+nikki_wilsonxoxo (2 a day, set to Tue/Thu/Sat) dropped from 12 to 4 a week,
+because Saturday is a day off. hailey.jenkins7 (1 a day, 3 a week, set to
+Mon/Wed/Fri) stayed at 3. The database change is
+`20261207100000_inventory_reads_posting_days.sql`. Not yet seen with a real
+account's posting days.
+
+The same check found nothing else wrong in the numbers. Yurie's new accounts
+are all counted correctly: the last ones she added were on 2026-11-23, and
+paused, banned and Facebook-copy accounts are left out as they should be.
+
 ## 2026-12-07 — Posting days: pick which weekdays one account posts on
 
 **Where it came from:** Czedrick, 2026-12-07. When an account is on watch or

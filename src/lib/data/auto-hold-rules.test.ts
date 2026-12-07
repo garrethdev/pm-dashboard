@@ -146,6 +146,24 @@ describe("settling an open hold", () => {
     expect(settleOpenHold(hold, manual, twoDays.slice(0, 2))).toBe("restored");
   });
 
+  it("puts a robot-failing hold back after ONE hand warmup, either one (Czedrick, 2026-12-07)", () => {
+    const hold = { rule: "robot_failing" as const, startDay: "2026-11-25", daysNeeded: 1 };
+    const manual = { isActive: true, postingPaused: false, warmupMode: "manual" as const };
+    // Only the evening warmup, the way Yurie logs them.
+    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2)])).toBe("restored");
+    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 1)])).toBe("restored");
+    // Not yet: too short, the robot's own, or before the hold started.
+    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2, 10)])).toBeNull();
+    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2, 15, "script")])).toBeNull();
+    expect(settleOpenHold(hold, manual, [hand("2026-11-24", 2)])).toBeNull();
+  });
+
+  it("still needs both warmups on each day for a zero-views hold", () => {
+    const hold = { rule: "zero_views" as const, startDay: "2026-11-25", daysNeeded: 2 };
+    const oneADay = [hand("2026-11-25", 2), hand("2026-11-26", 2)];
+    expect(settleOpenHold(hold, paused, oneADay)).toBeNull();
+  });
+
   it("steps aside when somebody changed the account by hand", () => {
     const zero = { rule: "zero_views" as const, startDay: "2026-11-25", daysNeeded: 2 };
     expect(settleOpenHold(zero, { ...paused, postingPaused: false }, [])).toBe("overridden");
