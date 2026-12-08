@@ -11,6 +11,8 @@ import { sbRest } from "@/lib/data/supabase";
 export interface TopPost {
   platform: Platform;
   account: string;
+  /** A Facebook account's name (accounts.display_name); null elsewhere. */
+  displayName: string | null;
   postId: string;
   postUrl: string;
   views: number | null;
@@ -242,10 +244,22 @@ export async function getTopPosts(
   fleet: Fleet = "cloud",
 ): Promise<TopPost[]> {
   const rows = await topRows(range, platform, fleet);
-  const thumbs = await Promise.all(rows.map(resolveThumbnail));
+  // A Facebook account is kept as its page number, so it is named by its
+  // display name, as on Account performance (Garreth, 2026-12-09: a 1.1M-view
+  // reel showed as "61595535211990").
+  const [thumbs, fbNames] = await Promise.all([
+    Promise.all(rows.map(resolveThumbnail)),
+    rows.some((r) => r.platform === "facebook")
+      ? sbRest<{ username: string; display_name: string | null }[]>(
+          "accounts?select=username,display_name&platform=eq.facebook&display_name=not.is.null",
+        ).catch((): { username: string; display_name: string | null }[] => [])
+      : Promise.resolve([]),
+  ]);
+  const fbName = new Map(fbNames.map((a) => [a.username, a.display_name]));
   return rows.map((r, i) => ({
     platform: toPlatform(r.platform),
     account: r.account,
+    displayName: r.platform === "facebook" ? (fbName.get(r.account) ?? null) : null,
     postId: r.post_id,
     postUrl: r.post_url,
     views: r.views,

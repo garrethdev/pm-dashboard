@@ -2,6 +2,7 @@ import { ACCOUNT_ANALYTICS_TAG, TTL, cachedFetcher, type Cached } from "@/lib/da
 import { sbRestAll } from "@/lib/data/supabase";
 import { resolveThumbnail } from "@/lib/data/top-posts";
 import { type AnalyticsPlatform, perfTable } from "@/lib/platform";
+import { addDays, etDay } from "@/lib/data/work-week-rules";
 
 /**
  * Analytics for ONE account — the same shapes the fleet page uses, minus every
@@ -166,14 +167,18 @@ function bucketOf(days: number | null): "day" | "week" {
   return days !== null && days <= 30 ? "day" : "week";
 }
 
-function bucketKey(iso: string, bucket: "day" | "week"): string {
-  const d = new Date(iso);
-  if (bucket === "day") return d.toISOString().slice(0, 10);
-  // Monday-anchored week, at UTC so a viewer's timezone cannot shift a post
-  // into the neighbouring bucket.
-  const day = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - day);
-  return d.toISOString().slice(0, 10);
+/**
+ * The New York day (or the Monday of its New York week) a post went up in.
+ * Fixed to New York, not the viewer's clock, so nobody's timezone can shift a
+ * post into the neighbouring point. It was UTC until 2026-12-09, which drew a
+ * post made after 7pm New York time on the next day (Garreth, 2026-12-09; the
+ * fleet graph's RPC got the same fix).
+ */
+export function bucketKey(iso: string, bucket: "day" | "week"): string {
+  const day = etDay(new Date(iso));
+  if (bucket === "day") return day;
+  const back = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+  return addDays(day, -back);
 }
 
 function bucketLabel(key: string, bucket: "day" | "week"): string {

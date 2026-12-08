@@ -34,6 +34,7 @@ import { Card, DashCard } from "@/components/ui/card";
 import { Dropdown } from "@/components/ui/dropdown";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { TopPostsCard } from "@/components/dashboard/top-posts-card";
+import { AllPostsCard } from "@/components/dashboard/all-posts-card";
 import { FleetDeepView } from "@/components/dashboard/fleet-deep-view";
 import type { FleetDeep } from "@/lib/data/fleet-deep";
 import { AnalyticsSkeleton } from "@/components/dashboard/analytics-skeleton";
@@ -979,6 +980,9 @@ export function AnalyticsView({ initial, fleet, deep = null }: { initial: Analyt
         {/* Inside the view, not beside it on the page, so it can read the
             platform pills above rather than needing a second set. */}
         <TopPostsCard platform={platform} />
+        {/* Every post in a From/To range, and its CSV (Garreth 2026-12-09).
+            Last, because it is the longest thing on the page. */}
+        <AllPostsCard platform={platform} />
       </div>
       </div>
     </div>
