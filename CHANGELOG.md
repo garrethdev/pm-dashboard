@@ -20,6 +20,25 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-08 — SynthID Study on the Resources page, with its access codes
+
+**Where it came from:** Garreth asked, 2026-12-08, for the SynthID Study tool
+(https://synthid-study.vercel.app/) and its two access codes to be on the
+Resources page, so everyone who uses the dashboard can get in.
+
+**What changed:**
+- Resources has a SynthID Study card that links to the site and shows the two
+  access codes, ready to copy.
+- The codes are **not** in the code. This repo is public on GitHub, so anything
+  written in it can be read by anyone. They are stored on Vercel as
+  `SYNTHID_ACCESS_CODES` (Production, Preview and Development) and only appear
+  on the page for people signed in to the dashboard. To change or add a code,
+  edit that Vercel setting (codes separated by commas) and redeploy.
+
+**Verified:** the page was rendered on its own with the codes set, and both
+showed on the card. It has not been seen on the live site yet; that needs the
+change merged and deployed.
+
 ## 2026-12-07 — "Robot failing" hold ends after one hand warmup
 
 **Where it came from:** the same Inventory check, 2026-12-07. When the robot

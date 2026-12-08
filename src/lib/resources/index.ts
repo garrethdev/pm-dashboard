@@ -14,6 +14,10 @@ export interface Resource {
   /** An outside website (a supplier or tool) rather than a Claude Doc
    *  (SocialFlared, 2026-11-20). */
   site?: boolean;
+  /** Name of a server environment variable holding access codes for the
+   *  site, comma-separated (SynthID Study, 2026-12-08). The repo is public,
+   *  so codes live in Vercel, never here. */
+  codesEnv?: string;
 }
 
 export const RESOURCES: Resource[] = [
@@ -63,5 +67,12 @@ export const RESOURCES: Resource[] = [
     summary: "Where we buy followers, likes and comments, aged and warmed-up TikTok and Instagram accounts, and mobile proxies.",
     url: "https://socialflared.com/",
     site: true,
+  },
+  {
+    title: "SynthID Study",
+    summary: "Checks images and videos for the SynthID watermark, and can remove it.",
+    url: "https://synthid-study.vercel.app/",
+    site: true,
+    codesEnv: "SYNTHID_ACCESS_CODES",
   },
 ];
