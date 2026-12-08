@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { totalReach, weightedSkipRate } from "./account-analytics";
+import { bucketKey, totalReach, weightedSkipRate } from "./account-analytics";
 
 const row = (views: number | null, skip_rate: number | string | null, reach: number | null = null) => ({
   post_id: "p",
@@ -33,5 +33,21 @@ describe("totalReach", () => {
   it("adds up the posts that have reach and is empty when none does", () => {
     expect(totalReach([row(5, null, 4), row(3, null, 3), row(1, null, null)])).toBe(7);
     expect(totalReach([row(5, null)])).toBeNull();
+  });
+});
+
+describe("bucketKey", () => {
+  it("puts a post on its New York day, not its UTC day", () => {
+    // 9:30pm New York on Dec 6 is already Dec 7 in UTC.
+    expect(bucketKey("2026-12-07T02:30:00Z", "day")).toBe("2026-12-06");
+    expect(bucketKey("2026-12-07T05:30:00Z", "day")).toBe("2026-12-07");
+    // Summer: 8:30pm New York on Jul 4.
+    expect(bucketKey("2026-07-05T00:30:00Z", "day")).toBe("2026-07-04");
+  });
+
+  it("starts a week on the New York Monday", () => {
+    // Sunday Dec 6, 9:30pm New York (Monday Dec 7 in UTC) belongs to the week of Nov 30.
+    expect(bucketKey("2026-12-07T02:30:00Z", "week")).toBe("2026-11-30");
+    expect(bucketKey("2026-12-07T15:00:00Z", "week")).toBe("2026-12-07");
   });
 });

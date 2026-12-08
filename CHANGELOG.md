@@ -20,6 +20,82 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-09 — Analytics graphs use New York days; Top posts names Facebook accounts
+
+**Where it came from:** Garreth asked, 2026-12-09, why a 1.1M-view Facebook
+reel (Sarah Keller, posted Dec 1) did not seem to show in the graph and stats.
+Checking it found the numbers were right, but turned up two real faults, and
+he asked for both to be fixed.
+
+**What changed:**
+- **The graphs split days on New York time.** The Analytics page's Views graph,
+  and each account's own graph, used to put a post on its UK (UTC) day, so
+  anything posted after 7pm New York time (8pm in summer) was drawn on the next
+  day. Now it lands on the day it went up in New York. Weekly points are
+  Monday-to-Sunday New York weeks. Only which point a post sits on moves; every
+  total, average and account figure is the same as before.
+- **Top posts names Facebook accounts.** It showed the page number (the reel
+  read "61595535211990"); it now shows the name, "Sarah Keller", like the rest of
+  the page. Same on the Dashboard's Top posts card.
+
+**Not changed, and why the reel looked missing:** the graph opens on Average
+(Dec 1 shows the reel split over that day's 5 Facebook posts); Best performing
+account ranks by an account's typical post, not its biggest; and "7 days" means
+posts made in the last 7 × 24 hours, so the reel left that view at 2:49pm New
+York time on Dec 8 while still gaining views. Facebook view counts arrive
+rounded ("1.1M") from the data source.
+
+**Verified:** the Analytics graph's part is a database change and is **already
+live** (migration `analytics_days_in_new_york`). Called afterwards for Physical
+and 7 days: the same 93 posts and 1,444,289 views as before. Dec 6 went from
+7,333 to 57,386 views and Dec 7 from 54,752 to 5,290, which is the evening posts
+of Dec 6 moving back to their own day. Its access rights read back unchanged.
+"All time" takes 20–30 seconds to load, which it already did before this change.
+Top posts returned "Sarah Keller" on a local copy of the app. The account graph
+and the Top posts name need the code merged and deployed.
+
+## 2026-12-09 — Analytics: an All posts table, with a date range and a CSV export
+
+**Where it came from:** Garreth asked, 2026-12-09, for Yurie to be able to
+download the posts data (account, post, link, caption, numbers) as a CSV and to
+choose the dates it covers. Until now the Analytics page had no list of every
+post across accounts, only the top 5, so he asked for that table too, with the
+export on it. He chose that the dates pick posts by **the day they went up**,
+not views gained in that window, and that the file has the full caption and the
+content type.
+
+**What changed:**
+- Analytics has a new **All posts** card at the bottom. It lists every post from
+  every account in the chosen dates: when it went up, the account, the caption
+  (click it to open the post), the content type, and views, likes, comments,
+  shares and saves. The number columns sort. It starts on the last 7 days and
+  shows 100 rows at a time.
+- **From** and **To** date boxes set the range (New York days, both ends
+  included). The card follows the page's platform switch and the Cloud/Physical
+  switch, like Top posts.
+- **Export CSV** downloads exactly what the card shows. The file adds the post's
+  format, total engagement, engagement rate, and when the numbers were last read.
+- The numbers are each post's totals as of the last read, not what it gained
+  inside the dates.
+- The caption is the **whole** caption. Before, the post tables only kept the
+  first 200 characters. It comes from what TikTok or Instagram reported, then
+  from the content row the post was made from.
+- Facebook accounts show their name (e.g. "Nikki Wilson") instead of their page
+  number, as on the Accounts page.
+- In the file, usernames are written without the @, because Excel reads a cell
+  starting with @ as a formula. A caption starting with = + - or @ gets a
+  leading apostrophe for the same reason.
+- A post the system cannot link to the content it was made from shows no
+  content type. That is about 1 in 8 of all posts, mostly older ones; in the
+  last 30 days it was 21 of 492 (all Facebook and Instagram).
+
+**Verified:** run against the live database. The Physical fleet's Dec 1–7 posts
+came back as 104 rows (18 TikTok, 39 Instagram, 47 Facebook), 103 with a content
+type and none without a caption. All of history (1,681 posts) loads in about 7
+seconds. The CSV download was tested on a local copy of the app, and the card
+was checked in headless Chrome at desktop and phone width, not in Safari. Yurie
+has not used it yet; that needs the change merged and deployed.
+
 ## 2026-12-08 — SynthID Study on the Resources page, with its access codes
 
 **Where it came from:** Garreth asked, 2026-12-08, for the SynthID Study tool

@@ -15,6 +15,7 @@ import { type Platform, handleLabel } from "@/lib/platform";
 interface TopPost {
   platform: Platform;
   account: string;
+  displayName: string | null;
   postId: string;
   postUrl: string;
   views: number | null;
@@ -67,7 +68,7 @@ function PostThumb({ post }: { post: TopPost }) {
         <ExternalLink className="size-3 opacity-0 transition-opacity group-hover:opacity-100" />
         <div className="min-w-0">
           <div className="text-sm font-semibold tnum leading-none">{fmt(post.views)} views</div>
-          <div className="truncate text-[10px] text-white/70">{handleLabel(post.platform, post.account)}</div>
+          <div className="truncate text-[10px] text-white/70">{handleLabel(post.platform, post.account, post.displayName)}</div>
         </div>
       </div>
     </Link>

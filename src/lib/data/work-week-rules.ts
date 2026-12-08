@@ -58,7 +58,7 @@ export function etDay(at: Date): string {
 }
 
 /** The calendar date `days` after a YYYY-MM-DD date. */
-function addDays(day: string, days: number): string {
+export function addDays(day: string, days: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
 }
@@ -79,7 +79,7 @@ export function workingDaysBetween(from: string, to: string, daysOff: readonly n
 /** The start of a New York calendar date, as an instant. Read from New York's
  *  offset at that midnight (the same way as startOfDayET in
  *  warmup-sessions.ts), so the two days a year the clocks move are right. */
-function startOfEtDay(day: string): Date {
+export function startOfEtDay(day: string): Date {
   const utcMidnight = new Date(`${day}T00:00:00Z`);
   const offset = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "longOffset" })
     .formatToParts(utcMidnight)
