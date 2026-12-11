@@ -20,6 +20,20 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-10 — Resources lists the Lighting Rules doc
+
+**Where it came from:** Garreth asked, 2026-12-10, for the lighting rules from the
+`recreate-short` and `realistic-ai-video` skills to be one doc on the Resources page.
+
+**What changed:** the Resources page now links "Lighting Rules for Character 6
+Images and Video", a Claude Doc on naming the light before generating a picture or
+clip, checking it against a real frame, and the realism grade and grain. Edits in
+the doc show without touching the dashboard.
+
+**Verified:** the type check passes; not yet seen on the live page.
+
+---
+
 ## 2026-12-09 — Analytics graphs use New York days; Top posts names Facebook accounts
 
 **Where it came from:** Garreth asked, 2026-12-09, why a 1.1M-view Facebook
