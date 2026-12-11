@@ -57,6 +57,11 @@ export const RESOURCES: Resource[] = [
     url: "https://claude.ai/artifact/1WUDBxNyUJRmhr4KktS1fS",
   },
   {
+    title: "Lighting Rules for Character 6 Images and Video",
+    summary: "Name the light before generating: the light card, how to check it against a frame, putting it in picture and video prompts, backgrounds that read as real, and the realism grade and grain.",
+    url: "https://claude.ai/artifact/FzEgdtK5JYSJbhKSMtNziP",
+  },
+  {
     title: "Creators to follow",
     summary: "Small weight-loss and midlife creators who reply to comments, for following by hand on the phones, with who has followed whom.",
     url: "/resources/follow-creators",
