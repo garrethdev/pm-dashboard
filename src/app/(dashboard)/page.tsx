@@ -5,6 +5,7 @@ import { FleetTopCard } from "@/components/dashboard/fleet-top-card";
 import { IncidentFeedLive } from "@/components/dashboard/incident-feed-live";
 import { InventoryCardForFleet } from "@/components/dashboard/inventory-card-fleet";
 import { ProxiesCardLive } from "@/components/dashboard/proxies-card-live";
+import { TiktokForYouCard } from "@/components/dashboard/tiktok-for-you-card";
 import { TodoTodayCard } from "@/components/dashboard/todo-today-card";
 import { TopPostsCard } from "@/components/dashboard/top-posts-card";
 import { CardSkeleton } from "@/components/ui/card-skeleton";
@@ -126,17 +127,16 @@ function PhysicalHome({
       <div className="grid grid-cols-12 gap-3">
         <TopPostsCard className="col-span-12 xl:col-span-8 2xl:col-span-9" />
 
-        <Suspense
-          fallback={
-            <CardSkeleton
-              title="Incident feed, last 48h"
-              lines={5}
-              className="col-span-12 xl:col-span-4 2xl:col-span-3"
-            />
-          }
-        >
-          <IncidentFeedLive className="col-span-12 xl:col-span-4 2xl:col-span-3" />
-        </Suspense>
+        {/* TikTok's For You verdict on last week's posts sits over the
+            incident feed (2026-12-11): both are "what went wrong lately". */}
+        <div className="col-span-12 flex flex-col gap-3 xl:col-span-4 2xl:col-span-3">
+          <Suspense fallback={<CardSkeleton title="TikTok For You, last 7 days" lines={2} />}>
+            <TiktokForYouCard />
+          </Suspense>
+          <Suspense fallback={<CardSkeleton title="Incident feed, last 48h" lines={5} />}>
+            <IncidentFeedLive className="min-h-0 flex-1" />
+          </Suspense>
+        </div>
       </div>
     </div>
   );

@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { DashCard } from "@/components/ui/card";
 import { CtaButton } from "@/components/ui/cta-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FilterPills } from "@/components/ui/filter-pills";
 import { Download, LayoutList } from "@/components/ui/icons";
+import { StatusPill } from "@/components/ui/pill";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { SortButton, cycleSort, type SortDir } from "@/components/ui/sort-button";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { type AllPostRow, formatLabel } from "@/lib/data/all-posts-rules";
 import { formatEtDate } from "@/lib/data/format";
+import { countForYou, type ForYouFilter, matchesForYou } from "@/lib/data/tiktok-for-you-rules";
 import { addDays, etDay } from "@/lib/data/work-week-rules";
 import { handleLabel } from "@/lib/platform";
 import { cn } from "@/lib/utils";
@@ -19,6 +22,10 @@ import { cn } from "@/lib/utils";
  * same rows as a CSV (Garreth 2026-12-09, for Yurie). Follows the page's
  * platform switch, like Top posts, and keeps its own From/To dates: the page's
  * 7d/14d/30d pills cannot say "November 3 to 17".
+ *
+ * TikTok posts also carry TikTok's own For You verdict and AI label
+ * (tiktok-for-you-rules.ts, 2026-12-11), with a filter on them that the CSV
+ * export follows.
  */
 
 type Key = "views" | "likes" | "comments" | "shares" | "saves";
@@ -36,6 +43,18 @@ const PAGE = 100;
 
 const nf = (v: number) => v.toLocaleString("en-US");
 
+/** TikTok's verdict on one post; nothing for other platforms or an unread one. */
+function ForYouPills({ p }: { p: AllPostRow }) {
+  if (!p.forYou && !p.aiLabel) return null;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {p.forYou === "held_back" && <StatusPill tone="danger">Held back</StatusPill>}
+      {p.forYou === "recommended" && <StatusPill tone="ok">Recommended</StatusPill>}
+      {p.aiLabel && <StatusPill tone="warn">AI label</StatusPill>}
+    </span>
+  );
+}
+
 const DATE_INPUT =
   "rounded-full border border-border bg-card-raised px-3 py-1 text-xs tnum outline-none focus:border-accent";
 
@@ -47,9 +66,11 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<{ key: Key; dir: SortDir } | null>(null);
   const [shown, setShown] = useState(PAGE);
+  const [status, setStatus] = useState<ForYouFilter>("all");
 
   const valid = !!from && !!to && from <= to;
   const query = `from=${from}&to=${to}&platform=${platform}`;
+  const csvHref = `/api/analytics/posts?${query}${status === "all" ? "" : `&status=${status}`}&format=csv`;
 
   useEffect(() => {
     if (!valid) return;
@@ -77,11 +98,18 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
     };
   }, [query, valid]);
 
+  // The filter only exists while some post in range has a TikTok verdict:
+  // Instagram and Facebook have nothing to filter on.
+  const counts = useMemo(() => countForYou((posts ?? []).filter((p) => p.forYou || p.aiLabel !== null)), [posts]);
+  const hasVerdicts = counts.posts > 0;
+  const filter: ForYouFilter = hasVerdicts ? status : "all";
+
   const rows = useMemo(() => {
-    if (!posts || !sort) return posts ?? [];
+    const kept = (posts ?? []).filter((p) => matchesForYou(p, filter));
+    if (!sort) return kept;
     const sign = sort.dir === "desc" ? -1 : 1;
     // Posts without the number go to the bottom whichever way the column sorts.
-    return [...posts].sort((a, b) => {
+    return [...kept].sort((a, b) => {
       const x = a[sort.key];
       const y = b[sort.key];
       if (x === null && y === null) return 0;
@@ -89,7 +117,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
       if (y === null) return -1;
       return sign * (x - y);
     });
-  }, [posts, sort]);
+  }, [posts, sort, filter]);
 
   const visible = rows.slice(0, shown);
   const handle = (p: AllPostRow) => handleLabel(p.platform, p.account) ?? p.account;
@@ -120,15 +148,15 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
           />
           {posts && (
             <span className="text-xs whitespace-nowrap text-text-muted tnum">
-              {posts.length} {posts.length === 1 ? "post" : "posts"}
+              {rows.length} {rows.length === 1 ? "post" : "posts"}
             </span>
           )}
         </div>
       }
       headerAction={
         <CtaButton
-          href={valid && posts?.length ? `/api/analytics/posts?${query}&format=csv` : undefined}
-          disabled={!valid || !posts?.length}
+          href={valid && rows.length ? (hasVerdicts ? csvHref : `/api/analytics/posts?${query}&format=csv`) : undefined}
+          disabled={!valid || !rows.length}
           className="max-sm:px-3! max-sm:py-1.5! max-sm:text-xs!"
         >
           <Download className="size-3.5 max-sm:size-3" />
@@ -140,10 +168,26 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
         <EmptyState icon={LayoutList}>From is after To</EmptyState>
       ) : posts === null ? (
         <TableSkeleton rows={8} />
-      ) : rows.length === 0 ? (
+      ) : posts.length === 0 ? (
         <EmptyState icon={LayoutList}>{error ?? "No posts in this range"}</EmptyState>
       ) : (
         <div className="flex flex-col gap-4">
+          {hasVerdicts && (
+            <FilterPills
+              value={filter}
+              onChange={(v) => {
+                setStatus(v);
+                setShown(PAGE);
+              }}
+              options={[
+                { value: "all", label: `All ${nf(posts.length)}` },
+                { value: "recommended", label: `Recommended ${nf(counts.recommended)}` },
+                { value: "held_back", label: `Held back ${nf(counts.heldBack)}` },
+                { value: "ai_label", label: `AI label ${nf(counts.aiLabel)}` },
+              ]}
+            />
+          )}
+          {rows.length === 0 && <EmptyState icon={LayoutList}>No posts</EmptyState>}
           {/* Phone: one block per post, numbers wrapping under the caption. */}
           <ul className="flex flex-col sm:hidden">
             {visible.map((p) => (
@@ -164,6 +208,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
                   <p className="line-clamp-2 text-sm">{p.caption?.trim() || "No caption"}</p>
                 )}
                 {p.contentType && <p className="text-xs text-text-muted">{p.contentType}</p>}
+                <ForYouPills p={p} />
                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-text-muted">
                   {COLUMNS.filter((c) => p[c.key] !== null).map((c) => (
                     <span key={c.key} className="tnum">
@@ -176,7 +221,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
           </ul>
 
           {/* Wider screens: the table, the numbers sortable. */}
-          <div className="hidden overflow-x-auto sm:block">
+          <div className={cn("hidden overflow-x-auto", rows.length > 0 && "sm:block")}>
             <table className="w-full text-sm [&_td]:pr-2 [&_th]:pr-2 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
               <thead>
                 <tr className="text-left text-xs text-text-muted">
@@ -184,6 +229,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
                   <th className="pb-2 font-medium">Account</th>
                   <th className="pb-2 font-medium">Post</th>
                   <th className="pb-2 font-medium whitespace-nowrap">Content type</th>
+                  {hasVerdicts && <th className="pb-2 font-medium whitespace-nowrap">For You</th>}
                   {COLUMNS.map((c) => (
                     <th key={c.key} className="pb-2 text-right font-medium">
                       <SortButton
@@ -221,6 +267,11 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
                     <td className={cn("py-2.5 text-xs", !p.contentType && "text-text-muted")}>
                       {p.contentType ?? "—"}
                     </td>
+                    {hasVerdicts && (
+                      <td className="py-2.5">
+                        {p.forYou || p.aiLabel ? <ForYouPills p={p} /> : <span className="text-text-muted">—</span>}
+                      </td>
+                    )}
                     {COLUMNS.map((c) => (
                       <td key={c.key} className="py-2.5 text-right whitespace-nowrap tnum">
                         {num(p[c.key])}
