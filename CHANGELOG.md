@@ -20,6 +20,53 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-11 — Collapsing accounts are named sooner; "watch" stops crying wolf
+
+**Where it came from:** Garreth asked, 2026-12-11, for a deep check of the view
+collapse detector and how it labels accounts. A replay of every post since July
+showed it was slow on the accounts that matter and noisy on the rest. He agreed
+the fixes, except one: Facebook must NOT copy its Instagram twin's label,
+because the two get banned independently. Each platform is judged on its own
+posts.
+
+**What was wrong:**
+- TikTok accounts now post about 3 times a week, so the main "collapsing" check
+  (4 posts in 5 days) never ran on them. Of 15 past TikTok collapses, the
+  3-zeros rule caught 3, about 6 posts in.
+- "Watch" covered 10 of the 23 posting accounts, mostly because an account had
+  posted fewer than 4 times that week, or because an Instagram account sat
+  below "similar accounts" that one viral post can skew.
+
+**What changed:**
+- **TikTok early warning.** An account becomes "collapsing" when its last 3
+  posts all got 10 views or fewer, or when TikTok held back 2 of its last 3
+  posts from the For You feed. In the replay this caught 11 of the 15 collapses
+  by the 3rd bad post. The cost: about half the time the account bounced back,
+  which is acceptable because "collapsing" only caps posting at 2 a day and
+  adds hand warmups.
+- **The automatic pause stays strict:** 3 posts at 0 views (as before), or TikTok
+  held back all 3 of the last 3 posts (new; in the replay the next posts stayed
+  dead 73% of the time). The bell names which one.
+- **"Nothing over 100 views in the last 8"** is replaced, on TikTok, by "best of
+  the last 5 posts under half of what this account normally gets". It was right
+  70% of the time in the replay, against 56% for the fixed 100.
+- **Accounts that post slowly** are judged on their last 6 posts (2+ days old,
+  within 3 weeks) instead of being put on "watch". Fewer than 4 such posts reads
+  as a new grey "too few posts" label, which is not counted as needing attention.
+- **Instagram and Facebook** are flagged only when they are down against their
+  own past posts, not against "similar accounts".
+
+**Checked:** a read-only dry run on 2026-12-11 with live data. "Watch" would go from 9
+accounts to 1. Seven go to healthy. Facebook Profile 90 turns collapsing (3 of its last 6 posts under
+10 views). No TikTok account would be paused today. The app tests pass.
+
+**Not yet live:** the database half
+(`supabase/migrations/20261211130000_health_early_collapse_warning.sql`) has to
+be applied from an interactive session; this session cannot change the
+database's structure. Until then the Accounts page and the email keep the old
+labels. The held-back flag has not yet been seen to fire on a new post, so how
+soon after posting TikTok sets it is still unknown.
+
 ## 2026-12-09 — Analytics graphs use New York days; Top posts names Facebook accounts
 
 **Where it came from:** Garreth asked, 2026-12-09, why a 1.1M-view Facebook

@@ -19,6 +19,7 @@ const WORST_FIRST = [
   "watch",
   "tracking broken",
   "no data",
+  "too few posts",
   "warming",
   "healthy",
   "inactive",
@@ -61,6 +62,7 @@ describe("healthTone", () => {
     ["healthy", "ok"],
     ["tracking broken", "neutral"],
     ["no data", "neutral"],
+    ["too few posts", "neutral"],
     ["inactive", "neutral"],
   ])("paints %s as %s", (status, tone) => {
     expect(healthTone(status)).toBe(tone);
@@ -87,9 +89,10 @@ describe("needsAttention", () => {
     }
   });
 
-  it("excludes healthy, warming and inactive", () => {
-    // A parked account is a state, not a problem; a warming one is working.
-    for (const status of ["healthy", "warming", "inactive"]) {
+  it("excludes healthy, warming, too few posts and inactive", () => {
+    // A parked account is a state, not a problem; a warming one is working;
+    // one posting slowly is not in trouble (it used to read "watch").
+    for (const status of ["healthy", "warming", "too few posts", "inactive"]) {
       expect(needsAttention(status), status).toBe(false);
     }
   });
