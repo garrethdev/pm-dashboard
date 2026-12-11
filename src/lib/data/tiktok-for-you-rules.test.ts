@@ -34,6 +34,7 @@ describe("filters and counts", () => {
   });
   it("filters by status or by AI label", () => {
     expect(posts.filter((p) => matchesForYou(p, "all"))).toHaveLength(4);
+    expect(posts.filter((p) => matchesForYou(p, "tiktok"))).toHaveLength(3);
     expect(posts.filter((p) => matchesForYou(p, "recommended"))).toHaveLength(2);
     expect(posts.filter((p) => matchesForYou(p, "held_back"))).toHaveLength(1);
     expect(posts.filter((p) => matchesForYou(p, "ai_label"))).toHaveLength(2);

@@ -36,10 +36,14 @@ export function readAiLabel(v: string | boolean | null | undefined): boolean | n
   return null;
 }
 
-/** The All posts card's filter, and the CSV export's `status`. */
-export type ForYouFilter = "all" | ForYou | "ai_label";
+/**
+ * The All posts card's filter, and the CSV export's `status`. "all" is every
+ * platform; "tiktok" is every TikTok post with a verdict, so its count is the
+ * one the other three add up to (Czedrick, 2026-12-11).
+ */
+export type ForYouFilter = "all" | "tiktok" | ForYou | "ai_label";
 
-export const FOR_YOU_FILTERS: ForYouFilter[] = ["all", "recommended", "held_back", "ai_label"];
+export const FOR_YOU_FILTERS: ForYouFilter[] = ["all", "tiktok", "recommended", "held_back", "ai_label"];
 
 export function isForYouFilter(v: string | null): v is ForYouFilter {
   return !!v && (FOR_YOU_FILTERS as string[]).includes(v);
@@ -47,6 +51,7 @@ export function isForYouFilter(v: string | null): v is ForYouFilter {
 
 export function matchesForYou(post: { forYou: ForYou | null; aiLabel: boolean | null }, f: ForYouFilter): boolean {
   if (f === "all") return true;
+  if (f === "tiktok") return post.forYou !== null || post.aiLabel !== null;
   if (f === "ai_label") return post.aiLabel === true;
   return post.forYou === f;
 }
