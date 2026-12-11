@@ -20,6 +20,22 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-11 — All posts filter counts TikTok only
+
+**Where it came from:** Czedrick, 2026-12-11, seeing "All 85 · Recommended 14 ·
+Held back 1 · AI label 1" and asking why the other posts had no label. They were
+Instagram and Facebook posts, which carry no For You marker; all 15 TikTok posts
+had one. The first count mixed every platform while the other three were TikTok only.
+
+**What changed:** the first pill now reads **TikTok 15**, so the three after it add
+up to it. On opening, no pill is lit and the table still lists every platform.
+Clicking TikTok shows only TikTok posts, and clicking a lit pill again goes back
+to everything. Export CSV follows the same choice.
+
+**Verified:** the type check and all tests pass. Run locally against the live
+database in headless Chrome (not Safari): Dec 5–11 shows TikTok 15, and clicking
+it lists only the 15 TikTok posts.
+
 ## 2026-12-11 — TikTok posts show whether TikTok is holding them back or labelling them AI
 
 **Where it came from:** a tweet (@consumerxai, 2026-12-06) claimed TikTok's own

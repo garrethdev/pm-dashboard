@@ -175,12 +175,17 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
           {hasVerdicts && (
             <FilterPills
               value={filter}
+              // No pill is lit on "all" (every platform); clicking the lit
+              // pill again goes back to it.
               onChange={(v) => {
-                setStatus(v);
+                setStatus((cur) => (cur === v ? "all" : v));
                 setShown(PAGE);
               }}
               options={[
-                { value: "all", label: `All ${nf(posts.length)}` },
+                // TikTok only, so the three after it add up to this one
+                // ("All 85" next to TikTok-only counts read as 69 posts
+                // missing a verdict; Czedrick, 2026-12-11).
+                { value: "tiktok", label: `TikTok ${nf(counts.posts)}` },
                 { value: "recommended", label: `Recommended ${nf(counts.recommended)}` },
                 { value: "held_back", label: `Held back ${nf(counts.heldBack)}` },
                 { value: "ai_label", label: `AI label ${nf(counts.aiLabel)}` },
