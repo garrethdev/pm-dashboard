@@ -20,6 +20,46 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-11 — TikTok posts show whether TikTok is holding them back or labelling them AI
+
+**Where it came from:** a tweet (@consumerxai, 2026-12-06) claimed TikTok's own
+post data says when a post is kept out of For You. Czedrick asked, 2026-12-11,
+for it to be checked against our system, then to show it on each post in
+Analytics and as counts on the Overview.
+
+**What we found first:** we already had the data and had never looked at it.
+The TikTok analytics workflow in n8n (via ScrapeCreators) saves TikTok's full
+answer for every post, and that answer carries two markers:
+- **Held back** (`is_nff_or_nr`, read as "not for feed / not recommended"; TikTok
+  does not document it). Across all 2,643 TikTok posts we hold, the 236 with it
+  on had a **median of 0 views** (207 of them 10 or fewer); the 2,204 with
+  neither marker had a median of 100.
+- **AI label** (`aigc_info.created_by_ai`): TikTok marked the post as AI-made.
+  231 of our posts have it. On its own (not held back) it barely moved views:
+  median 91.
+
+**What changed:**
+- **Analytics → All posts** has a "For You" column on TikTok posts (Recommended
+  or Held back, plus an AI label pill), and a filter: All / Recommended / Held
+  back / AI label, each with its count. Export CSV follows the filter, and the
+  file has two new columns, "TikTok For You" and "TikTok AI label".
+- **The Overview** (Physical) has a "TikTok For You, last 7 days" card with how
+  many posts are recommended, held back and AI-labelled. It sits above the
+  incident feed. Cloud's Overview is unchanged.
+
+Nothing new is fetched and no ScrapeCreators credits are spent: it reads what
+the morning read already saved. So a post's status appears the morning after it
+goes up, and is as of that read. Instagram and Facebook have no such marker
+and show a dash.
+
+**Verified:** type check and all 1,189 tests pass. Run locally against the live
+database in headless Chrome (not Safari): the last 2 weeks show 34 TikTok posts,
+1 held back (sophiaanderson621, Dec 8, 1 view) and 3 AI-labelled. The held-back
+CSV export holds that one post. Not yet seen on the live site. Whether "held
+back" keeps matching dead posts still needs watching for a few weeks.
+
+---
+
 ## 2026-12-10 — Resources lists the Lighting Rules doc
 
 **Where it came from:** Garreth asked, 2026-12-10, for the lighting rules from the
