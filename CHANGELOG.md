@@ -20,6 +20,38 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-14 — The Warmups page shows the robot's plan and its Friday analytics runs
+
+**Where it came from:** Garreth, 2026-12-14. The Friday analytics has not read a
+single post since November 11, and we could not tell why: the robot's plan and
+its analytics runs only lived in log files on the MacBook Air, so every check
+meant asking Yurie to zip and send them. Garreth asked for the robot to send
+them itself "so we are not always waiting for Yurie to send the files and we can
+investigate issues immediately".
+
+**What changed:** two new sections on the Warmups page, above Accounts.
+
+- **Robot**: the robot's latest plan for the day: which version is installed,
+  how many warmups on how many phones, and whether the Friday analytics time is
+  set on the Air. If it was never set, it says **Not set** in red, which is the
+  first thing we suspect is wrong.
+- **Friday analytics**: one row per phone per Friday run: read, skipped or
+  crashed, and why. Clicking a row opens what each account read and the run's
+  full step-by-step log, with Copy for Claude and Download, like a warmup diary.
+  Logs are kept for 30 days.
+
+Claude's read-only connection can see the same through `pm_warmups`
+(`robot_days`, `analytics_runs`, `analytics_log`).
+
+**Needs the robot update:** the robot only starts sending these with this
+week's robot patch. Until Yurie installs it, both sections stay empty.
+
+**Verified:** the two new tables are live in the database, locked to the
+dashboard's own key, and the dashboard's code reads them (empty, as expected).
+The type check and all tests pass, including new tests for what the robot
+sends. Not yet seen with a real report from the Air, and the page itself has not
+been opened in a browser yet.
+
 ## 2026-12-11 — All posts filter counts TikTok only
 
 **Where it came from:** Czedrick, 2026-12-11, seeing "All 85 · Recommended 14 ·

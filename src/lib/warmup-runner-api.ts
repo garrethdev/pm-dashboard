@@ -9,6 +9,14 @@ import {
   type ReportCounts,
   type WarmupReportInput,
 } from "@/lib/data/warmup-reports";
+import {
+  ANALYTICS_LOG_MAX_CHARS,
+  type AnalyticsRunAccount,
+  type AnalyticsRunInput,
+  type AnalyticsSetting,
+  type AnalyticsSlot,
+  type RobotDayInput,
+} from "@/lib/data/robot-reports";
 
 /**
  * The door for the warmup script on the Air (PF-13).
@@ -165,6 +173,160 @@ export function parseReport(body: Record<string, unknown>, now = new Date()): Wa
     counts: parseCounts(body.counts),
     log: parseLog(body.log),
     screenshot: parseScreenshot(body.screenshot),
+  };
+}
+
+// --- Operations 15 and 16: the day's plan and the Friday analytics run ---------
+// (Garreth, 2026-12-14.) These are for looking into problems, so they are read
+// generously: a field the dashboard does not recognise is dropped, long text is
+// cut rather than refused, and only what names the row must be right. A
+// refusal here would lose exactly the information we wanted.
+
+/** Text, trimmed and cut to `max`, or null. */
+function looseText(raw: unknown, max: number): string | null {
+  if (typeof raw !== "string") return null;
+  const t = raw.trim();
+  return t ? t.slice(0, max) : null;
+}
+
+function looseCount(raw: unknown): number {
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 1_000_000 ? raw : 0;
+}
+
+function looseObject(raw: unknown): Record<string, unknown> | null {
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+}
+
+/** A New York calendar day, YYYY-MM-DD, within two days of now. */
+function parseDay(raw: unknown, now: Date): string {
+  if (typeof raw !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) invalid("date must be YYYY-MM-DD.");
+  const t = Date.parse(`${raw}T12:00:00Z`);
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== raw) invalid("date is not a real day.");
+  if (Math.abs(t - now.getTime()) > 2 * 86_400_000) invalid("date is more than two days away. Check the Air's clock.");
+  return raw;
+}
+
+function parseRecent(raw: unknown, name: string, now: Date): string {
+  const at = parseInstant(raw, name);
+  const t = Date.parse(at);
+  if (t > now.getTime() + 5 * 60_000 || t < now.getTime() - 36 * 3_600_000) {
+    invalid(`${name} is more than 36 hours ago or in the future. Check the Air's clock.`);
+  }
+  return at;
+}
+
+function parseVersion(raw: unknown): string {
+  return looseText(raw, 100) ?? "unknown";
+}
+
+function parseAnalyticsSetting(raw: unknown): AnalyticsSetting | null {
+  const src = looseObject(raw);
+  if (!src) return null;
+  const w = src.window;
+  return {
+    day: looseText(src.day, 20) ?? "",
+    window:
+      Array.isArray(w) && w.length === 2 && typeof w[0] === "string" && typeof w[1] === "string"
+        ? [w[0].slice(0, 10), w[1].slice(0, 10)]
+        : null,
+    warmupWindow: src.warmupWindow === "1" || src.warmupWindow === "2" ? src.warmupWindow : null,
+    timezone: looseText(src.timezone, 60),
+    accounts: src.accounts === "all" ? "all" : looseCount(src.accounts),
+  };
+}
+
+function parseSlots(raw: unknown): AnalyticsSlot[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 50).flatMap((item) => {
+    const s = looseObject(item);
+    if (!s) return [];
+    const takes = looseObject(s.takesWindow);
+    return [
+      {
+        deviceId: looseText(String(s.deviceId ?? ""), 20) ?? "",
+        startsAt: looseText(s.startsAt, 40) ?? "",
+        windowEnd: looseText(s.windowEnd, 40) ?? "",
+        takesWindow: takes
+          ? { from: looseText(takes.from, 40) ?? "", to: looseText(takes.to, 40) ?? "" }
+          : null,
+      },
+    ];
+  });
+}
+
+/** Operation 15's body: the day's plan. */
+export function parseRobotDay(body: Record<string, unknown>, now = new Date()): RobotDayInput {
+  const warmups = body.warmups;
+  if (typeof warmups !== "number" || !Number.isInteger(warmups) || warmups < 0 || warmups > 10_000) {
+    invalid("warmups must be a whole number from 0.");
+  }
+  return {
+    day: parseDay(body.date, now),
+    plannedAt: parseRecent(body.plannedAt, "plannedAt", now),
+    robotVersion: parseVersion(body.robotVersion),
+    warmups,
+    phones: Array.isArray(body.phones)
+      ? body.phones.slice(0, 100).flatMap((p) => (typeof p === "string" || typeof p === "number" ? [String(p).slice(0, 20)] : []))
+      : [],
+    analyticsSetting: parseAnalyticsSetting(body.analyticsSetting),
+    analyticsSlots: parseSlots(body.analyticsSlots),
+  };
+}
+
+function parseRunAccount(raw: unknown): AnalyticsRunAccount[] {
+  const a = looseObject(raw);
+  if (!a) return [];
+  return [
+    {
+      accountId: looseText(typeof a.accountId === "number" ? String(a.accountId) : a.accountId, 20),
+      handle: looseText(a.handle, 100),
+      platform: looseText(a.platform, 20),
+      startedAt: looseText(a.startedAt, 40),
+      endedAt: looseText(a.endedAt, 40),
+      outcome: looseText(a.outcome, 20),
+      note: looseText(a.note, 2000),
+      ended: looseText(a.ended, 100),
+      posts: looseCount(a.posts),
+      read: looseCount(a.read),
+      skipped: looseCount(a.skipped),
+      problems: looseCount(a.problems),
+      screenshots: looseCount(a.screenshots),
+      uploaded: looseCount(a.uploaded),
+      viewers: looseText(a.viewers, 500),
+    },
+  ];
+}
+
+/** Operation 16's body: one phone's Friday analytics slot, once over. */
+export function parseAnalyticsRun(body: Record<string, unknown>, now = new Date()): AnalyticsRunInput {
+  const day = parseDay(body.date, now);
+  const deviceId = parseDeviceId(body.deviceId);
+  if (typeof body.planned !== "string" || !/^[0-2]\d:[0-5]\d$/.test(body.planned)) {
+    invalid("planned must be the New York time HH:MM.");
+  }
+  const endedAt = parseRecent(body.endedAt, "endedAt", now);
+  const startedAt =
+    body.startedAt === null || body.startedAt === undefined ? null : parseInstant(body.startedAt, "startedAt");
+  if (startedAt && Date.parse(startedAt) > Date.parse(endedAt)) invalid("A slot cannot end before it started.");
+  if (body.outcome !== "finished" && body.outcome !== "skipped" && body.outcome !== "crashed") {
+    invalid('outcome must be "finished", "skipped" or "crashed".');
+  }
+  let log: string | null = null;
+  if (typeof body.log === "string" && body.log !== "") {
+    // Keep the end, where a stop is, when a log is ever too long.
+    log = body.log.length > ANALYTICS_LOG_MAX_CHARS ? body.log.slice(-ANALYTICS_LOG_MAX_CHARS) : body.log;
+  }
+  return {
+    day,
+    deviceId,
+    planned: body.planned,
+    startedAt,
+    endedAt,
+    outcome: body.outcome,
+    note: looseText(body.note, 2000),
+    robotVersion: parseVersion(body.robotVersion),
+    accounts: Array.isArray(body.accounts) ? body.accounts.slice(0, 200).flatMap(parseRunAccount) : [],
+    log,
   };
 }
 

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DashCard } from "@/components/ui/card";
 import { WarmupsView } from "@/components/dashboard/warmups-view";
+import { getRobotPanel } from "@/lib/data/robot-reports";
 import { upstreamMessage } from "@/lib/data/upstream-error";
 import { getWarmupOverview } from "@/lib/data/warmup-overview";
 import { getFleet } from "@/lib/fleet-server";
@@ -9,6 +10,12 @@ import WarmupsLoading from "./loading";
 
 /** The `try` guards the read only — see the note in accounts/page.tsx. */
 async function WarmupsLive() {
+  // The robot's own reports are extra: if they cannot be read, the page
+  // still shows the warmups, without that section.
+  const robot = getRobotPanel().catch((err) => {
+    console.error("reading the robot's plan and analytics runs failed:", err);
+    return null;
+  });
   let data;
   try {
     data = await getWarmupOverview();
@@ -22,7 +29,7 @@ async function WarmupsLive() {
       </div>
     );
   }
-  return <WarmupsView data={data} />;
+  return <WarmupsView data={data} robot={await robot} />;
 }
 
 /**
