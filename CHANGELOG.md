@@ -20,6 +20,27 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-14 — The To-do row shows the caption and the comment to post
+
+**Where it came from:** Garreth, 2026-12-14. A Thursday Story reel went up on
+nikki_wilsonxoxo with the caption "rest of the story in comments" and no
+comment under it. The comment was written and saved (`pinned_comment` on
+`thursday_story_video`), but nothing on the dashboard read it, so Yurie had no
+way to know it existed. Garreth asked for her to be able to see the caption and
+the comment attached to a post.
+
+- A post's row on the To-do list now shows the caption in full, with a button
+  to copy it. Before, the row only had a Copy caption button and never showed
+  the words.
+- A Thursday Story row also shows "Comment to post and pin after it is up",
+  the full comment and its own copy button. It stays on the row until the post
+  is ticked done, because the comment goes up after the video.
+- Lanes with no comment saved show the caption only. A new lane with a comment
+  of its own is one line in `FIRST_COMMENT` (`src/lib/data/todo.ts`).
+
+Checked on a local preview against the day's real list. Awaiting its first real
+use by Yurie.
+
 ## 2026-12-14 — The Warmups page shows the robot's plan and its Friday analytics runs
 
 **Where it came from:** Garreth, 2026-12-14. The Friday analytics has not read a
