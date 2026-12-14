@@ -19,6 +19,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Btn, SectionHead, ago } from "@/components/carousel/kit";
+import { AnalyticsRuns, RobotPlan } from "@/components/dashboard/robot-panel";
+import type { RobotPanelData } from "@/lib/data/robot-reports";
 import { WarmupDiarySheet } from "@/components/dashboard/warmup-report-log";
 import {
   ChatCircleDots,
@@ -386,7 +388,7 @@ function Strips({
   );
 }
 
-export function WarmupsView({ data }: { data: WarmupOverview }) {
+export function WarmupsView({ data, robot }: { data: WarmupOverview; robot?: RobotPanelData | null }) {
   const router = useRouter();
   const [open, setOpen] = useState<{ report: OverviewReport; analyze: boolean } | null>(null);
   const [allLooks, setAllLooks] = useState(false);
@@ -514,6 +516,23 @@ export function WarmupsView({ data }: { data: WarmupOverview }) {
           {data.reasons.length ? <Reasons reasons={data.reasons} /> : <Empty ok>No stops</Empty>}
         </section>
       </div>
+
+      {robot && (
+        <div className="grid items-stretch gap-5 md:grid-cols-[minmax(0,1fr)_380px]">
+          <section className="flex min-w-0 flex-col gap-2.5">
+            <SectionHead title="Friday analytics" note={robot.runs.length ? String(robot.runs.length) : undefined} />
+            {robot.runs.length ? <AnalyticsRuns runs={robot.runs} /> : <Empty>No analytics run yet</Empty>}
+          </section>
+          <section className="flex min-w-0 flex-col gap-2.5">
+            <SectionHead title="Robot" />
+            {robot.latest ? (
+              <RobotPlan day={robot.latest} phoneNames={robot.phoneNames} />
+            ) : (
+              <Empty>No plan received yet</Empty>
+            )}
+          </section>
+        </div>
+      )}
 
       <section className="flex min-w-0 flex-col gap-2.5">
         <SectionHead title="Accounts" note={String(data.strips.length)} />
