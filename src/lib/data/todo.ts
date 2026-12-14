@@ -336,6 +336,10 @@ export interface TodoPost {
    *  when it posts to TikTok; posting by hand, the person has to add it
    *  (Garreth, 2026-10-01). Null where the lane picks none. */
   song: string | null;
+  /** The comment she posts under the video once it is up, and pins: the rest
+   *  of the story on a Thursday Story (Garreth, 2026-12-14). Only the lanes in
+   *  `FIRST_COMMENT` have one. */
+  comment?: string | null;
 }
 
 /** What the screens need beyond the item itself: the caption to copy and the
@@ -453,7 +457,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   ]);
 
   // Only the content rows we actually need, one request, keyed for the join.
-  const unified = await readUnified(deliveries);
+  const [unified, comments] = await Promise.all([readUnified(deliveries), readFirstComments(deliveries)]);
 
   const extras: TodoExtras = {};
   const itemsByAccount = new Map<AccountId, TodoItem[]>();
@@ -561,6 +565,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       caption: content?.caption ?? null,
       media: content?.media_urls?.length ? content.media_urls : content?.media_url ? [content.media_url] : [],
       song: content?.music_label?.trim() || null,
+      comment: comments.get(`${row.content_type}\u0000${row.source_id}`) ?? null,
     };
   }
 
@@ -780,6 +785,38 @@ async function readUnified(deliveries: RawDelivery[]): Promise<Map<string, RawUn
     return out;
   }
   for (const r of rows) out.set(`${r.content_type}\u0000${r.content_id}`, r);
+  return out;
+}
+
+/**
+ * The lanes whose post is not finished until a comment goes under it, and
+ * where that comment is kept. `unified_posts` has no column for it, so it is
+ * read from the lane's own table. A new lane with a comment of its own is one
+ * line here.
+ */
+const FIRST_COMMENT: Record<string, { table: string; column: string }> = {
+  thursday_story_video: { table: "thursday_story_video", column: "pinned_comment" },
+};
+
+/** content type + content id → the comment to post under it. */
+async function readFirstComments(deliveries: RawDelivery[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const [contentType, source] of Object.entries(FIRST_COMMENT)) {
+    const ids = [...new Set(deliveries.filter((d) => d.content_type === contentType).map((d) => d.source_id))];
+    if (ids.length === 0) continue;
+    const quoted = ids.map((id) => `"${id.replace(/"/g, '\\"')}"`).join(",");
+    try {
+      const rows = await sbRest<Record<string, string | null>[]>(
+        `${source.table}?select=content_id,${source.column}&content_id=in.(${encodeURIComponent(quoted)})`,
+      );
+      for (const r of rows) {
+        const text = r[source.column]?.trim();
+        if (r.content_id && text) out.set(`${contentType}\u0000${r.content_id}`, text);
+      }
+    } catch {
+      // Like the captions: the list still loads, it only has no comment to show.
+    }
+  }
   return out;
 }
 

@@ -765,6 +765,8 @@ const SAMPLE_CAROUSEL = [1, 2, 3, 4, 5].map(
   (n) => `${SAMPLE_STORAGE}/carousel-renders/SI-2VHRUH-1/slide_0${n}.jpg`,
 );
 const SAMPLE_CAPTION = "TEST POST, do not publish. Checking the one-tap share from the To-do list.";
+const SAMPLE_COMMENT =
+  "TEST COMMENT, do not publish. This is where the rest of the story goes, under the video, once it is up.";
 
 export function todoPlaceholderExtras(devices: TodoDevice[]): TodoExtras {
   const extras: TodoExtras = {};
@@ -779,6 +781,8 @@ export function todoPlaceholderExtras(devices: TodoDevice[]): TodoExtras {
           caption: SAMPLE_CAPTION,
           media: video ? SAMPLE_VIDEO : SAMPLE_CAROUSEL,
           song: video ? "Muni Long - Made For Me" : "Miley Cyrus - Flowers",
+          // Every other video carries a comment, so the line can be seen here.
+          comment: video && n % 4 === 1 ? SAMPLE_COMMENT : null,
         };
       }
     }
