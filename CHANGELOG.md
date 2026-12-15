@@ -70,9 +70,9 @@ Read back afterwards: the daily copy is scheduled for 06:30 UTC and already
 saved today's 50 accounts (13 healthy, 4 watch, 4 warming, 3 tracking broken,
 26 no data). The combined feed returns 164 events, the same count as the trial
 run. Only the server can read the new tables and views, and only the server can
-run the new function; the public key cannot. The code itself is still on its
-branch, not on the live site. No note with a tick has been sent yet, so the
-planner has not yet left anything out for real.
+run the new function; the public key cannot. Garreth then tried the note and
+skip screens on a local copy before the code went live. No note with a tick has
+been sent yet, so the planner has not yet left anything out for real.
 
 ## 2026-12-15 — The earlier collapse warning is now live in the database
 
