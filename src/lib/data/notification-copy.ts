@@ -69,6 +69,7 @@ const CATEGORY: Record<string, string> = {
   pipeline_failing: "Carousel analysis",
   auto_hold: "Account rules",
   robot_update: "Robot",
+  phone_restart: "Robot",
 };
 
 export function categoryLabel(type: string): string {
