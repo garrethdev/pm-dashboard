@@ -20,6 +20,167 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-14 — Trends: Virlo now searches for stories only
+
+**Where it came from:** Garreth, the same evening, after the weekly study list
+below: "Virlo 930 refine that towards what we're doing and with knowledge of
+what has been successful more story oriented stuff." Virlo was bringing in
+about 930 posts a week from 16 searches, and most of them were not stories:
+skincare, eye creams, luxury lifestyle, room makeovers, GLP-1 news and peptide
+product reviews.
+
+**What changed (in Virlo's own settings, not in this repo):**
+
+- **Ten searches paused.** Two design-only carousel searches (one of them ran
+  every day), anti-aging skincare, hooded eyelids, under-eye care, lavish
+  lifestyle, Black women wellness, GLP-1 news, before-and-after of objects, and
+  peptide products. A paused search does not run and costs nothing. Each one
+  can be switched back on, and all its settings are kept.
+- **Three searches pointed at the story shapes that have worked for us.**
+  - Text-led video stories now looks for a woman's own story written over an
+    everyday clip, the Story Wall shape, and the "I saw a video saying... am I
+    the only one" shape.
+  - Slideshow formats now looks for one story told across the slides: an ex's
+    texts, what the family said when she changed, a camera roll story. This is
+    the Divorce and Jealousy shape. Tips lists and tutorials are out.
+  - Weight loss general now looks for told weight-loss stories from women,
+    ideally over 40, and how the people around her reacted, not tips or plain
+    before-and-after reveals.
+- **Unchanged:** the three story searches the Story Research Agent reads
+  (divorce over 40, people changed when she lost weight, the wife nobody sees).
+
+**Expected effect:** about 380 posts a week instead of about 930, almost all
+of them stories. About 16 fewer Virlo runs a week, roughly 800 Virlo credits a
+week saved.
+
+**Verification:** every change was read back from Virlo one agent at a time:
+the ten show as paused and the three show the new keywords. The first runs on
+the new keywords are Dec 17 (slideshows), Dec 18 (weight loss) and Dec 22
+(video stories).
+
+**Test run the same night (Garreth: "Run the new keywords today and check for
+the output").** Virlo has no "run now", so three one-time copies of the
+re-aimed searches ran at 22:44 UTC for 350 Virlo credits (balance about 7,108
+after). Reading the top 40 posts by views in each list:
+
+- **Weight loss stories: on target.** About 30 of 40 are a woman telling how
+  people treated her as she lost weight. Most are women 25 to 34; about 5 are
+  over 35.
+- **Video stories: half on target.** About 16 of 40 videos are a grown woman's
+  own story about an ex, a husband, a mother-in-law or family. About 12 are
+  made-up text-chat stories from accounts that sell chat apps, and the rest
+  are teen or random. Its slideshow list is mostly teen romance and poetry.
+- **Slideshow stories: mostly off target.** About 10 of 40 videos and 5 of 40
+  slideshows fit (divorce, family weight comments). The rest are teen text
+  romances, 2000s fan stories, pets and graduations.
+- The keywords that brought the fitting posts: "what my ex husband said to
+  me", "what my mother in law said about my weight", "story time women over
+  40", "divorce story slideshow", "my ex texted me after the divorce", "what
+  my family said when i lost weight", and all the weight-loss keywords. The
+  ones that brought the noise: "text message story slideshow", "my journey in
+  photos story", "emotional story text video", "read the text story",
+  "storytime text on screen", "plot twist", "POV", "swipe" and "camera roll".
+- These test posts did not reach the Trends tables: Virlo's webhook did not
+  send them to the receiver. They are only in Virlo.
+
+**Noisy keywords cut the same night (Garreth: "Yes, cut them").** The video
+story search dropped "storytime text on screen", "read the text story" and
+"emotional story text video"; it keeps nine keywords. The slideshow story
+search dropped "POV story carousel", "plot twist slideshow", "swipe to see
+what happened", "my journey in photos story", "identity story slideshow",
+"text message story slideshow" and "camera roll story slideshow". It keeps
+four: "divorce story slideshow", "my ex texted me after the divorce", "what my
+family said when i lost weight", and "storytime slideshow divorce narrative"
+(the version Virlo's autopilot actually ran in the test, in place of the bare
+"storytime slideshow"). The weight loss search was not touched. The change was
+free. Virlo's reply to each change showed the new lists saved. Whether the
+next runs (slideshows Dec 17, video stories Dec 22) come back cleaner is not
+yet checked.
+
+---
+
+## 2026-12-14 — Trends: one small weekly study list instead of a constant backlog
+
+**Where it came from:** Garreth, the same evening as the entry below. He reads
+30 to 50 trends a week and makes one or two new content types, so a study step
+that ran every 15 minutes, a fetch step that ran every hour, and a backlog of
+thousands made no sense. The shape he asked for: several sources, Handler picks
+as the top tier, only the top-scoring posts get studied, and the study is light.
+
+**What changed:**
+- **One weekly list.** A new database step makes the list twice a day and adds
+  at most 40 studies in any 7 days. Handler picks go first, biggest first, and
+  both videos and slideshows are included now. Posts from the other sources
+  (Virlo, the outlier search) only fill room that is left, and only if they are
+  from the last 14 days with 100k views or more. Since view counts are no longer
+  fetched, that will rarely happen: in practice the list is Handler picks, which
+  arrive at about 50 a week.
+- **Carousel studies run twice a day** (06:45 and 18:45 UTC) instead of every
+  15 minutes. Video studies stay at 06:30 and 18:30. Each run does at most 9.
+- **Carousels get fresh slide images at study time,** the same way videos get a
+  fresh link, so nothing has to be fetched and stored in advance.
+- **The fetch step's two schedules are off** (hourly and twice daily in the
+  "Content Swipe File Pipeline" workflow). Every job they look for is skipped
+  since today, so they were waking up 26 times a day for nothing.
+- **Anything that is not on the weekly list is saved as skipped,** for both
+  videos and carousels. The 324 old video jobs that had waited since September
+  were skipped too.
+- **The Trends alarm now fits the slower pace.** It used to mail if no carousel
+  was studied for 30 hours, which would now be normal. It mails only if nothing
+  was studied for 72 hours while study jobs are waiting.
+- **The 28 Handler slideshows were added to the list once,** on top of the 79
+  pick videos still waiting.
+- SQL: `supabase/migrations/20261214210000_weekly_trend_studies.sql`.
+
+**Not changed:** the sources themselves still collect posts (Virlo about 930 a
+week, the outlier search about 230). Collecting is cheap; nothing studies those
+posts unless they make the weekly list.
+
+**Verification:** applied live; the list step queued the 28 slideshows; the
+workflows are published with the new schedules. A live carousel run studied the
+first Handler slideshow from 3 fresh slide images, all 3 of its slides, and
+wrote a "why it works" note. After the change the whole job queue held 107
+waiting studies, all Handler picks, down from thousands. The changed alarm has
+not run yet. Not yet committed when this entry was written.
+
+## 2026-12-14 — Trends: video studies only for Handler picks; view-count fetching stopped
+
+**Where it came from:** the Trends ticket ("Fix Trends pipeline and stop silent
+failures", Dec 10). Checking it on Dec 14 showed every video study had failed
+since Nov 25: the stored TikTok video links had expired, and from Dec 1 to
+Dec 11 the job also called a retired Gemini model. Garreth decided not to save
+videos, to study only about 100 videos now and 10 to 30 a week after, and to
+stop fetching view counts altogether to save ScrapeCreators credits.
+
+**What changed (database and n8n, nothing in the app's code):**
+- Video studies now run only for Handler pick videos, biggest first: the 88
+  picks not yet studied, then at most 30 new picks in any 7 days. Right before
+  each study, the n8n workflow "Peptide Miracles — Content Analysis Pipeline"
+  gets a fresh TikTok link from ScrapeCreators and gives it to Gemini. No video
+  is saved. About 1 credit and $0.014 per video.
+- The 751 waiting video jobs with 0 views, and any future video job that is not
+  a pick, are marked "skipped" and never studied.
+- The "fetch details and view counts" queue (`media_enrich`) is stopped: 7,224
+  waiting jobs marked skipped, and new ones are skipped as they arrive. This
+  also stops carousel studies of newly collected posts, which waited on that
+  step. Garreth chose this knowing that.
+- Migration: `supabase/migrations/20261214190000_video_studies_handler_picks_only.sql`.
+
+**Verification:** confirmed live. A test run studied the 11.2M-view pick
+(8 beats, cost $0.014), then the first live run studied 9 more picks with no
+failures; the queue counts were checked after the migration. Not yet committed
+when this entry was written.
+
+**Also fixed the same day — a bad model answer no longer crashes the run.**
+Garreth asked why 11 runs of the study workflow had failed since Dec 13. In
+each one the model answered, but the answer was cut off partway or was a
+refusal (Qwen blocked a harmless carousel as "inappropriate content"). The
+step that reads the answer crashed, so the job sat as "running" for 10 minutes,
+was tried again up to 4 times, the jobs behind it waited, and no alert went
+out. Now a bad answer marks the job failed with its reason and the run moves
+on. Tested with a made-up refusal in n8n (execution 227798); it has not met a
+real bad answer yet.
+
 ## 2026-12-14 — The To-do row shows the caption and the comment to post
 
 **Where it came from:** Garreth, 2026-12-14. A Thursday Story reel went up on
