@@ -75,10 +75,10 @@ describe("shareByDemand", () => {
 
 describe("newTypeDetail", () => {
   it("names the last day of the priority week", () => {
-    expect(newTypeDetail("2026-10-22")).toBe("Goes first on every account until Oct 22");
+    expect(newTypeDetail("2026-10-22")).toBe("Goes ahead of the usual lanes on every account until Oct 22");
   });
 
   it("says when the week has not started", () => {
-    expect(newTypeDetail(null)).toBe("Goes first on every account for 7 days, starting with its first post");
+    expect(newTypeDetail(null)).toBe("Goes ahead of the usual lanes on every account for 7 days, starting with its first post");
   });
 });
