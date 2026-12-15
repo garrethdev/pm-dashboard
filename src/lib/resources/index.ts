@@ -22,6 +22,11 @@ export interface Resource {
 
 export const RESOURCES: Resource[] = [
   {
+    title: "AI Realism Guide: Images and Video",
+    summary: "How a picture or clip of Character 6 passes as her own phone footage: the light card, the character picture, the real video reference, camera and movement, the finish, and the reads-as-AI checklist.",
+    url: "https://claude.ai/artifact/N8YCubuxxN4jGx2PdUjmMu",
+  },
+  {
     title: "Character 6 Voice Bible",
     summary: "Who Character 6 is and how she sounds. Injected into every carousel writer prompt.",
     url: "https://claude.ai/artifact/CweNxev5SXHcRteQwVKSQg",

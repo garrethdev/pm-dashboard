@@ -20,6 +20,21 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-14 — AI Realism Guide added to Resources
+
+**Where it came from:** Garreth asked for one Claude Doc on image realism and
+video realism for Character 6 content, built from the V3 course pages and what
+our own judges found, and for it to sit on the Resources page (2026-12-01).
+The change sat uncommitted until Garreth asked for it to go out on 2026-12-14.
+
+**What changed:** the Resources page lists another document, "AI Realism
+Guide: Images and Video", at the top. Like the others it is a live Claude
+Doc the page only links to, so edits in the doc show without touching the
+dashboard. One entry added to `src/lib/resources/index.ts`; nothing else.
+
+**Verification:** a static list change; the dashboard type-checks with it.
+Not yet seen on the live Resources page.
+
 ## 2026-12-14 — Trends: Virlo now searches for stories only
 
 **Where it came from:** Garreth, the same evening, after the weekly study list
