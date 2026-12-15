@@ -607,6 +607,7 @@ function ItemRow({
   // Says what is downloaded: a video, a carousel's slides or one picture. The
   // design states have no media, and keep the original words.
   const download = DOWNLOAD_LABEL[post ? mediaKind(post.media) : "video"];
+  const showMediaCard = !finished && !scheduled && hasMedia && Boolean(firstMedia);
 
   // The words, in full (Garreth, 2026-12-14). The caption goes in with the
   // video, so it leaves once the post is scheduled. The comment is posted
@@ -682,9 +683,16 @@ function ItemRow({
         {item.connectionWarning && <ConnectionWarning text={item.connectionWarning} />}
         {item.kind === "hand" && item.hint && !finished && <p className="text-xs text-text-muted">{item.hint}</p>}
         {isPost && post?.song && <SongLine song={post.song} />}
-        {!finished && !scheduled && hasMedia && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
-        {/* On a wide card the words sit under the name. */}
-        <div className="hidden @lg:block">{words}</div>
+        {/* On a wide card the words sit to the RIGHT of the picture, not under
+            it (Garreth, 2026-12-15): stacked, a post with a long comment made
+            the row several screens tall while the space beside the picture
+            stayed empty. */}
+        {(showMediaCard || words) && (
+          <div className="flex min-w-0 items-start gap-3">
+            {showMediaCard && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
+            {words && <div className="hidden min-w-0 flex-1 @lg:block">{words}</div>}
+          </div>
+        )}
       </div>
 
       {/* On a phone the words take the row's whole width, like the buttons:
@@ -694,8 +702,10 @@ function ItemRow({
       {!finished && !scheduled && hasMedia && item.status !== "postedNoLink" && (
         // `w-full` is what breaks the line: a child that wide cannot sit
         // beside anything, so the pair takes the row's whole width. At `@lg:`
-        // it hugs its buttons again and centres against the row.
-        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-center">
+        // it hugs its buttons again and sits at the TOP of the row, level with
+        // the task's name (Garreth, 2026-12-15): centred, it drifted to the
+        // middle of a row made tall by the picture and the words.
+        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
           <RowButton
             icon={<Download className="size-3.5" />}
             short={download.short}
@@ -719,7 +729,7 @@ function ItemRow({
 
       {/* A hand warm-up task names a creator: one tap opens her profile. */}
       {!finished && item.kind === "hand" && item.profileUrl && (
-        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-center">
+        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
           <a
             href={item.profileUrl}
             target="_blank"
