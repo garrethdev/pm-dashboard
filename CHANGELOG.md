@@ -20,6 +20,36 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-15 — Bell: "Phone 1 needs a restart"
+
+**Where it came from:** Czedrick, 2026-12-15, after Yurie's logs of 10 to 14
+December and the robot's first reports with Xcode's own words showed what
+"code 70" is: Xcode cannot put its developer disk image on the phone, and the
+phone stays that way for hours until someone restarts it (phone 3 on 1 to 4
+December, phones 1 and 3 on 14 and 15 December). Until now that only showed as
+one more `device_lost` among the stops, and the robot kept quietly retrying.
+
+- **A red bell item per stuck phone.** The robot update of 15 December stops
+  such a warmup with the new note `phone_needs_restart`. The bell then says
+  "Phone 1 needs a restart", since when and how many stops, and what to do
+  (restart the phone, then the Air). It goes away by itself once that phone
+  finishes a warmup or gets as far as the app.
+- **Cable drops next to it.** The item counts the phone's drops off its cable
+  in the 3 hours before and since, from the session recorder's plug-in log, to
+  test the idea that a phone falling off the hub comes first. Drops that other
+  phones share at the same moment are counted apart. Those can be the hub or
+  the Air, but also the recorder's own check failing, which marks every phone
+  unplugged at once. A phone someone restarts by hand also shows as a drop.
+- **Out of the finish rate.** Like `device_lost` and `phone_not_connected`,
+  the new note counts as the phone's problem on the Warmups page, not the
+  robot's.
+
+**How far it is checked:** tests, and the bell's reading run once against the
+live database with today's four disk-image stops (1051, 1053, 1054, 1055)
+standing in for the new note: it named Phone 1 (since 14 Dec 2:56 pm ET, 3
+stops) and Phone 3 (since 15 Dec 1:26 am ET). No real `phone_needs_restart`
+stop exists until Yurie installs the 15 December robot update.
+
 ## 2026-12-14 — AI Realism Guide added to Resources
 
 **Where it came from:** Garreth asked for one Claude Doc on image realism and

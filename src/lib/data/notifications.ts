@@ -11,6 +11,12 @@ import { pipelineNotifications } from "@/lib/data/pipeline-health";
 import { getN8nHealth, type N8nHealth } from "@/lib/data/n8n-health";
 import { fleetOfEntity, getPhysicalProfiles } from "@/lib/data/fleet-accounts";
 import { getCachedAirState, versionDay, versionParts, type AirState } from "@/lib/data/robot-updates";
+import {
+  getPhonesNeedingRestart,
+  phoneRestartKey,
+  phoneRestartText,
+  type PhoneNeedingRestart,
+} from "@/lib/data/phone-restart";
 import type { Fleet } from "@/lib/fleet";
 import {
   categoryLabel,
@@ -494,6 +500,35 @@ async function robotUpdateNotifications(): Promise<NotificationItem[]> {
   return item ? [item] : [];
 }
 
+/**
+ * A phone needs a restart (Czedrick, 2026-12-15): the robot stopped with
+ * `phone_needs_restart` because Xcode cannot put its developer disk image on
+ * the phone (phone-restart.ts). Red: no warmup runs on that phone until a
+ * person restarts it. Goes by itself once the phone's agent runs again.
+ */
+export function phoneRestartItem(p: PhoneNeedingRestart): NotificationItem {
+  const key = phoneRestartKey(p);
+  const { title, body } = phoneRestartText(p);
+  return {
+    fleet: "physical",
+    id: key,
+    markKeys: [key],
+    type: "phone_restart",
+    category: categoryLabel("phone_restart"),
+    severity: "critical",
+    title,
+    body,
+    target: null,
+    href: "/warmups",
+    at: p.lastAt,
+    read: false,
+  };
+}
+
+async function phoneRestartNotifications(): Promise<NotificationItem[]> {
+  return (await getPhonesNeedingRestart()).map(phoneRestartItem);
+}
+
 /** "Profile 34" -> "34". Empty when the target is not a numbered profile. */
 function profileNum(target: string | null): string {
   return String(target ?? "").replace(/\D/g, "");
@@ -609,7 +644,7 @@ async function buildFeed(): Promise<NotificationItem[]> {
       .then((r) => r.data)
       .catch(() => [] as string[]),
   );
-  const [stored, warmup, todo, overdue, n8n, pipeline, robot] = await Promise.all([
+  const [stored, warmup, todo, overdue, n8n, pipeline, robot, phones] = await Promise.all([
     storedNotifications(physical).catch(() => [] as NotificationItem[]),
     warmupFailNotifications(physical).catch(() => [] as NotificationItem[]),
     todoNotifications().catch(() => [] as NotificationItem[]),
@@ -617,8 +652,9 @@ async function buildFeed(): Promise<NotificationItem[]> {
     n8nNotifications().catch(() => [] as NotificationItem[]),
     pipelineNotifications().catch(() => [] as NotificationItem[]),
     robotUpdateNotifications().catch(() => [] as NotificationItem[]),
+    phoneRestartNotifications().catch(() => [] as NotificationItem[]),
   ]);
-  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot];
+  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot, ...phones];
 }
 
 /**
