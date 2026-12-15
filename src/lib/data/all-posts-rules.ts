@@ -1,5 +1,6 @@
 import type { AnalyticsPlatform } from "@/lib/platform";
 import { addDays, startOfEtDay } from "@/lib/data/work-week-rules";
+import type { ForYou } from "@/lib/data/tiktok-for-you-rules";
 
 /**
  * The parts of the All posts card and its CSV that need no database: the row,
@@ -26,6 +27,11 @@ export interface AllPostRow {
   engagement: number | null;
   /** When the numbers were last read from the platform. */
   measuredAt: string | null;
+  /** TikTok only: shown in For You or held back, as of `measuredAt`. Null on
+   *  Instagram, Facebook, and a TikTok post read without the marker. */
+  forYou: ForYou | null;
+  /** TikTok only: TikTok labelled the post as AI-made. */
+  aiLabel: boolean | null;
 }
 
 export type AllPostsPlatform = "all" | AnalyticsPlatform;
@@ -104,7 +110,11 @@ export const CSV_HEADER = [
   "Total engagement",
   "Engagement rate %",
   "Numbers as of (ET)",
+  "TikTok For You",
+  "TikTok AI label",
 ];
+
+const FOR_YOU_CSV: Record<ForYou, string> = { recommended: "Recommended", held_back: "Held back" };
 
 /** The CSV file, with a byte-order mark so Excel reads emoji and accents right. */
 export function toCsv(rows: AllPostRow[]): string {
@@ -129,6 +139,8 @@ export function toCsv(rows: AllPostRow[]): string {
       r.engagement,
       rate,
       etStamp(r.measuredAt),
+      r.forYou ? FOR_YOU_CSV[r.forYou] : "",
+      r.aiLabel === null ? "" : r.aiLabel ? "Yes" : "No",
     ]);
   }
   return out;

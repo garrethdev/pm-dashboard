@@ -333,6 +333,47 @@ export function SongLine({ song }: { song: string }) {
   );
 }
 
+/**
+ * The words that go with a post, shown in full with a button to copy them:
+ * the caption, and on a lane that has one the comment to post under the video
+ * (Garreth, 2026-12-14). Shown, not only copied, so the person can read what
+ * she is about to post and can see that a comment is owed at all.
+ */
+export function PostTextLine({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  async function copy() {
+    if (!(await copyText(text))) return;
+    setCopied(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2500);
+  }
+
+  return (
+    <div className="mt-1.5 flex min-w-0 items-start gap-1.5 rounded-md bg-card-raised px-2.5 py-2">
+      <div className="min-w-0 flex-1">
+        <p className="text-[11px] font-medium text-text-muted">{label}</p>
+        <p className="mt-0.5 text-xs break-words whitespace-pre-line">{text}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => void copy()}
+        aria-label={copied ? `${label} copied` : `Copy ${label.toLowerCase()}`}
+        className="-my-1 -mr-1 flex size-9 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text-primary"
+      >
+        {copied ? <Check className="size-3.5 text-accent" /> : <Copy className="size-3.5" />}
+      </button>
+    </div>
+  );
+}
+
 /** Copy caption, as a row button would show it once it has worked. */
 export function CopiedIcon({ copied }: { copied: boolean }) {
   return copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />;

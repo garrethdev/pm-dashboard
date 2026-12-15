@@ -17,6 +17,8 @@ const row = (over: Partial<AllPostRow> = {}): AllPostRow => ({
   saves: 3,
   engagement: 16,
   measuredAt: "2026-12-09T06:00:00Z",
+  forYou: "recommended",
+  aiLabel: false,
   ...over,
 });
 
@@ -44,8 +46,15 @@ describe("toCsv", () => {
     const lines = toCsv([row()]).replace(/^﻿/, "").trimEnd().split("\r\n");
     expect(lines[0]).toBe(CSV_HEADER.join(","));
     expect(lines[1]).toBe(
-      "TikTok,maya_journey,2026-12-08 14:05,https://www.tiktok.com/@maya_journey/video/1,Camera Roll Story,Carousel,hello,200,10,2,1,3,16,8.00,2026-12-09 01:00",
+      "TikTok,maya_journey,2026-12-08 14:05,https://www.tiktok.com/@maya_journey/video/1,Camera Roll Story,Carousel,hello,200,10,2,1,3,16,8.00,2026-12-09 01:00,Recommended,No",
     );
+  });
+
+  it("writes TikTok's verdict, and leaves it blank where there is none", () => {
+    const held = toCsv([row({ forYou: "held_back", aiLabel: true })]).trimEnd().split("\r\n")[1]!;
+    expect(held.endsWith(",Held back,Yes")).toBe(true);
+    const fb = toCsv([row({ platform: "facebook", forYou: null, aiLabel: null })]).trimEnd().split("\r\n")[1]!;
+    expect(fb.endsWith("01:00,,")).toBe(true);
   });
 
   it("quotes captions with commas, quotes and line breaks", () => {

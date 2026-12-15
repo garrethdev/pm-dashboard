@@ -22,6 +22,11 @@ export interface Resource {
 
 export const RESOURCES: Resource[] = [
   {
+    title: "AI Realism Guide: Images and Video",
+    summary: "How a picture or clip of Character 6 passes as her own phone footage: the light card, the character picture, the real video reference, camera and movement, the finish, and the reads-as-AI checklist.",
+    url: "https://claude.ai/artifact/N8YCubuxxN4jGx2PdUjmMu",
+  },
+  {
     title: "Character 6 Voice Bible",
     summary: "Who Character 6 is and how she sounds. Injected into every carousel writer prompt.",
     url: "https://claude.ai/artifact/CweNxev5SXHcRteQwVKSQg",
@@ -55,6 +60,11 @@ export const RESOURCES: Resource[] = [
     title: "Warmup Upgrade Plan",
     summary: "What the Amine warm-up gap analysis means for us: seven warmup robot updates and six manual steps for Yurie, with a checklist to tick off.",
     url: "https://claude.ai/artifact/1WUDBxNyUJRmhr4KktS1fS",
+  },
+  {
+    title: "Lighting Rules for Character 6 Images and Video",
+    summary: "Name the light before generating: the light card, how to check it against a frame, putting it in picture and video prompts, backgrounds that read as real, and the realism grade and grain.",
+    url: "https://claude.ai/artifact/FzEgdtK5JYSJbhKSMtNziP",
   },
   {
     title: "Creators to follow",

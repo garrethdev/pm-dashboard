@@ -68,7 +68,9 @@ export function stopKind(note: string | null): StopKind {
   const n = (note ?? "").trim().toLowerCase();
   // phone_not_connected: the Air did not see the phone on its cable when the
   // warmup was due, so the robot never started (warmup-runner, 2026-11-13).
-  if (n === "device_lost" || n === "phone_not_connected") return "phone";
+  // phone_needs_restart: Xcode could not put its developer disk image on the
+  // phone, so its agent would not start (warmup-runner, 2026-12-15).
+  if (n === "device_lost" || n === "phone_not_connected" || n === "phone_needs_restart") return "phone";
   // connection_not_us: <country>: the phone's internet connection is not
   // American, so the robot did not start (warmup-runner, 2026-11-18).
   if (noteCode(n) === CONNECTION_NOT_US) return "connection";

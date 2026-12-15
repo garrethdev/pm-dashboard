@@ -3,6 +3,7 @@ import { type AnalyticsPlatform, toPlatform } from "@/lib/platform";
 import { sbRest, sbRestAll } from "@/lib/data/supabase";
 import { fleetHandleFilter } from "@/lib/data/top-posts";
 import { type AllPostRow, type AllPostsPlatform, parseRange } from "@/lib/data/all-posts-rules";
+import { readAiLabel, readForYou } from "@/lib/data/tiktok-for-you-rules";
 
 /**
  * Every post from every account, posted between two New York dates, with its
@@ -39,6 +40,8 @@ interface RawPerf {
   total_engagement: number | null;
   ingested_at: string | null;
   raw_caption?: string | null;
+  nff?: string | null;
+  ai?: string | null;
 }
 
 const TABLE: Record<AnalyticsPlatform, string> = {
@@ -47,9 +50,13 @@ const TABLE: Record<AnalyticsPlatform, string> = {
   facebook: "fb_post_performance",
 };
 
-/** Where each platform's own payload keeps the caption. Facebook's carries none. */
-const RAW_CAPTION: Record<AnalyticsPlatform, string> = {
-  tiktok: ",raw_caption:raw_payload->>desc",
+/**
+ * What is read out of each platform's own payload: the caption (Facebook's
+ * carries none) and, on TikTok, its For You and AI-label markers
+ * (tiktok-for-you-rules.ts). Only these fields cross the wire, not the payload.
+ */
+const RAW_FIELDS: Record<AnalyticsPlatform, string> = {
+  tiktok: ",raw_caption:raw_payload->>desc,nff:raw_payload->>is_nff_or_nr,ai:raw_payload->aigc_info->>created_by_ai",
   instagram: ",raw_caption:raw_payload->>caption",
   facebook: "",
 };
@@ -64,7 +71,7 @@ async function readPlatform(
   fleetFilter: string,
 ): Promise<(RawPerf & { platform: AnalyticsPlatform })[]> {
   const rows = await sbRestAll<RawPerf>(
-    `${TABLE[platform]}?select=${COLS}${RAW_CAPTION[platform]}` +
+    `${TABLE[platform]}?select=${COLS}${RAW_FIELDS[platform]}` +
       `&posted_at=gte.${encodeURIComponent(fromIso)}&posted_at=lt.${encodeURIComponent(toIso)}${fleetFilter}` +
       `&order=posted_at.desc,post_id.asc`,
   );
@@ -160,6 +167,8 @@ export async function getAllPosts(
         saves: r.saves,
         engagement: r.total_engagement,
         measuredAt: r.ingested_at,
+        forYou: r.platform === "tiktok" ? readForYou(r.nff) : null,
+        aiLabel: r.platform === "tiktok" ? readAiLabel(r.ai) : null,
       };
     })
     .sort((a, b) => b.postedAt.localeCompare(a.postedAt));

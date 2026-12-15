@@ -104,7 +104,7 @@ export function WarmupReportLog({ reports }: { reports: WarmupReport[] }) {
   );
 }
 
-const LEVEL_CLASS: Record<DiaryLevel, string> = {
+export const LEVEL_CLASS: Record<DiaryLevel, string> = {
   debug: "text-text-muted",
   info: "text-text-muted",
   WARNING: "text-pill-yellow",

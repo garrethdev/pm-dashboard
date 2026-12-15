@@ -49,7 +49,7 @@ import {
   type TodoState,
 } from "@/lib/data/todo-placeholder";
 import type { TodoExtras, TodoPost } from "@/lib/data/todo";
-import { CopiedIcon, PostMediaCard, SongLine, usePostMedia } from "@/components/dashboard/post-media";
+import { CopiedIcon, PostMediaCard, PostTextLine, SongLine, usePostMedia } from "@/components/dashboard/post-media";
 import { DOWNLOAD_LABEL, mediaKind } from "@/lib/post-media-kind";
 import { cn } from "@/lib/utils";
 
@@ -608,6 +608,19 @@ function ItemRow({
   // design states have no media, and keep the original words.
   const download = DOWNLOAD_LABEL[post ? mediaKind(post.media) : "video"];
 
+  // The words, in full (Garreth, 2026-12-14). The caption goes in with the
+  // video, so it leaves once the post is scheduled. The comment is posted
+  // after the video is up, so it stays until the row is done.
+  const showCaption = isPost && !finished && !scheduled && Boolean(post?.caption);
+  const showComment = isPost && !finished && Boolean(post?.comment);
+  const words =
+    showCaption || showComment ? (
+      <>
+        {showCaption && <PostTextLine label="Caption" text={post?.caption ?? ""} />}
+        {showComment && <PostTextLine label="Comment to post and pin after it is up" text={post?.comment ?? ""} />}
+      </>
+    ) : null;
+
   return (
     /* Four columns on a phone (Garreth, 2026-09-22): the tick, the mark, the
        time it is due, and then the task itself. Each of the first three sits
@@ -670,7 +683,13 @@ function ItemRow({
         {item.kind === "hand" && item.hint && !finished && <p className="text-xs text-text-muted">{item.hint}</p>}
         {isPost && post?.song && <SongLine song={post.song} />}
         {!finished && !scheduled && hasMedia && firstMedia && <PostMediaCard media={media} url={firstMedia} />}
+        {/* On a wide card the words sit under the name. */}
+        <div className="hidden @lg:block">{words}</div>
       </div>
+
+      {/* On a phone the words take the row's whole width, like the buttons:
+          in the column beside the tick they were ten letters wide. */}
+      {words && <div className={cn("w-full min-w-0 @lg:hidden", finished && "opacity-55")}>{words}</div>}
 
       {!finished && !scheduled && hasMedia && item.status !== "postedNoLink" && (
         // `w-full` is what breaks the line: a child that wide cannot sit
