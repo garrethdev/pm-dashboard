@@ -11,6 +11,9 @@ const HEALTH_ORDER: Record<string, number> = {
   watch: 4,
   "tracking broken": 5,
   "no data": 6,
+  // Posting, but too few posts in the last 3 weeks to judge (2026-12-11):
+  // not a problem, so it sorts with the calm states, and stays grey.
+  "too few posts": 7,
   warming: 8,
   healthy: 9,
   inactive: 10,
@@ -31,7 +34,8 @@ export function healthTone(status: string): PillTone {
   // the accent separates it from the genuinely grey states.
   if (status === "warming") return "accent";
   if (status === "healthy") return "ok";
-  // tracking broken / no data / inactive — we have no verdict, not a bad one.
+  // tracking broken / no data / too few posts / inactive — we have no verdict,
+  // not a bad one.
   return "neutral";
 }
 

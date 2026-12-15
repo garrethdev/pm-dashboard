@@ -65,6 +65,33 @@ export interface PostRead {
   views: number | null;
   /** When this reading was taken. */
   readAt: string;
+  /** TikTok marked the post "held back from For You" (is_nff_or_nr). */
+  heldBack?: boolean;
+}
+
+/**
+ * Whether TikTok held back all three of the account's newest posts
+ * (2026-12-11). The second way into Rule 1, beside three 0-view posts.
+ *
+ * The flag is TikTok's own verdict on the post, so it needs no 12-hour wait:
+ * 94% of held-back posts end at 10 views or fewer, and in the backtest of all
+ * posts since July, three held back in a row was followed by more dead posts
+ * 73% of the time. The looser "2 of the last 3" only names the account
+ * collapsing on the Accounts page; pausing it takes all 3.
+ */
+export function hasHeldBackStreak(reads: PostRead[], since: string | null = null): boolean {
+  const posts = new Map<string, { postedAt: string; held: boolean }>();
+  const after = since ? Date.parse(since) : null;
+  for (const r of reads) {
+    if (after !== null && Date.parse(r.postedAt) <= after) continue;
+    const post = posts.get(r.postId) ?? { postedAt: r.postedAt, held: false };
+    post.held = post.held || r.heldBack === true;
+    posts.set(r.postId, post);
+  }
+  const newest = [...posts.values()]
+    .sort((a, b) => Date.parse(b.postedAt) - Date.parse(a.postedAt))
+    .slice(0, ZERO_STREAK);
+  return newest.length === ZERO_STREAK && newest.every((p) => p.held);
 }
 
 /**
@@ -218,19 +245,28 @@ export interface BellCopy {
   body: string;
 }
 
-export function startCopy(rule: HoldRule, name: string, missedDays?: number): BellCopy {
+/** The default reason a zero-views hold starts (the other: TikTok held back the last 3 posts). */
+const ZERO_WHY = "last 3 posts got 0 views";
+
+export function startCopy(rule: HoldRule, name: string, missedDays?: number, why: string = ZERO_WHY): BellCopy {
   switch (rule) {
     case "zero_views":
       return {
         severity: "warning",
-        title: `${name} paused: last 3 posts got 0 views`,
+        title: `${name} paused: ${why}`,
         body: `Posting paused and warmups set to Manual. It goes back after ${ZERO_VIEWS_HOLD_DAYS} days of hand warmups`,
       };
     case "zero_views_again":
       return {
         severity: "critical",
-        title: `${name} got 0 views again. Retire it?`,
-        body: "Its last 3 posts got 0 views after the hand warmups too. Posting stays paused",
+        title:
+          why === ZERO_WHY
+            ? `${name} got 0 views again. Retire it?`
+            : `${name} held back again. Retire it?`,
+        body:
+          why === ZERO_WHY
+            ? "Its last 3 posts got 0 views after the hand warmups too. Posting stays paused"
+            : "TikTok held back its last 3 posts after the hand warmups too. Posting stays paused",
       };
     case "robot_failing":
       return {

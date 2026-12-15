@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   daysBothWarmupsDone,
+  hasHeldBackStreak,
   hasZeroStreak,
   missedWarmupDays,
   settleOpenHold,
+  startCopy,
   type PostRead,
   type SessionLite,
 } from "./auto-hold-rules";
@@ -180,5 +182,50 @@ describe("settling an open hold", () => {
     const hold = { rule: "zero_views" as const, startDay: "2026-11-25", daysNeeded: 2 };
     expect(settleOpenHold(hold, { ...paused, isActive: false }, [])).toBe("retired");
     expect(settleOpenHold(hold, null, [])).toBe("retired");
+  });
+});
+
+describe("TikTok held back the last 3 posts", () => {
+  const held = (postId: string, postedAt: string, heldBack: boolean): PostRead => ({
+    ...read(postId, postedAt, 40, 2),
+    heldBack,
+  });
+
+  it("fires when the newest three are all held back, even with a few views and read early", () => {
+    const reads = [
+      held("a", "2026-12-08T15:00:00Z", true),
+      held("b", "2026-12-09T15:00:00Z", true),
+      held("c", "2026-12-10T15:00:00Z", true),
+      held("old", "2026-12-01T15:00:00Z", false),
+    ];
+    expect(hasHeldBackStreak(reads)).toBe(true);
+  });
+
+  it("does not fire on 2 of 3 (that only names the account collapsing)", () => {
+    const reads = [
+      held("a", "2026-12-08T15:00:00Z", true),
+      held("b", "2026-12-09T15:00:00Z", false),
+      held("c", "2026-12-10T15:00:00Z", true),
+    ];
+    expect(hasHeldBackStreak(reads)).toBe(false);
+  });
+
+  it("ignores posts from before the last hold ended", () => {
+    const reads = [
+      held("a", "2026-12-08T15:00:00Z", true),
+      held("b", "2026-12-09T15:00:00Z", true),
+      held("c", "2026-12-10T15:00:00Z", true),
+    ];
+    expect(hasHeldBackStreak(reads, "2026-12-08T18:00:00Z")).toBe(false);
+  });
+
+  it("names the reason in the bell", () => {
+    expect(startCopy("zero_views", "@x", undefined, "TikTok held back the last 3 posts").title).toBe(
+      "@x paused: TikTok held back the last 3 posts",
+    );
+    expect(startCopy("zero_views", "@x").title).toBe("@x paused: last 3 posts got 0 views");
+    expect(startCopy("zero_views_again", "@x", undefined, "TikTok held back the last 3 posts").title).toBe(
+      "@x held back again. Retire it?",
+    );
   });
 });

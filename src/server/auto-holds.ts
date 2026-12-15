@@ -32,6 +32,7 @@ import {
   ZERO_VIEWS_HOLD_DAYS,
   accountName,
   etDay,
+  hasHeldBackStreak,
   hasZeroStreak,
   isWorkingDay,
   missedWarmupDays,
@@ -276,7 +277,7 @@ async function startHold(
       warmup_mode: rule === "zero_views_again" ? account.warmup_mode : "manual",
     },
   });
-  const copy = startCopy(rule, accountName(account.username, profile), missedDays);
+  const copy = startCopy(rule, accountName(account.username, profile), missedDays, why);
   await insertNotification({ type: "auto_hold", ...copy, target: profile, meta: { rule, why } });
   touched(profile);
 }
@@ -293,15 +294,28 @@ async function zeroViewCandidates(
   if (tiktok.length === 0) return [];
 
   const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const reads = await sbRestAll<{ account: string; post_id: string; posted_at: string; views: number | null; ingested_at: string }>(
-    `tt_post_performance?select=account,post_id,posted_at,views,ingested_at` +
+  const reads = await sbRestAll<{
+    account: string;
+    post_id: string;
+    posted_at: string;
+    views: number | null;
+    ingested_at: string;
+    held: string | null;
+  }>(
+    `tt_post_performance?select=account,post_id,posted_at,views,ingested_at,held:raw_payload->>is_nff_or_nr` +
       `&account=in.${encodeURIComponent(inList(tiktok.map((a) => a.username!)))}` +
       `&posted_at=gte.${since}&order=posted_at.desc`,
   );
   const byName = new Map<string, PostRead[]>();
   for (const r of reads) {
     const list = byName.get(r.account) ?? [];
-    list.push({ postId: r.post_id, postedAt: r.posted_at, views: r.views, readAt: r.ingested_at });
+    list.push({
+      postId: r.post_id,
+      postedAt: r.posted_at,
+      views: r.views,
+      readAt: r.ingested_at,
+      heldBack: r.held === "true",
+    });
     byName.set(r.account, list);
   }
 
@@ -313,14 +327,16 @@ async function zeroViewCandidates(
     const last = past[0];
     // The zeros that set the last hold off must not set it off again.
     const after = last?.ended_at ?? null;
-    if (!hasZeroStreak(byName.get(account.username!) ?? [], after)) continue;
+    const accountReads = byName.get(account.username!) ?? [];
+    const zeros = hasZeroStreak(accountReads, after);
+    if (!zeros && !hasHeldBackStreak(accountReads, after)) continue;
     // Again, after the hand warmups ran their course: ask for a retirement.
     // A hold somebody cut short by hand does not count as having had them.
     const hadWarmups = past.some((h) => h.rule === "zero_views" && h.outcome === "restored");
     out.push({
       account,
       rule: hadWarmups ? "zero_views_again" : "zero_views",
-      why: "last 3 posts got 0 views",
+      why: zeros ? "last 3 posts got 0 views" : "TikTok held back the last 3 posts",
       since: after,
     });
   }
