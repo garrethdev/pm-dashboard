@@ -20,6 +20,26 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-15 — The earlier collapse warning is now live in the database
+
+**Where it came from:** Garreth asked, 2026-12-15, to apply the database half of
+the 2026-12-11 collapse-detector change (see that entry below).
+
+**What happened:** the first attempt failed at its last step and changed
+nothing (the whole change runs as one unit and rolled back). The migration
+renamed the table the public health view reads, but that view's stored
+definition already carried its own short name for the table, so the name ended
+up written twice. One line of
+`supabase/migrations/20261211130000_health_early_collapse_warning.sql` was fixed
+to swap only the table name, and the second attempt went through.
+
+**Confirmed live** (queries, 2026-12-15): still 90 accounts. Before: 12
+healthy, 5 watch. After: 13 healthy, 4 watch, 0 collapsing, 0 "too few posts".
+All 4 on watch are Facebook accounts, each with a reason drawn from its own
+posts. No TikTok account is flagged today. The scheduler and health-review views
+built on top still read, and only the server role can read the cached copy, as
+before. The held-back flag has still not been seen to fire on a new post.
+
 ## 2026-12-15 — Bell: "Phone 1 needs a restart"
 
 **Where it came from:** Czedrick, 2026-12-15, after Yurie's logs of 10 to 14

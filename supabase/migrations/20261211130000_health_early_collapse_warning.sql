@@ -220,7 +220,9 @@ begin
   if position('FROM cache.v_account_health_v3' in p) = 0 then
     raise exception 'public.v_account_health_v3 no longer reads cache.v_account_health_v3';
   end if;
-  p := replace(p, 'FROM cache.v_account_health_v3', 'FROM cache.v_account_health_v3_new v_account_health_v3');
+  -- the stored definition already carries its own alias
+  -- ("FROM cache.v_account_health_v3 v_account_health_v3"), so swap only the name
+  p := replace(p, 'FROM cache.v_account_health_v3', 'FROM cache.v_account_health_v3_new');
   execute 'create or replace view public.v_account_health_v3 as ' || p;
 
   execute 'drop materialized view cache.v_account_health_v3';
