@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 import { requireSession } from "@/lib/api-auth";
 import {
   parseAccountsField,
+  parseTagsField,
   reportRefusal,
   screenshotRefusal,
   type IssueCategory,
   type ReportAccountInput,
   type ReportKind,
+  type ReportTag,
 } from "@/lib/data/report-rules";
 import { ReportRefusal, createReport } from "@/lib/data/reports";
 import { actingUserEmail, auditLog } from "@/lib/data/writes";
@@ -17,7 +19,7 @@ import { actingUserEmail, auditLog } from "@/lib/data/writes";
  *
  * multipart/form-data with `kind`, `category`, `description`, `page` (the
  * path the reporter was on), `accounts` (JSON: `[{ profile, postId }]`, may be
- * empty) and an optional `screenshot`, already shrunk by the browser when it
+ * empty), `tags` (JSON: a list from REPORT_TAGS, may be empty or left out) and an optional `screenshot`, already shrunk by the browser when it
  * was large. The reporter and the date come from the server, never from the
  * form.
  */
@@ -37,7 +39,8 @@ export async function POST(request: Request) {
   const page = form.get("page");
   const pagePath = typeof page === "string" && page !== "" ? page : null;
   const accounts = parseAccountsField(form.get("accounts"));
-  const refusal = reportRefusal({ kind, category, description, pagePath, accounts });
+  const tags = parseTagsField(form.get("tags"));
+  const refusal = reportRefusal({ kind, category, description, pagePath, accounts, tags });
   if (refusal) return NextResponse.json({ error: refusal }, { status: 400 });
 
   const file = form.get("screenshot");
@@ -58,12 +61,13 @@ export async function POST(request: Request) {
       pagePath,
       screenshot,
       accounts: named,
+      tags: tags as ReportTag[],
     });
     await auditLog({
       userEmail,
       action: "issue_report",
       target: `issue ${saved.id}`,
-      newValue: { kind, category, page: pagePath, screenshot: saved.screenshotPath, accounts: named },
+      newValue: { kind, category, tags, page: pagePath, screenshot: saved.screenshotPath, accounts: named },
     });
     return NextResponse.json({ ok: true, id: saved.id });
   } catch (err) {

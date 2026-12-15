@@ -7,6 +7,7 @@ import {
   type IssueStatus,
   type ReportAccountInput,
   type ReportKind,
+  type ReportTag,
 } from "@/lib/data/report-rules";
 import { signStorageUrls } from "@/lib/data/storage-sign";
 import { sbRest, sbRestAll } from "@/lib/data/supabase";
@@ -57,6 +58,8 @@ export interface ReportRow {
   pagePath: string | null;
   /** An issue's status; null on an observation. */
   status: string | null;
+  /** Ticks from REPORT_TAGS; empty on reports sent before 2026-12-15. */
+  tags: string[];
   screenshotUrl: string | null;
   accounts: ReportAccount[];
 }
@@ -71,6 +74,7 @@ interface DbReport {
   screenshot_path: string | null;
   page_path: string | null;
   status: string | null;
+  tags: string[] | null;
   accounts: {
     profile: string;
     username: string | null;
@@ -85,7 +89,7 @@ interface DbReport {
 /** Every report, newest first, with its screenshot link and the accounts it names. */
 export async function getReports(): Promise<ReportRow[]> {
   const rows = await sbRestAll<DbReport>(
-    "v_reports?select=id,kind,reported_at,reported_by,category,description,screenshot_path,page_path,status,accounts&order=id.desc",
+    "v_reports?select=id,kind,reported_at,reported_by,category,description,screenshot_path,page_path,status,tags,accounts&order=id.desc",
   );
   const paths = rows.map((r) => r.screenshot_path).filter((p): p is string => !!p);
   const links = await signStorageUrls(BUCKET, paths, 3600);
@@ -98,6 +102,7 @@ export async function getReports(): Promise<ReportRow[]> {
     description: r.description,
     pagePath: r.page_path,
     status: r.status,
+    tags: r.tags ?? [],
     screenshotUrl: r.screenshot_path ? (links[r.screenshot_path] ?? null) : null,
     accounts: r.accounts.map((a) => {
       const platform = toPlatform(a.platform);
@@ -259,6 +264,7 @@ export async function createReport(input: {
   pagePath: string | null;
   screenshot: File | null;
   accounts: ReportAccountInput[];
+  tags: ReportTag[];
 }): Promise<{ id: number; screenshotPath: string | null }> {
   const { base, headers } = service();
   const accounts = await snapshotAccounts(input.accounts);
@@ -289,6 +295,7 @@ export async function createReport(input: {
       description: input.description.trim(),
       page_path: input.pagePath,
       screenshot_path: screenshotPath,
+      tags: input.tags,
       // Said outright: the column defaults to 'open', which the database
       // refuses on an observation.
       status: input.kind === "issue" ? "open" : null,

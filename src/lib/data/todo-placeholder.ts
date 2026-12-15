@@ -109,6 +109,9 @@ export type TodoItem = {
 
 export type TodoAccount = {
   id: string;
+  /** "Profile 21": what a note about this account is filed under. Absent on
+   *  the design states, which then offer no "Add a note". */
+  profile?: string;
   handle: string;
   platform: Platform;
   character: string;

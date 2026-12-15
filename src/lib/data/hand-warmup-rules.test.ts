@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_OPEN_RUNS,
+  blockedActions,
   chooseNewRuns,
   fitUnderCap,
   planDay,
@@ -8,6 +9,8 @@ import {
   resting,
   stepRun,
   taskText,
+  type AccountSignal,
+  type Action,
   type AccountState,
   type Creator,
   type CreatorHistory,
@@ -270,5 +273,73 @@ describe("fitUnderCap", () => {
 
   it("never plans an empty day", () => {
     expect(fitUnderCap([0, 2], 0)).toEqual([false, true]);
+  });
+});
+
+describe("blockedActions (what people have seen, 2026-12-15)", () => {
+  const note = (day: string, ...tags: string[]): AccountSignal => ({ kind: "note", day, tags });
+
+  it("an action-blocked tick stops follows, likes, comments, replies and reposts for 3 days", () => {
+    const b = blockedActions([note(MON, "action_blocked")], MON);
+    expect([...b.keys()].sort()).toEqual(["comment", "follow", "like_more", "reply_own", "repost"]);
+    expect(b.get("follow")).toBe("Action blocked");
+    // Stories and saves are still fine.
+    expect(b.has("react_story")).toBe(false);
+    expect(b.has("save")).toBe(false);
+    // Day 3 still blocked, day 4 free.
+    expect(blockedActions([note(MON, "action_blocked")], "2026-12-09").size).toBe(5);
+    expect(blockedActions([note(MON, "action_blocked")], "2026-12-10").size).toBe(0);
+  });
+
+  it("a missing story option stops story shares and reposts for 14 days", () => {
+    const signals = [note(MON, "story_missing")];
+    expect([...blockedActions(signals, MON).keys()].sort()).toEqual(["repost", "share_story"]);
+    expect(blockedActions(signals, "2026-12-20").size).toBe(2);
+    expect(blockedActions(signals, "2026-12-21").size).toBe(0);
+  });
+
+  it("reads skipped tasks the same way, but only for the action they were about", () => {
+    const skip = (reason: string, action: Action): AccountSignal => ({
+      kind: "skip",
+      day: MON,
+      reason,
+      action,
+    });
+    expect([...blockedActions([skip("no_comments", "reply_own")], TUE).keys()]).toEqual(["reply_own"]);
+    // "No comments" on some other task means nothing.
+    expect(blockedActions([skip("no_comments", "comment")], TUE).size).toBe(0);
+    expect([...blockedActions([skip("option_missing", "share_story")], TUE).keys()].sort()).toEqual([
+      "repost",
+      "share_story",
+    ]);
+    expect(blockedActions([skip("option_missing", "follow")], TUE).size).toBe(0);
+    expect(blockedActions([skip("action_blocked", "follow")], TUE).has("comment")).toBe(true);
+  });
+
+  it("ignores the ticks that change nothing yet, and notes from the future", () => {
+    expect(blockedActions([note(MON, "music_unavailable", "login_check", "looks_normal")], MON).size).toBe(0);
+    expect(blockedActions([note(TUE, "action_blocked")], MON).size).toBe(0);
+  });
+});
+
+describe("planDay with blocked actions", () => {
+  it("leaves blocked actions out and never falls back to one", () => {
+    const blocked = new Set(["follow", "comment", "like_more", "reply_own", "repost"] as const);
+    // Day 1 is all follows, a comment and replies: nothing left.
+    expect(planDay(1, "views_dropped", "instagram", history([1, 2]), ctx(creators(10)), blocked)).toEqual([]);
+    // Day 2 keeps the story reaction, the save and the story share.
+    const day2 = planDay(2, "views_dropped", "instagram", history([1, 2]), ctx(creators(10)), blocked);
+    expect(day2.map((t) => t.action)).toEqual(["react_story", "save", "share_story"]);
+  });
+
+  it("does not turn a slot into a follow when follows are blocked", () => {
+    // Nobody followed yet: day 2 would normally swap in new follows.
+    const tasks = planDay(2, "views_dropped", "instagram", history(), ctx(creators(10)), new Set(["follow"] as const));
+    expect(tasks.some((t) => t.action === "follow")).toBe(false);
+  });
+
+  it("does not hand out replies when there were no comments to reply to", () => {
+    const tasks = planDay(1, "views_dropped", "instagram", history(), ctx(creators(10)), new Set(["reply_own"] as const));
+    expect(tasks.map((t) => t.action)).toEqual(["follow", "follow", "comment"]);
   });
 });

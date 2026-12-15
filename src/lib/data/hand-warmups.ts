@@ -2,7 +2,7 @@ import { ACCOUNT_FK_COL } from "@/lib/data/account-id";
 import { sbRest } from "@/lib/data/supabase";
 import { sbFetch } from "@/lib/data/warmup-sessions";
 import { recordFollow, removeFollow } from "@/lib/data/follow-creators";
-import type { Action, RunReason, TaskStatus } from "@/lib/data/hand-warmup-rules";
+import type { Action, RunReason, SkipReason, TaskStatus } from "@/lib/data/hand-warmup-rules";
 
 /**
  * Hand warm-up rows: reading them for the To-do, and ticking them. The rules:
@@ -75,19 +75,33 @@ export type HandTaskAction = "done" | "skip" | "undo";
  *  - `done`: it was done. A follow is also recorded in creator_follows, so the
  *    Creators to follow page and the planner both know about it.
  *  - `skip`: it could not be done (the creator has no story today, the post
- *    is gone). The run still moves on.
+ *    is gone). The run still moves on. Since 2026-12-15 it carries why
+ *    (SKIP_REASONS) and an optional note; the planner reads the reason.
  *  - `undo`: a wrong tap, put back on the list. A recorded follow is taken back.
  *
  * Each write names the status it expects to find, so two people ticking the
  * same task cannot overwrite each other.
  */
-export async function markHandTask(task: HandTaskRow, action: HandTaskAction, userEmail: string): Promise<HandTaskRow> {
+export async function markHandTask(
+  task: HandTaskRow,
+  action: HandTaskAction,
+  userEmail: string,
+  skip?: { reason: SkipReason | null; note: string | null },
+): Promise<HandTaskRow> {
   const now = new Date().toISOString();
   const from = action === "undo" ? "in.(done,skipped)" : "eq.todo";
   const patch =
     action === "undo"
-      ? { status: "todo", done_at: null, done_by: null }
-      : { status: action === "done" ? "done" : "skipped", done_at: now, done_by: userEmail };
+      ? { status: "todo", done_at: null, done_by: null, skip_reason: null, skip_note: null }
+      : action === "done"
+        ? { status: "done", done_at: now, done_by: userEmail }
+        : {
+            status: "skipped",
+            done_at: now,
+            done_by: userEmail,
+            skip_reason: skip?.reason ?? null,
+            skip_note: skip?.note ?? null,
+          };
   const res = await sbFetch(`${TASK_TABLE}?id=eq.${task.id}&status=${from}&select=${TASK_COLS}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=representation" },

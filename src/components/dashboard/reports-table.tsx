@@ -14,6 +14,7 @@ import {
   ISSUE_STATUSES,
   categoryLabel,
   kindLabel,
+  tagLabel,
   statusOf,
   type IssueStatus,
   type ReportKind,
@@ -164,6 +165,7 @@ export function ReportsTable({ reports }: { reports: ReportRow[] }) {
                       )}
                     </div>
                     <p className="text-sm break-words whitespace-pre-line">{row.description}</p>
+                    {row.tags.length > 0 && <TagList tags={row.tags} />}
                     {row.accounts.length > 0 && <AccountList accounts={row.accounts} />}
                     {row.screenshotUrl && <Thumb url={row.screenshotUrl} onOpen={setZoom} />}
                     <div className="flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
@@ -207,7 +209,10 @@ export function ReportsTable({ reports }: { reports: ReportRow[] }) {
                           {kindLabel(row.kind)}
                           <span className="block text-xs text-text-muted">{categoryLabel(row.category)}</span>
                         </td>
-                        <td className="min-w-56 py-3 break-words whitespace-pre-line">{row.description}</td>
+                        <td className="min-w-56 py-3 break-words whitespace-pre-line">
+                          {row.description}
+                          {row.tags.length > 0 && <TagList tags={row.tags} />}
+                        </td>
                         <td className="py-3">
                           {row.accounts.length > 0 ? (
                             <AccountList accounts={row.accounts} />
@@ -253,6 +258,19 @@ export function ReportsTable({ reports }: { reports: ReportRow[] }) {
       {zoom && <Lightbox src={zoom} onClose={() => setZoom(null)} />}
       {reporting && <ReportDialog onClose={() => setReporting(false)} />}
     </>
+  );
+}
+
+/** The ticks a report carries (2026-12-15), as quiet chips under its words. */
+function TagList({ tags }: { tags: string[] }) {
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1 whitespace-normal">
+      {tags.map((t) => (
+        <span key={t} className="rounded-full bg-pill-bg px-2 py-0.5 text-[11px] font-medium text-text-muted">
+          {tagLabel(t)}
+        </span>
+      ))}
+    </span>
   );
 }
 

@@ -20,6 +20,60 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-15 — Yurie's notes now steer the hand warm-ups
+
+**Where it came from:** Garreth, 2026-12-15. He asked for Yurie's observations
+to sit with the collapse detector's verdicts in one place, and for that to
+shape which warm-up actions accounts get. A check that day found the report
+button had been used 5 times in two months. The one observation (13 Dec) named
+its three accounts in the text, so no system could link it to them. Nothing
+read the reports at all. The detector kept no history, and the 3 skipped hand
+warm-up tasks kept no reason. Garreth agreed the plan and the tick list, and
+asked to keep the floating report button as it is.
+
+**What changed:**
+- **Ticks on a report.** Under "What you noticed" there is now an optional row
+  of ticks: Action blocked, Story option missing, Music unavailable, Comments
+  hidden, Follower drop, Login check, Looks normal. The free text is still the
+  report. The Reports page shows the ticks under the words.
+- **"Add a note" on each account in the To-do.** It opens the same report
+  dialog, already set to an Observation about that account, so the note is
+  linked to the account without searching for it. The floating button is
+  unchanged.
+- **"Couldn't do it" asks why** on a hand warm-up task: No story today, Post or
+  profile gone, No comments to reply to, Action blocked, Option missing in the
+  app, or Something else, plus an optional line. Save waits for a reason.
+- **A daily copy of every account's verdict** (new table
+  `account_health_daily`), taken at 01:30 New York time, before the warm-up
+  list is planned. Until now the detector only ever said how an account is
+  right now.
+- **One feed per account** (`v_account_signals`): the detector's verdict on the
+  days it changed, notes and reports with their ticks, hand tasks done or
+  skipped with the reason, warm-up runs that ended, automatic holds, and
+  Garreth's health reviews.
+- **The warm-up list listens to it.** "Action blocked" (ticked, or given as a
+  skip reason) keeps follows, likes, comments, replies and reposts off that
+  account for 3 days. "Story option missing" keeps story shares and reposts off
+  for 14 days. "No comments to reply to" keeps reply tasks off for 3 days. These
+  are plain stated rules, not learned ones: with 5 runs so far there is nothing
+  to learn from. The other ticks are saved and shown but change nothing yet.
+
+**Checked:** type check, lint and all 1,231 tests pass, including new ones for
+the ticks and the rules above. On this Mac against live data (headless Chrome,
+nothing sent): "Add a note" opens the dialog set to the account, the ticks
+toggle, and "Couldn't do it" shows the reasons. The combined feed's query was
+tried on live data before it was saved as a view, and returned 164 events.
+
+**Database half applied 2026-12-15** (Garreth asked):
+`supabase/migrations/20261215120000_account_notes_and_signals.sql` is live.
+Read back afterwards: the daily copy is scheduled for 06:30 UTC and already
+saved today's 50 accounts (13 healthy, 4 watch, 4 warming, 3 tracking broken,
+26 no data). The combined feed returns 164 events, the same count as the trial
+run. Only the server can read the new tables and views, and only the server can
+run the new function; the public key cannot. The code itself is still on its
+branch, not on the live site. No note with a tick has been sent yet, so the
+planner has not yet left anything out for real.
+
 ## 2026-12-15 — The earlier collapse warning is now live in the database
 
 **Where it came from:** Garreth asked, 2026-12-15, to apply the database half of

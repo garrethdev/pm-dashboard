@@ -272,8 +272,13 @@ export function planDay(
   platform: Platform,
   history: CreatorHistory,
   ctx: PlanContext,
+  /** Actions this account must not be given today, from what people have
+   *  seen on it (blockedActions, 2026-12-15). A blocked slot is left out, and
+   *  the fallbacks below never hand out a blocked action either. */
+  blocked: ReadonlySet<Action> = new Set(),
 ): TaskSpec[] {
   const want = TASKS_PER_DAY[reason];
+  const ok = (a: Action) => !blocked.has(a);
   const out: TaskSpec[] = [];
   const dayPicks = new Set<number>();
   // The day's first creator, for "comment on her newest post" after a follow.
@@ -296,22 +301,27 @@ export function planDay(
     out.push({ position: out.length + 1, action, creatorId: c?.id ?? null, creatorHandle: c?.handle ?? null });
   };
 
+  const replyInstead = () => {
+    if (!hasReply && ok("reply_own")) take("reply_own", null);
+  };
+
   for (const slot of shapeOfDay(dayNo)) {
     if (out.length >= want) break;
+    if (!ok(slot.action)) continue;
     if (slot.source === "none") {
-      if (!hasReply) take(slot.action, null);
+      replyInstead();
       continue;
     }
     if (slot.source === "same0") {
       if (day.first) take(slot.action, day.first);
-      else if (!hasReply) take("reply_own", null);
+      else replyInstead();
       continue;
     }
     let creator: Creator | null = null;
     let action = slot.action;
     if (slot.source === "followed") {
       creator = pickFollowed(platform, history, ctx, dayPicks);
-      if (!creator && follows < 2) {
+      if (!creator && follows < 2 && ok("follow")) {
         creator = pickNew(platform, history, ctx, dayPicks);
         action = "follow";
       }
@@ -319,10 +329,110 @@ export function planDay(
       creator = pickNew(platform, history, ctx, dayPicks);
     }
     if (creator) take(action, creator);
-    else if (!hasReply) take("reply_own", null);
+    else replyInstead();
   }
   return out;
 }
+
+/* --------------------------------------------- what people have seen */
+
+/**
+ * Why a hand task could not be done (Garreth and Yurie, 2026-12-15), picked
+ * when it is ticked "Couldn't do it". The database CHECK
+ * (supabase/migrations/20261215120000_account_notes_and_signals.sql) lists the
+ * same values.
+ */
+export const SKIP_REASONS = [
+  { value: "no_story", label: "No story today" },
+  { value: "post_gone", label: "Post or profile gone" },
+  { value: "no_comments", label: "No comments to reply to" },
+  { value: "action_blocked", label: "Action blocked" },
+  { value: "option_missing", label: "Option missing in the app" },
+  { value: "other", label: "Something else" },
+] as const;
+
+export type SkipReason = (typeof SKIP_REASONS)[number]["value"];
+export const SKIP_NOTE_MAX = 500;
+
+export function isSkipReason(v: unknown): v is SkipReason {
+  return SKIP_REASONS.some((r) => r.value === v);
+}
+
+export function skipReasonLabel(v: string): string {
+  return SKIP_REASONS.find((r) => r.value === v)?.label ?? v;
+}
+
+/**
+ * Something a person saw on one account: a note's ticks (REPORT_TAGS in
+ * report-rules.ts), or a skipped task's reason with the task's action.
+ */
+export type AccountSignal =
+  | { kind: "note"; day: string; tags: readonly string[] }
+  | { kind: "skip"; day: string; reason: string; action: Action };
+
+/** How long each thing seen keeps an action off the list, in days, today included. */
+export const ACTION_BLOCK_DAYS = 3;
+export const OPTION_MISSING_DAYS = 14;
+export const NO_COMMENTS_DAYS = 3;
+
+/** Everything an "action blocked" stops: following, liking, commenting. */
+const BLOCKED_BY_ACTION_BLOCK: readonly Action[] = ["follow", "comment", "like_more", "reply_own", "repost"];
+/** What a missing story or repost button stops. */
+const BLOCKED_BY_MISSING_OPTION: readonly Action[] = ["share_story", "repost"];
+
+/**
+ * The actions an account must not be given today, each with the reason, from
+ * what people have seen on it (Garreth, 2026-12-15). Simple, stated rules
+ * rather than anything learned: with a handful of runs so far there is
+ * nothing to learn from yet.
+ *
+ *  - "Action blocked" (a note's tick, or a task skipped for it): no follows,
+ *    likes, comments, replies or reposts for 3 days. The app is saying stop,
+ *    and pushing through is how a block becomes a ban.
+ *  - "Story option missing" (tick), or a story share or repost skipped as
+ *    "Option missing in the app": no story shares or reposts for 14 days.
+ *    The button does not come back in a day.
+ *  - A reply task skipped as "No comments to reply to": no reply tasks for
+ *    3 days.
+ *
+ * Other ticks (music unavailable, comments hidden, follower drop, login check,
+ * looks normal) are kept and shown, but change nothing here yet.
+ */
+export function blockedActions(signals: readonly AccountSignal[], today: string): Map<Action, string> {
+  const out = new Map<Action, string>();
+  const within = (day: string, days: number) => day > addDays(today, -days) && day <= today;
+  const block = (actions: readonly Action[], why: string) => {
+    for (const a of actions) if (!out.has(a)) out.set(a, why);
+  };
+  for (const s of signals) {
+    if (s.kind === "note") {
+      if (s.tags.includes("action_blocked") && within(s.day, ACTION_BLOCK_DAYS)) {
+        block(BLOCKED_BY_ACTION_BLOCK, "Action blocked");
+      }
+      if (s.tags.includes("story_missing") && within(s.day, OPTION_MISSING_DAYS)) {
+        block(BLOCKED_BY_MISSING_OPTION, "Story option missing");
+      }
+    } else {
+      if (s.reason === "action_blocked" && within(s.day, ACTION_BLOCK_DAYS)) {
+        block(BLOCKED_BY_ACTION_BLOCK, "Action blocked");
+      }
+      if (
+        s.reason === "option_missing" &&
+        (s.action === "share_story" || s.action === "repost") &&
+        within(s.day, OPTION_MISSING_DAYS)
+      ) {
+        block(BLOCKED_BY_MISSING_OPTION, "Story option missing");
+      }
+      if (s.reason === "no_comments" && s.action === "reply_own" && within(s.day, NO_COMMENTS_DAYS)) {
+        block(["reply_own"], "No comments to reply to");
+      }
+    }
+  }
+  return out;
+}
+
+/** The longest any signal reaches back, for how far the planner reads. */
+export const SIGNAL_LOOKBACK_DAYS = Math.max(ACTION_BLOCK_DAYS, OPTION_MISSING_DAYS, NO_COMMENTS_DAYS);
 
 /* ------------------------------------------------------------- wording */
 

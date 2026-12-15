@@ -24,6 +24,7 @@ import {
   type TodoState,
 } from "@/lib/data/todo-placeholder";
 import { parseWarmupItemId, type TodoExtras } from "@/lib/data/todo";
+import { SKIP_NOTE_MAX, SKIP_REASONS, type SkipReason } from "@/lib/data/hand-warmup-rules";
 import { cn } from "@/lib/utils";
 
 /**
@@ -437,6 +438,10 @@ export function TodoLogSheet({
   const [linkOpen, setLinkOpen] = useState(item.status === "postedNoLink" || item.status === "scheduled");
   const [reason, setReason] = useState(item.reason ?? FAIL_REASONS[0]);
   const [note, setNote] = useState("");
+  // Why a hand task could not be done (2026-12-15). Picked, not guessed: the
+  // planner acts on it, so a default that was never looked at would mislead it.
+  const [skipReason, setSkipReason] = useState<SkipReason | null>(null);
+  const needsSkipReason = isHand && outcome === "failed" && skipReason === null;
   const [minutes, setMinutes] = useState(item.loggedMinutes || item.targetMinutes || 15);
 
   // PF-07's states around a save that can fail. `busy` holds the sheet open
@@ -489,7 +494,13 @@ export function TodoLogSheet({
     if (isHand) {
       const taskId = extras?.[item.id]?.handTaskId;
       if (taskId === undefined) return () => Promise.resolve("This task is no longer on the list.");
-      return () => send(`/api/hand-warmups/tasks/${taskId}`, { action: outcome === "failed" ? "skip" : "done" });
+      return () =>
+        send(
+          `/api/hand-warmups/tasks/${taskId}`,
+          outcome === "failed"
+            ? { action: "skip", reason: skipReason, note: note.trim() || null }
+            : { action: "done" },
+        );
     }
 
     if (isStory) {
@@ -696,6 +707,36 @@ export function TodoLogSheet({
                 value={outcome}
                 onChange={(v) => setOutcome(v as "done" | "failed")}
               />
+              {outcome === "failed" && (
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs text-text-muted">Why</span>
+                  <div className="flex flex-wrap gap-2">
+                    {SKIP_REASONS.map((r) => (
+                      <button
+                        key={r.value}
+                        type="button"
+                        aria-pressed={skipReason === r.value}
+                        onClick={() => setSkipReason(r.value)}
+                        className={cn(
+                          "h-10 rounded-full px-3.5 text-xs font-medium transition-colors",
+                          skipReason === r.value
+                            ? "bg-accent-soft text-accent"
+                            : "border border-border text-text-muted hover:text-text-primary",
+                        )}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    maxLength={SKIP_NOTE_MAX}
+                    placeholder="Anything else you saw · optional"
+                    className="rounded-nested border border-border bg-card-raised px-3 py-2.5 text-sm placeholder:text-text-muted/60"
+                  />
+                </div>
+              )}
             </>
           ) : isStory ? (
             <FilterPills
@@ -840,7 +881,7 @@ export function TodoLogSheet({
           >
             Cancel
           </button>
-          <CtaButton onClick={() => void submit()} disabled={busy}>
+          <CtaButton onClick={() => void submit()} disabled={busy || needsSkipReason}>
             {busy ? "Saving…" : error ? "Try again" : "Save"}
           </CtaButton>
         </div>
