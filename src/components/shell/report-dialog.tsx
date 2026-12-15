@@ -14,12 +14,14 @@ import {
   PAGE_PATH_MAX,
   REPORT_ACCOUNTS_MAX,
   REPORT_KINDS,
+  REPORT_TAGS,
   SCREENSHOT_MAX_BYTES,
   SCREENSHOT_TYPES,
   kindLabel,
   reportRefusal,
   type ReportAccountInput,
   type ReportKind,
+  type ReportTag,
 } from "@/lib/data/report-rules";
 import type { ReportAccountOption, ReportPostOption } from "@/lib/data/reports";
 import { formatEtDate } from "@/lib/data/format";
@@ -35,12 +37,25 @@ import { cn } from "@/lib/utils";
  * anywhere in the dialog with Cmd/Ctrl+V, which is how most screenshots
  * arrive. There is no date field: the report is dated the moment it is sent,
  * and the server records who sent it and the page they were on.
+ *
+ * Ticks (Garreth and Yurie, 2026-12-15): optional, from REPORT_TAGS, so what
+ * was seen can be counted and acted on. The words stay the report.
+ *
+ * `initial` opens it already pointed at something: the To-do's "Add a note"
+ * on an account opens an Observation about that account (2026-12-15).
  */
-export function ReportDialog({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState<ReportKind>("issue");
-  const [category, setCategory] = useState("");
+export interface ReportDraft {
+  kind?: ReportKind;
+  category?: string;
+  accounts?: ReportAccountInput[];
+}
+
+export function ReportDialog({ onClose, initial }: { onClose: () => void; initial?: ReportDraft }) {
+  const [kind, setKind] = useState<ReportKind>(initial?.kind ?? "issue");
+  const [category, setCategory] = useState(initial?.category ?? "");
   const [description, setDescription] = useState("");
-  const [accounts, setAccounts] = useState<ReportAccountInput[]>([]);
+  const [accounts, setAccounts] = useState<ReportAccountInput[]>(initial?.accounts ?? []);
+  const [tags, setTags] = useState<ReportTag[]>([]);
   /** The chosen picture and a local link to show it before it is sent. */
   const [shot, setShot] = useState<{ file: File; preview: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +64,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
 
-  const ready = reportRefusal({ kind, category, description, pagePath: null, accounts }) === null;
+  const ready = reportRefusal({ kind, category, description, pagePath: null, accounts, tags }) === null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,7 +90,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
   }
 
   async function send() {
-    const refusal = reportRefusal({ kind, category, description, pagePath: null, accounts });
+    const refusal = reportRefusal({ kind, category, description, pagePath: null, accounts, tags });
     if (refusal) {
       setMessage(refusal);
       return;
@@ -88,6 +103,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
       form.set("category", category);
       form.set("description", description.trim());
       form.set("accounts", JSON.stringify(accounts));
+      if (tags.length > 0) form.set("tags", JSON.stringify(tags));
       const page = window.location.pathname + window.location.search;
       if (page.length <= PAGE_PATH_MAX) form.set("page", page);
       if (shot) form.set("screenshot", await shrinkScreenshot(shot.file));
@@ -176,7 +192,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
 
               <Field label="Category">
                 <select
-                  autoFocus
+                  autoFocus={!initial?.category}
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   disabled={busy}
@@ -195,6 +211,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
 
               <Field label={kind === "observation" ? "What you noticed" : "What happened"}>
                 <textarea
+                  autoFocus={Boolean(initial?.category)}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   disabled={busy}
@@ -208,6 +225,8 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
                   className={cn(DEVICE_INPUT, "resize-y")}
                 />
               </Field>
+
+              <TagsField value={tags} onChange={setTags} disabled={busy} />
 
               <AccountsField value={accounts} onChange={setAccounts} disabled={busy} />
 
@@ -294,6 +313,55 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
+/**
+ * Optional ticks for what was seen (2026-12-15). Several can be on at once.
+ * Toggle chips rather than a list of checkboxes: one tap each, and the row
+ * wraps on a phone.
+ */
+function TagsField({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: ReportTag[];
+  /** A state setter: each tap works from the latest list, so two quick taps
+   *  both count. */
+  onChange: React.Dispatch<React.SetStateAction<ReportTag[]>>;
+  disabled: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs text-text-muted">
+        What you saw <span className="text-text-placeholder">· optional, tick any</span>
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {REPORT_TAGS.map((t) => {
+          const on = value.includes(t.value);
+          return (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={on}
+              disabled={disabled}
+              onClick={() =>
+                onChange((cur) => (cur.includes(t.value) ? cur.filter((v) => v !== t.value) : [...cur, t.value]))
+              }
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                on
+                  ? "border-accent bg-accent/15 text-accent"
+                  : "border-border text-text-muted hover:border-text-muted/50 hover:text-text-primary",
+              )}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Matches shown under the search at once. Typing more narrows them. */
 const MATCHES_SHOWN = 6;
 
@@ -350,9 +418,7 @@ function AccountsField({
           )
           .slice(0, MATCHES_SHOWN);
 
-  function add(o: ReportAccountOption) {
-    onChange([...value, { profile: o.profile, postId: null }]);
-    setQuery("");
+  function loadPosts(o: ReportAccountOption) {
     if (!o.hasPosts || posts[o.profile]) return;
     fetch(`/api/reports/posts?profile=${encodeURIComponent(o.profile)}`)
       .then(async (res) => {
@@ -361,6 +427,25 @@ function AccountsField({
         setPosts((p) => ({ ...p, [o.profile]: data.posts! }));
       })
       .catch(() => setPosts((p) => ({ ...p, [o.profile]: "error" })));
+  }
+
+  // An account the form opened with (the To-do's "Add a note") gets its posts
+  // once the list of accounts is in, the same as one added by hand.
+  const opened = useRef(value);
+  useEffect(() => {
+    if (!options) return;
+    for (const a of opened.current) {
+      const o = options.find((x) => x.profile === a.profile);
+      if (o) loadPosts(o);
+    }
+    // Once, when the options arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options]);
+
+  function add(o: ReportAccountOption) {
+    onChange([...value, { profile: o.profile, postId: null }]);
+    setQuery("");
+    loadPosts(o);
   }
 
   function setPost(profile: string, postId: string | null) {

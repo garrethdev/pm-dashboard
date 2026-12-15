@@ -6,7 +6,10 @@ import {
   parseAccountsField,
   reportRefusal,
   screenshotRefusal,
+  parseTagsField,
   statusOf,
+  tagLabel,
+  tagsRefusal,
   validPagePath,
 } from "@/lib/data/report-rules";
 
@@ -142,5 +145,32 @@ describe("labels", () => {
 
   it("treats an unknown status as open rather than crashing the page", () => {
     expect(statusOf("weird").value).toBe("open");
+  });
+});
+
+describe("report ticks (2026-12-15)", () => {
+  it("accepts none, or any from the list once each", () => {
+    expect(tagsRefusal([])).toBeNull();
+    expect(tagsRefusal(["action_blocked", "looks_normal"])).toBeNull();
+    expect(tagsRefusal(["action_blocked", "action_blocked"])).toBe("A tick is there twice.");
+    expect(tagsRefusal(["made_up"])).toBe("The ticks are not valid.");
+    expect(tagsRefusal("action_blocked")).toBe("The ticks are not valid.");
+  });
+
+  it("reads the form field, and an empty or missing field is no ticks", () => {
+    expect(parseTagsField(null)).toEqual([]);
+    expect(parseTagsField("")).toEqual([]);
+    expect(parseTagsField('["story_missing"]')).toEqual(["story_missing"]);
+    expect(tagsRefusal(parseTagsField("not json"))).toBe("The ticks are not valid.");
+  });
+
+  it("is checked by reportRefusal only when given", () => {
+    const ok = { kind: "observation", category: "accounts", description: "x", pagePath: null, accounts: [] };
+    expect(reportRefusal(ok)).toBeNull();
+    expect(reportRefusal({ ...ok, tags: ["nope"] })).toBe("The ticks are not valid.");
+  });
+
+  it("names each tick in plain words", () => {
+    expect(tagLabel("story_missing")).toBe("Story option missing");
   });
 });

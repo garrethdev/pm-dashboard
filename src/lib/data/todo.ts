@@ -621,6 +621,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       .filter((a) => a.device_id === d.id)
       .map<TodoAccount>((a) => ({
         id: a.id,
+        ...(a.geelark_profile ? { profile: a.geelark_profile } : {}),
         handle: handleLabel(toPlatform(a.platform), a.username, a.display_name) ?? a.geelark_profile ?? `Account ${a.id}`,
         platform: toPlatform(a.platform),
         character: a.character ?? "—",

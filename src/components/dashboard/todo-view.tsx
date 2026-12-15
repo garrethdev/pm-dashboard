@@ -22,8 +22,10 @@ import {
   Smartphone,
   SquaresFour,
   TriangleAlert,
+  NotePencil,
 } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/pill";
+import { openReport } from "@/components/shell/open-report";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import {
   AutomatedMark,
@@ -518,6 +520,26 @@ function AccountGroup({
         <span className="flex shrink-0 items-center gap-1.5 @lg:ml-auto">
           <KindStatus label="Posts" of={progress.posts} />
           <KindStatus label="Warmup" of={progress.warmups} />
+          {/* What Yurie notices while she has the account open, filed against
+              it in one tap (Garreth, 2026-12-15). The same dialog as the
+              floating button, already set to an Observation about this
+              account; the planner reads its ticks. */}
+          {account.profile && (
+            <button
+              type="button"
+              onClick={() =>
+                openReport({
+                  kind: "observation",
+                  category: "accounts",
+                  accounts: [{ profile: account.profile!, postId: null }],
+                })
+              }
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-[11px] font-medium text-text-muted transition-colors hover:border-text-muted/50 hover:text-text-primary"
+            >
+              <NotePencil className="size-3.5" />
+              Add a note
+            </button>
+          )}
         </span>
       </div>
 

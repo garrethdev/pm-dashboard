@@ -12,9 +12,12 @@ import {
   fitUnderCap,
   severityRank,
   RUN_DAYS,
+  SIGNAL_LOOKBACK_DAYS,
+  blockedActions,
   chooseNewRuns,
   planDay,
   stepRun,
+  type AccountSignal,
   type AccountState,
   type Action,
   type Creator,
@@ -39,6 +42,9 @@ import {
  * the accounts. It never pauses, unpauses or retires an account, and never
  * touches the Smart Scheduler, the posting caps or the robot's warmups.
  *
+ * It also reads what people have seen on each account (v_account_signals:
+ * notes with ticks, and tasks skipped with a reason, Garreth 2026-12-15), and
+ * leaves out the actions those rule out (blockedActions in the rules file).
  * Each run, in order:
  *  1. Every open run takes its step: carry over, plan its next day, or end.
  *     A run that ends still flagged goes to the bell.
@@ -86,6 +92,8 @@ export interface HandPlanReport {
   started: { accountId: string; username: string | null; reason: RunReason }[];
   planned: { accountId: string; username: string | null; dayNo: number; tasks: TaskSpec[] }[];
   waiting: { accountId: string; username: string | null; why: string }[];
+  /** Actions left out because of what people saw on the account. */
+  blocked: { accountId: string; username: string | null; actions: Action[]; why: string[] }[];
   expiredTasks: number;
   creatorsOnList: { instagram: number; facebook: number };
 }
@@ -105,7 +113,7 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
   const now = opts.now ?? new Date();
   const today = etDay(now);
 
-  const [daysOff, accountRows, healthRows, holdRows, openRuns, endedRows, creatorRows, followRows, handedRows] =
+  const [daysOff, accountRows, healthRows, holdRows, openRuns, endedRows, creatorRows, followRows, handedRows, signalRows] =
     await Promise.all([
       getDaysOff(),
       sbRestAll<AccountRow>(
@@ -131,6 +139,13 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
       ),
       sbRestAll<{ creator_id: number; account_id: string }>(
         `${TASK_TABLE}?select=creator_id,${ACCOUNT_FK_COL}&action=eq.follow&creator_id=not.is.null`,
+      ),
+      // Notes and skipped tasks, as far back as any rule looks (a day extra
+      // for the time zone: the rule itself counts New York days).
+      sbRestAll<{ account_id: string; at: string; kind: string; label: string | null; tags: string[] | null }>(
+        `v_account_signals?select=${ACCOUNT_FK_COL},at,kind,label,tags` +
+          "&kind=in.(observation,issue,task_skipped)" +
+          `&at=gte.${addDays(today, -(SIGNAL_LOOKBACK_DAYS + 1))}`,
       ),
     ]);
 
@@ -162,6 +177,26 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
     };
   };
   const name = (id: string) => accountById.get(id)?.username ?? null;
+
+  // ---- What people have seen on each account, and what it rules out today.
+  const signals = new Map<string, AccountSignal[]>();
+  for (const r of signalRows) {
+    const day = etDay(new Date(r.at));
+    const list = signals.get(r.account_id) ?? [];
+    if (r.kind === "task_skipped") {
+      const reason = r.tags?.[0];
+      if (reason && r.label) list.push({ kind: "skip", day, reason, action: r.label as Action });
+    } else if (r.tags && r.tags.length > 0) {
+      list.push({ kind: "note", day, tags: r.tags });
+    }
+    signals.set(r.account_id, list);
+  }
+  const blockedFor = new Map<string, Map<Action, string>>();
+  for (const [id, list] of signals) {
+    const b = blockedActions(list, today);
+    if (b.size > 0) blockedFor.set(id, b);
+  }
+  const blocked = (id: string): ReadonlySet<Action> => new Set(blockedFor.get(id)?.keys() ?? []);
 
   // ---- What the planner knows about creators.
   const creators: Creator[] = creatorRows.map((c) => ({
@@ -212,6 +247,12 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
     started: [],
     planned: [],
     waiting: [],
+    blocked: [...blockedFor].map(([id, b]) => ({
+      accountId: id,
+      username: name(id),
+      actions: [...b.keys()],
+      why: [...new Set(b.values())],
+    })),
     expiredTasks: 0,
     creatorsOnList: {
       instagram: creators.filter((c) => c.platform === "instagram").length,
@@ -254,7 +295,14 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
       report.ended.push({ accountId: run.account_id, username: name(run.account_id), outcome: step.outcome });
     } else if (step.kind === "plan") {
       stillOpen.add(run.account_id);
-      const tasks = planDay(step.dayNo, run.reason, account.platform as Platform, historyFor(run.account_id, run.id), ctx);
+      const tasks = planDay(
+        step.dayNo,
+        run.reason,
+        account.platform as Platform,
+        historyFor(run.account_id, run.id),
+        ctx,
+        blocked(run.account_id),
+      );
       wantsDay.push({ run, dayNo: step.dayNo, tasks, body });
     } else {
       stillOpen.add(run.account_id);
@@ -289,7 +337,13 @@ export async function runHandWarmupPlanner(opts: { dry?: boolean; now?: Date } =
   const candidates = accountRows.map((a) => stateOf(a.id));
   for (const { account, reason } of chooseNewRuns(candidates, stillOpen, ended, today, daysOff)) {
     if (used >= DAILY_TASK_CAP) break;
-    const tasks = planDay(1, reason, account.platform as Platform, historyFor(account.id, null), ctx);
+    const tasks = planDay(1, reason, account.platform as Platform, historyFor(account.id, null), ctx, blocked(account.id));
+    // Everything ruled out by what was seen on it: no run today, rather than
+    // a run that starts with nothing to do.
+    if (tasks.length === 0) {
+      report.waiting.push({ accountId: account.id, username: name(account.id), why: "every task ruled out by a note" });
+      continue;
+    }
     if (!fitUnderCap([tasks.length], used)[0]) continue;
     used += tasks.length;
     inserts.push({ run: null, accountId: account.id, reason, dayNo: 1, tasks });

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Flag, ListChecks, NotePencil, X } from "@/components/ui/icons";
-import { ReportDialog } from "@/components/shell/report-dialog";
+import { ReportDialog, type ReportDraft } from "@/components/shell/report-dialog";
+import { OPEN_REPORT_EVENT } from "@/components/shell/open-report";
 import { cn } from "@/lib/utils";
 
 /**
@@ -46,9 +47,20 @@ const ACTION_CLASS =
 
 export function ReportButton() {
   const [open, setOpen] = useState(false);
-  const [reporting, setReporting] = useState(false);
+  /** The dialog, open with what it starts from; null when closed. */
+  const [reporting, setReporting] = useState<ReportDraft | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // "Add a note" elsewhere on the page opens this same dialog (2026-12-15).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      setOpen(false);
+      setReporting((e as CustomEvent<ReportDraft>).detail ?? {});
+    };
+    window.addEventListener(OPEN_REPORT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_REPORT_EVENT, onOpen);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -86,7 +98,7 @@ export function ReportButton() {
             type="button"
             onClick={() => {
               setOpen(false);
-              setReporting(true);
+              setReporting({});
             }}
             style={delay(1)}
             className={cn(ACTION_CLASS, ACTION_MOTION, "origin-bottom-right", shown)}
@@ -126,7 +138,7 @@ export function ReportButton() {
         </button>
       </div>
 
-      {reporting && <ReportDialog onClose={() => setReporting(false)} />}
+      {reporting && <ReportDialog initial={reporting} onClose={() => setReporting(null)} />}
     </>
   );
 }

@@ -33,6 +33,52 @@ export const ISSUE_CATEGORIES = [
 
 export type IssueCategory = (typeof ISSUE_CATEGORIES)[number]["value"];
 
+/**
+ * Ticks a report can carry (Garreth and Yurie, 2026-12-15), so what people
+ * notice on an account can be counted and acted on. Optional: the free text is
+ * still the report, and anything not on this list goes there. The database
+ * CHECK (supabase/migrations/20261215120000_account_notes_and_signals.sql)
+ * lists the same values. The hand warm-up planner reads `action_blocked` and
+ * `story_missing` (src/lib/data/hand-warmup-rules.ts).
+ */
+export const REPORT_TAGS = [
+  { value: "action_blocked", label: "Action blocked" },
+  { value: "story_missing", label: "Story option missing" },
+  { value: "music_unavailable", label: "Music unavailable" },
+  { value: "comments_hidden", label: "Comments hidden" },
+  { value: "follower_drop", label: "Follower drop" },
+  { value: "login_check", label: "Login check" },
+  { value: "looks_normal", label: "Looks normal" },
+] as const;
+
+export type ReportTag = (typeof REPORT_TAGS)[number]["value"];
+
+export function isReportTag(v: unknown): v is ReportTag {
+  return REPORT_TAGS.some((t) => t.value === v);
+}
+
+export function tagLabel(v: string): string {
+  return REPORT_TAGS.find((t) => t.value === v)?.label ?? v;
+}
+
+/** Why a list of tags cannot be saved, or null when it can. An empty list is fine. */
+export function tagsRefusal(v: unknown): string | null {
+  if (!Array.isArray(v) || !v.every(isReportTag)) return "The ticks are not valid.";
+  if (new Set(v).size !== v.length) return "A tick is there twice.";
+  return null;
+}
+
+/** The tags field of the form: JSON text, or nothing. Not-JSON reads as not-a-list. */
+export function parseTagsField(raw: FormDataEntryValue | null): unknown {
+  if (raw === null || raw === "") return [];
+  if (typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 /** An issue's status. An observation has none. */
 export const ISSUE_STATUSES = [
   { value: "open", label: "Open", tone: "warn" },
@@ -93,6 +139,8 @@ export function reportRefusal(input: {
   description: unknown;
   pagePath: unknown;
   accounts: unknown;
+  /** Optional, so older callers need not pass it. */
+  tags?: unknown;
 }): string | null {
   if (!isReportKind(input.kind)) return "Choose Issue or Observation.";
   if (!isIssueCategory(input.category)) return "Choose a category.";
@@ -103,6 +151,10 @@ export function reportRefusal(input: {
     return `Keep it under ${DESCRIPTION_MAX} characters.`;
   }
   if (input.pagePath != null && !validPagePath(input.pagePath)) return "That page address is not valid.";
+  if (input.tags !== undefined) {
+    const bad = tagsRefusal(input.tags);
+    if (bad) return bad;
+  }
   return accountsRefusal(input.accounts);
 }
 
