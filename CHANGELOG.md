@@ -40,6 +40,24 @@ posts. No TikTok account is flagged today. The scheduler and health-review views
 built on top still read, and only the server role can read the cached copy, as
 before. The held-back flag has still not been seen to fire on a new post.
 
+## 2026-12-15 — To-do: caption and comment sit beside the post's picture
+
+**Where it came from:** Garreth, 2026-12-15, with a screenshot of a Thursday
+Story row: the caption and the long "comment to post and pin" were stacked under
+the picture, making each post row very tall while the space to the right of the
+picture stayed empty.
+
+**What changed:** on a wide screen the caption and the comment now sit to the
+right of the picture, so a post row is about as tall as its picture. Download
+video and Copy caption (and a warm-up task's Open profile) moved from the
+middle of the row up to the task's name, level with it, so they are in the
+same place on every row. On a phone nothing changes: there is no room beside
+the picture, so the words stay full width under it.
+
+**Checked:** in the app's sample To-do list, at desktop width and at phone
+width (headless Chrome, dark mode). Not yet seen in Safari or with a real day's
+list.
+
 ## 2026-12-15 — Bell: "Phone 1 needs a restart"
 
 **Where it came from:** Czedrick, 2026-12-15, after Yurie's logs of 10 to 14
