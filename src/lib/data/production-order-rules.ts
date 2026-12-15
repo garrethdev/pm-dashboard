@@ -4,7 +4,8 @@
  *
  * Since 2026-10-19 a new content type has a priority week: the Smart Scheduler
  * gives it to every account first, every working day, for 7 days, and its
- * sister types get less until it ends. So a row can carry two rates:
+ * sister types get less until it ends. Since 2026-12-15 lanes marked
+ * goes_first (Story Wall) come before it, all the time. So a row can carry two rates:
  * `weeklyDemand`, which holds for `currentRateDays` more days, and
  * `normalWeeklyDemand`, which applies after. With no priority week running,
  * `currentRateDays` is null and this is the old `weekly x days/7 - pool`.
@@ -74,10 +75,11 @@ export function shareByDemand<T extends { normalWeeklyDemand: number }>(
 /**
  * The hover text on a new content type's "New" pill (the pill itself just says
  * "New", Garreth 2026-11-26): when its priority week ends, or that it starts
- * with its first post.
+ * with its first post. "Ahead of the usual lanes", not "first": since
+ * 2026-12-15 the goes_first lanes (Story Wall) come before it.
  */
 export function newTypeDetail(priorityUntil: string | null): string {
-  if (!priorityUntil) return "Goes first on every account for 7 days, starting with its first post";
+  if (!priorityUntil) return "Goes ahead of the usual lanes on every account for 7 days, starting with its first post";
   const d = new Date(`${priorityUntil}T00:00:00Z`);
-  return `Goes first on every account until ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+  return `Goes ahead of the usual lanes on every account until ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
 }

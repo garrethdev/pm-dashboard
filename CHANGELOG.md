@@ -20,6 +20,63 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-15 — Story Wall goes first, and the scheduler checks the +40% weekly goal
+
+**Where it came from:** Garreth, 2026-12-15. He asked for the Smart Scheduler
+to put Story Wall first, not only the newest lanes, and to account for posting
+40% more each week than the week before. A check that day found Story Wall
+had 92 videos ready but no slots since Dec 10. Trend Format, Rules List and
+Thursday Story counted as new lanes, and a new lane goes first on every
+account for its first week, so together they took every slot. Garreth chose:
+Story Wall always first; the goal counts posts; the scheduler warns when the
+caps fall short and never raises caps itself.
+
+**What changed (Smart Scheduler 1.6.0, n8n, live 2026-12-15):**
+- **Story Wall is every account's first pick**, ahead of new lanes, until
+  that account has had its 12 Story Walls for the week. It still never posts
+  twice in one day on one account, so an account with 2 or 3 a day gets
+  Story Wall and then the next lanes.
+- **Weekly goal.** Each planning run counts last week's posted posts, adds
+  40%, and compares that with what this week's caps allow. If the caps come
+  to less, it adds a "weekly_goal" Shortfall to the dashboard saying how many
+  posts short. It never posts more than an account's cap.
+- Story Wall was added to the scheduler's media list, so a row whose video is
+  missing can no longer be picked.
+
+**Checked:** a dry run against live data on 2026-12-15 (nothing written), old
+code against new. For Dec 17, Story Wall went from 5 slots to 11. The goal
+check read: last week 102 posted, goal 143, caps allow 142, 1 short. The new
+code is the active version in n8n (version 57e4a318). Not yet seen in a real
+nightly run; the next planning night is Dec 17, 01:00 ET. Before-change copy:
+`~/story-writer-backups/2026-12-15/smart-scheduler-1.5.0.json`.
+
+**Still open (in BACKLOG.md):** six other lanes are still missing from the
+media list.
+
+**Inventory follows it (same day, migration `inventory_story_wall_first`).**
+Asked for in the same session, so the Inventory page and the production order
+match the new rule.
+- Lanes that go first are now a setting on the lane list
+  (`content_type_registry.goes_first`). Only Story Wall is marked. The
+  scheduler reads it from 1.6.1 (live the same day, n8n version 15f9cbc6), so the rule is in one place
+  instead of being copied in the code.
+- The Inventory demand now gives Story Wall one a posting day on every account
+  first, then new lanes, then the rest by their weekly targets. Before, it
+  wanted **0** Story Walls a week while the new lanes' weeks ran, and 55 after.
+  Now it wants **82** a week. The week's total is unchanged at 142.
+- What each lane wants after the new lanes' weeks end now also puts Story Wall
+  first. Before, that was a plain split by weekly target.
+- The "New" pill's hover text now says a new lane "goes ahead of the usual
+  lanes" rather than "goes first".
+
+**Checked:** before applying, the new rule ran as a read-only query against
+the live data, next to the old function. Read back after applying: Story Wall
+82 a week (stock 92, "low", 154 to make for 21 days), Thursday Story 36 and
+Rules List 24 (both empty), Character 6 14-day target 284, short 60. Access to
+the function is unchanged (`postgres` and `service_role` only). The scheduler
+1.6.1 dry run placed the same posts as 1.6.0. The live page has not been looked
+at yet.
+
 ## 2026-12-15 — Yurie's notes now steer the hand warm-ups
 
 **Where it came from:** Garreth, 2026-12-15. He asked for Yurie's observations

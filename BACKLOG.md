@@ -312,6 +312,18 @@ reading data frozen at Sept 12. The new agent (`iW82SsE2IcVucaZY`) should be on
 whatever watch list this item produces: the check that matters is "new rows in
 `story_bank` in the last 4 days", not "the workflow ran".
 
+## Smart Scheduler 1.6.0 follow-ups (2026-12-15)
+
+- **Six lanes are still missing from the scheduler's media list:**
+  kitchen_quote_video, womens_complaints, trend_format_video,
+  rules_list_video, thursday_story_video, rich_life_carousel. Their pool reads
+  skip the "picture or video is there" check. Their database triggers are the
+  only net.
+- **The weekly-goal warning only reaches the dashboard.** It is a Shortfall
+  row, and the scheduler's email goes to Czedrick and only on errors. If
+  Garreth wants it by email, the email step needs a new condition and his
+  address.
+
 ## Hand warm-up list follow-ups (2026-12-06)
 
 - **No Facebook pages to follow yet.** `follow_creators` has Instagram and
