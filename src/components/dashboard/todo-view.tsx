@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { Dropdown } from "@/components/ui/dropdown";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -23,6 +24,7 @@ import {
   SquaresFour,
   TriangleAlert,
   NotePencil,
+  Play,
 } from "@/components/ui/icons";
 import { StatusPill } from "@/components/ui/pill";
 import { openReport } from "@/components/shell/open-report";
@@ -674,6 +676,8 @@ function ItemRow({
             <Images className="size-4" />
           ) : item.kind === "hand" ? (
             <UserPlus className="size-4" />
+          ) : item.kind === "golive" ? (
+            <Play className="size-4" />
           ) : (
             <ListChecks className="size-4" />
           )}
@@ -749,6 +753,9 @@ function ItemRow({
         </div>
       )}
 
+      {/* The 7-day plan's go-live: one press unpauses posting and records the day. */}
+      {item.kind === "golive" && item.goLive?.ready && <GoLiveButton profile={item.goLive.profile} />}
+
       {/* A hand warm-up task names a creator: one tap opens her profile. */}
       {!finished && item.kind === "hand" && item.profileUrl && (
         <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
@@ -764,6 +771,55 @@ function ItemRow({
         </div>
       )}
     </li>
+  );
+}
+
+/**
+ * Go live, for an account on the 7-day warmup plan (2026-12-16): unpauses its
+ * posting and records today as its go-live day, from which the scheduler gives
+ * it 1 post a day for a week, then 2, then its normal cadence. The Facebook
+ * mirror is set up by hand, as the row says. The list is read again after.
+ */
+function GoLiveButton({ profile }: { profile: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function goLive() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/accounts/warmup-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile, action: "go_live" }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        setError(body?.error ?? `Going live failed (HTTP ${res.status}). Nothing was changed.`);
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Couldn't reach the server. Nothing was changed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-1 @lg:w-auto @lg:shrink-0 @lg:self-start">
+      <div className="flex items-center gap-2">
+        <RowButton icon={<Play className="size-3.5" />} short="Go live" disabled={busy} onClick={() => void goLive()}>
+          Go live
+        </RowButton>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs font-medium text-pill-red">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

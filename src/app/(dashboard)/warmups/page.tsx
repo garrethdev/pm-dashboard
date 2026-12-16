@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DashCard } from "@/components/ui/card";
+import { PlanWeeksCard } from "@/components/dashboard/plan-weeks-card";
 import { WarmupsView } from "@/components/dashboard/warmups-view";
 import { getRobotPanel } from "@/lib/data/robot-reports";
 import { upstreamMessage } from "@/lib/data/upstream-error";
@@ -29,7 +30,15 @@ async function WarmupsLive() {
       </div>
     );
   }
-  return <WarmupsView data={data} robot={await robot} />;
+  return (
+    <div className="flex flex-col gap-5">
+      <WarmupsView data={data} robot={await robot} />
+      {/* New Instagram accounts by week (7-day warmup plan, 2026-12-16). */}
+      <Suspense fallback={null}>
+        <PlanWeeksCard />
+      </Suspense>
+    </div>
+  );
 }
 
 /**

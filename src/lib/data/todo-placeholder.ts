@@ -21,7 +21,12 @@ import type { TodoExtras } from "@/lib/data/todo";
 /** A post to make by hand, a warmup session to run, or a Story/Highlight
  *  (Character 6, 2026-12-04): an everyday story posted by hand and added to
  *  the account's highlights, never counted as a post. */
-export type TodoItemKind = "post" | "warmup" | "story" | "hand";
+/**
+ * `golive`: an account on the 7-day warmup plan that is due to go live
+ * (2026-12-16). Not ticked; it has its own Go live button, or, while it is
+ * waiting for its 10th finished warmup, only says how many it has.
+ */
+export type TodoItemKind = "post" | "warmup" | "story" | "hand" | "golive";
 
 /**
  * Every status a to-do item can be in (decision 7, Garreth 2026-09-19).
@@ -79,6 +84,12 @@ export type TodoItem = {
    * far through its run it is ("Day 2 of 5").
    */
   handRun?: { label: string; line: string; day: string; tone: "danger" | "warn" | "gray" };
+  /**
+   * Go-live items only (7-day warmup plan): the account to go live, and
+   * whether it may yet. `ready` false = due, but fewer than `needed` warmups
+   * finished, so the row only says how many it has.
+   */
+  goLive?: { profile: string; ready: boolean; finished: number; needed: number; dueOn: string };
   /** Hand warm-up tasks only: a line of advice under the task. */
   hint?: string;
   /** Hand warm-up tasks only: the creator's profile, opened from the row. */

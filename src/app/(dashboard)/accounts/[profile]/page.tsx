@@ -10,6 +10,7 @@ import { PlatformIcon } from "@/components/ui/platform-icon";
 import { AccountAnalyticsMode } from "@/components/dashboard/account-analytics-mode";
 import { AccountDetailTabs } from "@/components/dashboard/account-detail-tabs";
 import { AccountDeviceCard } from "@/components/dashboard/account-device-card";
+import { WarmupPlanCard } from "@/components/dashboard/warmup-plan-card";
 import { AccountPostsView } from "@/components/dashboard/account-posts-view";
 import { AccountTaskLog } from "@/components/dashboard/account-task-log";
 import { WarmupReportLog } from "@/components/dashboard/warmup-report-log";
@@ -262,6 +263,8 @@ export default async function AccountDetailPage({
       </Card>
 
       <AccountDeviceCard profile={data.profile} />
+      {/* The 7-day warmup plan (2026-12-16). Instagram accounts on a phone only. */}
+      <WarmupPlanCard profile={data.profile} />
 
       {/* mt-6 on top of the column's gap-3 — the tab row starts a new section,
           and at 12px it read as another row of the header card. */}

@@ -4,6 +4,7 @@ import {
   hasHeldBackStreak,
   hasZeroStreak,
   missedWarmupDays,
+  restoreCopy,
   settleOpenHold,
   startCopy,
   type PostRead,
@@ -227,5 +228,32 @@ describe("TikTok held back the last 3 posts", () => {
     expect(startCopy("zero_views_again", "@x", undefined, "TikTok held back the last 3 posts").title).toBe(
       "@x held back again. Retire it?",
     );
+  });
+});
+
+describe("the 7-day plan's hold (plan_views)", () => {
+  const hold = { rule: "plan_views" as const, startDay: "2026-12-30", daysNeeded: null };
+
+  it("stays open while posting is paused, whatever warmups are done", () => {
+    const sessions: SessionLite[] = [
+      { startedAt: "2026-12-30T15:00:00Z", minutes: 20, sessionNo: 1, mode: "manual" },
+      { startedAt: "2026-12-30T20:00:00Z", minutes: 20, sessionNo: 2, mode: "manual" },
+    ];
+    expect(settleOpenHold(hold, { isActive: true, postingPaused: true, warmupMode: "script" }, sessions)).toBeNull();
+  });
+
+  it("steps aside when somebody unpauses it by hand", () => {
+    expect(settleOpenHold(hold, { isActive: true, postingPaused: false, warmupMode: "script" }, [])).toBe("overridden");
+  });
+
+  it("ends as retired when the account is retired", () => {
+    expect(settleOpenHold(hold, { isActive: false, postingPaused: true, warmupMode: "script" }, [])).toBe("retired");
+  });
+
+  it("says posting is paused and the plan starts again, and nothing about Manual", () => {
+    const copy = startCopy("plan_views", "@nora", undefined, "3 of 5 posts since going live got 10 views or fewer");
+    expect(copy.title).toBe("@nora paused: 3 of 5 posts since going live got 10 views or fewer");
+    expect(copy.body).not.toMatch(/Manual/);
+    expect(restoreCopy("plan_views", "@nora", "script").title).toBe("@nora posting again");
   });
 });
