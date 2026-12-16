@@ -5,18 +5,17 @@ import { accountDetailTag } from "@/lib/data/account-detail";
 import { ACCOUNT_ID_COL, type AccountId } from "@/lib/data/account-id";
 import { requireSession } from "@/lib/api-auth";
 import { sbRest } from "@/lib/data/supabase";
-import { endPlanHold } from "@/server/auto-holds";
+import { goLiveNow } from "@/server/auto-holds";
 import {
   enrolPlan,
   getPlanStatus,
-  markPlanLive,
   readPlan,
   removePlan,
   setPlanStart,
   todayET,
   validDay,
 } from "@/lib/data/warmup-plans";
-import { actingUserEmail, auditLog, setPostingPaused, validProfile } from "@/lib/data/writes";
+import { actingUserEmail, auditLog, validProfile } from "@/lib/data/writes";
 
 type Action = "enrol" | "start" | "remove" | "go_live";
 const ACTIONS: readonly Action[] = ["enrol", "start", "remove", "go_live"];
@@ -38,7 +37,10 @@ interface AccountRow {
  *   remove   { profile, action }             take it off the plan
  *   go_live  { profile, action }             unpause posting and record today as
  *                                            the go-live day; only once it is due
- *                                            (day 8) and 10 warmups are finished
+ *                                            (day 8) and 10 warmups are finished.
+ *                                            The morning run does the same by
+ *                                            itself (2026-12-17); this is for
+ *                                            going live before it comes round
  *
  * Instagram accounts only: the plan is for Instagram. Every change is written
  * to the account's history.
@@ -129,27 +131,9 @@ export async function POST(request: Request) {
           { status: 409 },
         );
       }
-      const day = todayET();
-      // Unpause through the same write the pause switch uses, so the account's
-      // note and history read the same way; then the go-live day, which the
-      // scheduler counts its 1-a-day and 2-a-day weeks from.
-      if (account.posting_paused !== false) await setPostingPaused(profile, false, userEmail);
-      await markPlanLive(account.id, day);
-      await auditLog({
-        userEmail,
-        action: "pause_toggle",
-        target: profile,
-        oldValue: { posting_paused: account.posting_paused },
-        newValue: { posting_paused: false, via: "warmup_plan_go_live" },
-      });
-      await auditLog({
-        userEmail,
-        action: "warmup_plan_go_live",
-        target: profile,
-        oldValue: { started_on: plan!.startedOn, finished_warmups: status.finished },
-        newValue: { went_live_on: day },
-      });
-      await endPlanHold(account.id, account.username);
+      // The same steps the morning run takes when it goes live by itself
+      // (goLiveNow): unpause, record the day, history, end a plan_views hold.
+      await goLiveNow({ ...account, geelark_profile: profile }, plan!, status.finished, userEmail, todayET());
     }
 
     revalidateTag(ACCOUNTS_TAG, { expire: 0 });

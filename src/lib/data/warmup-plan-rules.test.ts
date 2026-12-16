@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PostRead } from "./auto-hold-rules";
 import {
   addDays,
+  canGoLiveByItself,
   finishedWarmups,
   firstFinishedDay,
   goLiveDueOn,
@@ -144,6 +145,42 @@ describe("go-live to-do item", () => {
     expect(goLiveItem("27175482375425142", "Profile 8", planStatus(plan, 10, "2026-12-23"))?.id).toBe(
       "gl27175482375425142",
     );
+  });
+});
+
+describe("going live by itself (morning run)", () => {
+  it("goes live when due on a working day with no hold open", () => {
+    expect(canGoLiveByItself("due", true, [])).toBe(true);
+  });
+
+  it("waits before day 8, short of 10 warmups, and once live", () => {
+    expect(canGoLiveByItself("warming", true, [])).toBe(false);
+    expect(canGoLiveByItself("waiting", true, [])).toBe(false);
+    expect(canGoLiveByItself("live", true, [])).toBe(false);
+  });
+
+  it("waits on the day off", () => {
+    expect(canGoLiveByItself("due", false, [])).toBe(false);
+  });
+
+  it("waits while another hold is open, but not for the plan's own", () => {
+    expect(canGoLiveByItself("due", true, ["robot_failing"])).toBe(false);
+    expect(canGoLiveByItself("due", true, ["plan_views"])).toBe(true);
+  });
+});
+
+describe("go-live day to-do item", () => {
+  const live = { startedOn: "2026-12-16", wentLiveOn: "2026-12-23" };
+
+  it("asks for the Facebook mirror on the go-live day, with no button", () => {
+    const item = goLiveItem("205", "Profile 103", planStatus(live, 12, "2026-12-23"), true);
+    expect(item?.label).toBe("Went live today: set up its Facebook mirror");
+    expect(item?.goLive?.ready).toBe(false);
+    expect(item?.goLive?.live).toBe(true);
+  });
+
+  it("is gone the day after", () => {
+    expect(goLiveItem("205", "Profile 103", planStatus(live, 12, "2026-12-24"), false)).toBeNull();
   });
 });
 

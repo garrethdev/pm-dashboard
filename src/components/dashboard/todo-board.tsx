@@ -319,7 +319,8 @@ export function TodoCheck({
   const scheduled = item.status === "scheduled";
 
   // The script's own work. It is shown, but nobody ticks it off by hand.
-  // Nor a go-live item (7-day plan): its own Go live button does the work.
+  // Nor a go-live item (7-day plan): its own Go live button does the work,
+  // or, once live, the row is only a reminder of the Facebook mirror.
   if (item.automated || item.kind === "golive") {
     return (
       <span

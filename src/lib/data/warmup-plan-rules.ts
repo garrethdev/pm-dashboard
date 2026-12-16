@@ -9,6 +9,14 @@
  * the scheduler then gives it 1 post a day for a week, 2 a day the next week,
  * and its normal cadence after that (v_scheduler_account_config_all).
  *
+ * GOING LIVE BY ITSELF (Czedrick, 2026-12-17: "build the automatic go
+ * live"). The morning run of the automatic holds goes live for every account
+ * that is due (day 8 or later, 10 finished warmups), on a working day, with
+ * no automatic hold open other than the plan's own (canGoLiveByItself). The
+ * Go live button stays for the day an account reaches its 10th warmup after
+ * that morning's run. The Facebook mirror is still set up by hand: the To-do
+ * list asks for it on the go-live day.
+ *
  * THE HEALTH CHECK (rule plan_views, run with the other automatic holds). For
  * the first 21 days after going live, if views collapse, posting is paused
  * and the plan starts again from that day. Views have collapsed when, among
@@ -148,22 +156,52 @@ export function planStatus(plan: PlanRow, finished: number, today: string): Plan
 }
 
 /**
- * The To-do item for an account whose go-live is due: "Go live" once 10
- * warmups are finished, or, before that, a row that only says how many it
- * has. Null while it is still warming, and once it is live.
+ * Whether the morning run puts this account live by itself: it is due (day 8
+ * or later and 10 finished warmups), it is a working day (somebody is there
+ * to set up the Facebook mirror), and no automatic hold is open on it other
+ * than the plan's own plan_views, which going live ends. A robot_failing hold
+ * means its warmups are not happening, so it waits.
  */
-export function goLiveItem(accountId: string, profile: string, status: PlanStatus): TodoItem | null {
-  if (status.stage !== "due" && status.stage !== "waiting") return null;
+export function canGoLiveByItself(stage: PlanStage, workingDay: boolean, openHoldRules: readonly string[]): boolean {
+  return stage === "due" && workingDay && openHoldRules.every((r) => r === "plan_views");
+}
+
+/**
+ * The To-do item for an account on the plan, from day 8:
+ * - waiting: a row that only says how many finished warmups it has;
+ * - due: a Go live button (the morning run goes live by itself, so this is
+ *   only seen when the 10th warmup came after that run);
+ * - live since today: set up its Facebook mirror.
+ * Null while it is still warming, and on later days once it is live.
+ */
+export function goLiveItem(
+  accountId: string,
+  profile: string,
+  status: PlanStatus,
+  wentLiveToday = false,
+): TodoItem | null {
+  const live = status.stage === "live";
+  if (live && !wentLiveToday) return null;
+  if (!live && status.stage !== "due" && status.stage !== "waiting") return null;
   const ready = status.stage === "due";
   return {
     id: `gl${accountId}`,
     kind: "golive",
-    label: ready
-      ? "Go live: unpause posting and set up its Facebook mirror"
-      : `Go live waits: ${status.finished} of ${status.needed} warmups finished`,
+    label: live
+      ? "Went live today: set up its Facebook mirror"
+      : ready
+        ? "Go live: unpause posting and set up its Facebook mirror"
+        : `Go live waits: ${status.finished} of ${status.needed} warmups finished`,
     due: "Today",
     status: "todo",
-    goLive: { profile, ready, finished: status.finished, needed: status.needed, dueOn: status.dueOn },
+    goLive: {
+      profile,
+      ready,
+      ...(live ? { live: true } : {}),
+      finished: status.finished,
+      needed: status.needed,
+      dueOn: status.dueOn,
+    },
   };
 }
 
