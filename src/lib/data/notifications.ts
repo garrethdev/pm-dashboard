@@ -573,7 +573,7 @@ async function storedNotifications(
           ? `/carousel-generator/batches/${r.target ?? ""}`
           : r.type === "proxy_replace"
             ? "/proxies"
-            : r.type === "auto_hold" && profileNum(r.target)
+            : (r.type === "auto_hold" || r.type === "plan_go_live") && profileNum(r.target)
               ? `/accounts/${profileNum(r.target)}`
               : "/accounts",
       };

@@ -129,9 +129,21 @@ export function WarmupPlanControls({ profile, view }: { profile: string; view: P
             <Fact label="Went live" value={shortDay(view.wentLiveOn)} />
             <Fact label="Posting" value={view.postingWeek ? WEEK[view.postingWeek] : "Not yet"} />
           </div>
+          {view.stage === "warming" && (
+            <p className="text-xs text-text-muted">
+              Goes live by itself on the morning of {shortDay(view.dueOn)} if it has {view.needed} finished warmups by
+              then, otherwise the first working morning after it does.
+            </p>
+          )}
           {view.stage === "waiting" && (
             <p className="text-xs text-text-muted">
-              Due since {shortDay(view.dueOn)}, but it goes live only after {view.needed} finished warmups.
+              Due since {shortDay(view.dueOn)}. It goes live by itself the first working morning it has {view.needed}{" "}
+              finished warmups.
+            </p>
+          )}
+          {view.stage === "due" && (
+            <p className="text-xs text-text-muted">
+              Goes live by itself the next working morning, or press Go live to start today.
             </p>
           )}
           {view.watchUntil && (

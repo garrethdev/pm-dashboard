@@ -127,7 +127,8 @@ export async function getPlanStatus(
 
 /**
  * Today's go-live items, by account, for the To-do list: plan accounts not yet
- * live whose day 8 has come (ready, or waiting for warmups).
+ * live whose day 8 has come (ready, or waiting for warmups), and those that
+ * went live today (set up the Facebook mirror).
  */
 export async function readGoLiveItems(
   accounts: { id: AccountId; geelark_profile: string | null; platform: string | null }[],
@@ -136,13 +137,14 @@ export async function readGoLiveItems(
   const out = new Map<AccountId, TodoItem>();
   const ig = accounts.filter((a) => a.platform === "instagram" && a.geelark_profile);
   if (ig.length === 0) return out;
-  const plans = (await readPlans(ig.map((a) => a.id))).filter((p) => !p.wentLiveOn);
+  const today = todayET(now);
+  const plans = (await readPlans(ig.map((a) => a.id))).filter((p) => !p.wentLiveOn || p.wentLiveOn === today);
   if (plans.length === 0) return out;
   const finished = await finishedSinceStart(plans);
-  const today = todayET(now);
   const profiles = new Map(ig.map((a) => [a.id, a.geelark_profile!]));
   for (const p of plans) {
-    const item = goLiveItem(p.accountId, profiles.get(p.accountId)!, planStatus(p, finished.get(p.accountId) ?? 0, today));
+    const status = planStatus(p, finished.get(p.accountId) ?? 0, today);
+    const item = goLiveItem(p.accountId, profiles.get(p.accountId)!, status, p.wentLiveOn === today);
     if (item) out.set(p.accountId, item);
   }
   return out;
@@ -216,7 +218,8 @@ export function restartPlan(accountId: AccountId, day: string): Promise<void> {
  * unpause in the dashboard's history), and were lost (banned).
  *
  * Gone live comes from the history (`dashboard_audit_log`, pause_toggle to
- * unpaused; the Go live button writes one too), not from the first post: the
+ * unpaused; going live writes one too, by itself or by the button), not from
+ * the first post: the
  * first post lags the unpause by up to four days and some live accounts have
  * no post read yet (checked 2026-12-16). Every account made since September
  * was created paused, so its first unpause is its go-live.

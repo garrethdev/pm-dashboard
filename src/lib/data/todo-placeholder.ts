@@ -23,7 +23,8 @@ import type { TodoExtras } from "@/lib/data/todo";
  *  the account's highlights, never counted as a post. */
 /**
  * `golive`: an account on the 7-day warmup plan that is due to go live
- * (2026-12-16). Not ticked; it has its own Go live button, or, while it is
+ * (2026-12-16), or that went live today and needs its Facebook mirror
+ * (2026-12-17). Not ticked; it has its own Go live button, or, while it is
  * waiting for its 10th finished warmup, only says how many it has.
  */
 export type TodoItemKind = "post" | "warmup" | "story" | "hand" | "golive";
@@ -87,9 +88,10 @@ export type TodoItem = {
   /**
    * Go-live items only (7-day warmup plan): the account to go live, and
    * whether it may yet. `ready` false = due, but fewer than `needed` warmups
-   * finished, so the row only says how many it has.
+   * finished, so the row only says how many it has. `live` = it went live
+   * today (by itself or by the button): the row asks for its Facebook mirror.
    */
-  goLive?: { profile: string; ready: boolean; finished: number; needed: number; dueOn: string };
+  goLive?: { profile: string; ready: boolean; live?: boolean; finished: number; needed: number; dueOn: string };
   /** Hand warm-up tasks only: a line of advice under the task. */
   hint?: string;
   /** Hand warm-up tasks only: the creator's profile, opened from the row. */

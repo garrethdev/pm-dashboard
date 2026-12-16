@@ -283,7 +283,7 @@ export function startCopy(rule: HoldRule, name: string, missedDays?: number, why
       return {
         severity: "warning",
         title: `${name} paused: ${why}`,
-        body: "Posting paused; warmups go on as they were. The 7-day plan starts again today, and it can go live after 7 days and 10 finished warmups",
+        body: "Posting paused; warmups go on as they were. The 7-day plan starts again today, and it goes live again by itself after 7 days and 10 finished warmups",
       };
   }
 }

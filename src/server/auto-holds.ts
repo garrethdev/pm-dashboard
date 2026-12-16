@@ -19,8 +19,13 @@
  * A third rule, plan_views (2026-12-16), watches accounts on the 7-day warmup
  * plan for 21 days after they go live (warmup-plan-rules.ts). It pauses
  * posting only, leaves the warmups to the robot, and starts the plan again;
- * the hold ends when somebody presses Go live after the new round
- * (endPlanHold, called by the Go live button).
+ * the hold ends when the account goes live after the new round (endPlanHold,
+ * called by goLiveNow).
+ *
+ * The same morning run also puts 7-day-plan accounts live by themselves once
+ * they are due (Czedrick, 2026-12-17): day 8 or later, 10 finished warmups,
+ * a working day, no other hold open (canGoLiveByItself). It does exactly what
+ * the Go live button does (goLiveNow), under "system:warmup-plan".
  */
 import { revalidateTag } from "next/cache";
 import { ACCOUNTS_TAG, NOTIFICATIONS_TAG, TODO_TAG } from "@/lib/data/cache";
@@ -50,11 +55,19 @@ import {
   type PostRead,
   type SessionLite,
 } from "@/lib/data/auto-hold-rules";
-import { inWatch, planViewsCollapsed } from "@/lib/data/warmup-plan-rules";
-import { readPlans, restartPlan, type WarmupPlan } from "@/lib/data/warmup-plans";
+import { canGoLiveByItself, inWatch, planStatus, planViewsCollapsed } from "@/lib/data/warmup-plan-rules";
+import {
+  finishedSinceStart,
+  markPlanLive,
+  readPlans,
+  restartPlan,
+  type WarmupPlan,
+} from "@/lib/data/warmup-plans";
 
 /** Who the account's history says made the change. */
 export const AUTO_HOLD_ACTOR = "system:auto-hold";
+/** Who the history says went live, when the morning run did it. */
+export const GO_LIVE_ACTOR = "system:warmup-plan";
 
 interface AccountRow {
   id: AccountId;
@@ -86,6 +99,8 @@ export interface AutoHoldReport {
   at: string;
   started: { profile: string; name: string; rule: HoldRule; why: string }[];
   ended: { profile: string; name: string; rule: HoldRule; outcome: HoldOutcome }[];
+  /** 7-day-plan accounts put live by this run. */
+  wentLive: { profile: string; name: string; finished: number }[];
   errors: string[];
 }
 
@@ -457,7 +472,7 @@ async function readHolds(accountId?: AccountId): Promise<HoldRow[]> {
 export async function runAutoHolds(opts: { dry?: boolean; now?: Date } = {}): Promise<AutoHoldReport> {
   const dry = opts.dry === true;
   const now = opts.now ?? new Date();
-  const report: AutoHoldReport = { dry, at: now.toISOString(), started: [], ended: [], errors: [] };
+  const report: AutoHoldReport = { dry, at: now.toISOString(), started: [], ended: [], wentLive: [], errors: [] };
 
   // Settle first, so an account that finished its hold can be judged afresh.
   await settleHolds(await readHolds(), dry, report);
@@ -518,12 +533,107 @@ export async function runAutoHolds(opts: { dry?: boolean; now?: Date } = {}): Pr
     }
   }
 
-  if (!dry && (report.started.length > 0 || report.ended.length > 0)) revalidateAll();
+  // The 7-day plan's go-live, last, so that a hold started above keeps the
+  // account back. Like the plan check, a failure here is reported and the
+  // run goes on.
+  if (isWorkingDay(etDay(now), daysOff)) {
+    const heldNow = new Set(report.started.map((s) => s.profile));
+    const ready = await goLiveCandidates(accounts, await readHolds(), now).catch((err: unknown) => {
+      report.errors.push(`7-day plan go-live: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    });
+    for (const c of ready) {
+      if (heldNow.has(c.account.geelark_profile)) continue;
+      const name = accountName(c.account.username, c.account.geelark_profile);
+      report.wentLive.push({ profile: c.account.geelark_profile, name, finished: c.finished });
+      if (dry) continue;
+      try {
+        await goLiveNow(c.account, c.plan, c.finished, GO_LIVE_ACTOR, etDay(now));
+        // A plan restarted by its views check says so through endPlanHold's
+        // own bell item; the first go-live gets this one.
+        if (!c.restarted) {
+          await insertNotification({
+            type: "plan_go_live",
+            severity: "success",
+            title: `${name} went live (7-day plan)`,
+            body: `${c.finished} warmups finished. Posting is on at 1 post a day for a week. Set up its Facebook mirror today`,
+            target: c.account.geelark_profile,
+            meta: { went_live_on: etDay(now), finished: c.finished },
+          });
+        }
+      } catch (err) {
+        report.errors.push(`${c.account.geelark_profile}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  if (!dry && (report.started.length > 0 || report.ended.length > 0 || report.wentLive.length > 0)) revalidateAll();
   return report;
 }
 
 /**
- * The Go live button, on an account whose plan_views hold is open: the new
+ * Instagram accounts on the 7-day plan, not live yet, that may go live by
+ * themselves today (canGoLiveByItself).
+ */
+async function goLiveCandidates(
+  accounts: AccountRow[],
+  holds: HoldRow[],
+  now: Date,
+): Promise<{ account: AccountRow; plan: WarmupPlan; finished: number; restarted: boolean }[]> {
+  const byId = new Map(accounts.filter((a) => a.platform === "instagram").map((a) => [a.id, a]));
+  if (byId.size === 0) return [];
+  const plans = (await readPlans([...byId.keys()])).filter((p) => !p.wentLiveOn);
+  if (plans.length === 0) return [];
+  const finished = await finishedSinceStart(plans);
+  const today = etDay(now);
+  const out: { account: AccountRow; plan: WarmupPlan; finished: number; restarted: boolean }[] = [];
+  for (const plan of plans) {
+    const done = finished.get(plan.accountId) ?? 0;
+    const open = holds.filter((h) => h.account_id === plan.accountId && !h.ended_at).map((h) => h.rule);
+    // Working day already checked by the caller.
+    if (!canGoLiveByItself(planStatus(plan, done, today).stage, true, open)) continue;
+    out.push({ account: byId.get(plan.accountId)!, plan, finished: done, restarted: open.includes("plan_views") });
+  }
+  return out;
+}
+
+/**
+ * Go live, for an account on the 7-day plan: unpause posting (the same write
+ * the pause switch makes), record `day` as the go-live day the scheduler
+ * counts its 1-a-day and 2-a-day weeks from, write both to the account's
+ * history, and end an open plan_views hold. The Go live button and the
+ * morning run both come here, so the two leave the same record.
+ */
+export async function goLiveNow(
+  account: { id: AccountId; geelark_profile: string; username: string | null; posting_paused: boolean | null },
+  plan: WarmupPlan,
+  finished: number,
+  actor: string,
+  day: string,
+): Promise<void> {
+  const profile = account.geelark_profile;
+  if (account.posting_paused !== false) await setPostingPaused(profile, false, actor);
+  await markPlanLive(account.id, day);
+  await auditLog({
+    userEmail: actor,
+    action: "pause_toggle",
+    target: profile,
+    oldValue: { posting_paused: account.posting_paused },
+    newValue: { posting_paused: false, via: "warmup_plan_go_live" },
+  });
+  await auditLog({
+    userEmail: actor,
+    action: "warmup_plan_go_live",
+    target: profile,
+    oldValue: { started_on: plan.startedOn, finished_warmups: finished },
+    newValue: { went_live_on: day, ...(actor === GO_LIVE_ACTOR ? { by: "morning run" } : {}) },
+  });
+  await endPlanHold(account.id, account.username);
+  touched(profile);
+}
+
+/**
+ * Going live (goLiveNow), on an account whose plan_views hold is open: the new
  * round of the plan is done and posting is back on, so the hold ends as
  * restored, with its bell item. Nothing to do when there is no such hold.
  * Never throws; going live has already happened by the time this runs.
@@ -569,7 +679,14 @@ export async function settleAccountHold(accountId: AccountId): Promise<void> {
   try {
     const holds = await readHolds(accountId);
     if (!holds.some((h) => !h.ended_at)) return;
-    const report: AutoHoldReport = { dry: false, at: new Date().toISOString(), started: [], ended: [], errors: [] };
+    const report: AutoHoldReport = {
+      dry: false,
+      at: new Date().toISOString(),
+      started: [],
+      ended: [],
+      wentLive: [],
+      errors: [],
+    };
     await settleHolds(holds, false, report);
     for (const e of report.errors) console.error("[auto-hold]", e);
     if (report.ended.length > 0) revalidateAll();

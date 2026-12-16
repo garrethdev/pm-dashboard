@@ -20,6 +20,38 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-17 — 7-day plan accounts go live by themselves
+
+**Where it came from:** Czedrick, 2026-12-17: "build the automatic go live".
+Until now somebody had to press Go live on day 8. Now the dashboard does it.
+
+**What changed:**
+- **Every morning** (the same early run that puts accounts on hold), an
+  account on the 7-day plan goes live by itself once it is day 8 or later and
+  it has 10 finished warmups. It does exactly what the Go live button does:
+  posting is unpaused, the day is recorded (1 post a day for a week, then 2,
+  then normal), and it goes in the account's history, marked
+  `system:warmup-plan`.
+- **It waits** on the day off (nobody is there to set up the Facebook
+  mirror), and while another automatic hold is open on the account (for
+  example "robot failing"). An account short of 10 warmups is checked again
+  each morning.
+- **The bell** says "@name went live (7-day plan)", and that day's To-do list
+  shows "Went live today: set up its Facebook mirror". The mirror is still set
+  up by hand.
+- **The Go live button stays** for an account that reaches its 10th warmup
+  after that morning's run; pressing it goes live at once instead of the next
+  morning. The plan card says when the account will go live by itself.
+- **To keep an account back**, take it off the plan before day 8. Pausing its
+  posting by hand is not enough: the morning run would unpause it.
+- When the views check has restarted an account's plan, it now goes live
+  again by itself too, and its bell item says so.
+
+**What was checked:** new tests for when it may go live by itself and for
+the go-live day's To-do row; the whole test suite (1,268), the type check and
+lint pass. Not yet seen on a real account: the first one due is on 23 December,
+if it has 10 finished warmups by then.
+
 ## 2026-12-16 — The 7-day warmup plan for new Instagram accounts
 
 **Where it came from:** Garreth's ticket "Cut new account warmup from about 3
