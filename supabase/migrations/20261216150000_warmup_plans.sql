@@ -2,8 +2,8 @@
 -- Czedrick's go-ahead the same day: build it, and go live on day 8 only after
 -- at least 10 finished warmups).
 --
--- WHY. We add about one Instagram account a week and lose about one to bans,
--- so the fleet stays flat. The age ramp (nothing until day 9, then 1 a day,
+-- WHY. We add about one Instagram account a week, so the fleet barely grows
+-- (1 Instagram ban on the phones ever, 2026-12-16). The age ramp (nothing until day 9, then 1 a day,
 -- 2 a day from day 16, full from day 23) ties an account up for about three
 -- weeks. The plan warms an account for 7 days, then it goes live on day 8 at
 -- 1 post a day for a week, 2 a day the next week, then its normal cadence.
