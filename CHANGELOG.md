@@ -20,7 +20,7 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
-## 2026-12-16 — The 7-day warmup plan for new Instagram accounts (built, not live yet)
+## 2026-12-16 — The 7-day warmup plan for new Instagram accounts
 
 **Where it came from:** Garreth's ticket "Cut new account warmup from about 3
 weeks to 7 days" (2026-12-16), and Czedrick's decisions the same day: leave
@@ -29,11 +29,13 @@ needs, and go live on day 8 only after at least 10 finished warmups. These are
 tasks SD9 to SD12 in the warmup robot's plan (`docs/SEVEN-DAY-WARMUP.md` in
 warmup-runner). The robot itself does not change.
 
-**Status: built and tested on the branch `claude/seven-day-warmup`. Not merged,
-not deployed, and its three database changes are not applied.** Until they
-are, nothing below is on the dashboard.
+**Status: live.** Czedrick's go-ahead, 2026-12-16 ("make it live"). The three
+database changes were applied that day and checked (below); the page changes
+go live with this merge. norawinslow37 and lis4564urke are on the plan with
+day 1 = 2026-12-16, so go-live is due 2026-12-23 if each has 10 finished
+warmups by then. madelinecarter522 goes on once it is on the robot.
 
-**What it does, once applied:**
+**What it does:**
 - **Putting an account on the plan.** An Instagram account on a phone gets a
   "7-day warmup plan" card on its page: put it on the plan and pick its first
   day, move the first day, or take it off. The card shows the first day,
@@ -75,13 +77,18 @@ are, nothing below is on the dashboard.
 **What was checked:** the new rules have tests (go-live date, the 10-warmup
 count, posting weeks, the health check, the weekly count, the hold's bell
 text), and the whole test suite, the type check and lint pass. The scheduler
-change was compared with the live one, read-only, as above. Nothing was tried
-on the live dashboard, and the database was not written to.
+change was compared with the live one, read-only, as above.
 
-**To make it live:** apply the three migrations in order (warmup_plans, the
-new hold rule, the scheduler view), merge and deploy, then put norawinslow37
-and lis4564urke on the plan with first day 2026-12-16, and madelinecarter522
-once it is on the robot.
+**Confirmed live (2026-12-16, by query):** the three changes are recorded in
+Supabase and each matches its file exactly. Every account's scheduler settings
+(all 43 rows) read exactly the same before and after, and again once the two
+accounts were on the plan. The new table is closed to the public and logged-in
+keys, and only the dashboard's own key can write to it. The hold rules list
+four rules. The two accounts were put on the plan directly in the database,
+in the same shape the card's button writes: a plan row, and a
+`warmup_plan_enrol` entry in each account's history, marked `claude-session`.
+Not yet seen: the card, the To-do item and the health check working on the
+deployed site. The first Go live is due 2026-12-23.
 
 ## 2026-12-15 — Story Wall goes first, and the scheduler checks the +40% weekly goal
 
