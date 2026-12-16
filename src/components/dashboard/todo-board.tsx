@@ -319,10 +319,11 @@ export function TodoCheck({
   const scheduled = item.status === "scheduled";
 
   // The script's own work. It is shown, but nobody ticks it off by hand.
-  if (item.automated) {
+  // Nor a go-live item (7-day plan): its own Go live button does the work.
+  if (item.automated || item.kind === "golive") {
     return (
       <span
-        aria-label={`${item.label}, ${item.due}, automated`}
+        aria-label={`${item.label}, ${item.due}${item.automated ? ", automated" : ""}`}
         className={cn(
           "flex shrink-0 items-center justify-center",
           compact ? "size-6" : "h-9 w-11",

@@ -15,6 +15,12 @@
  *
  * Every change is written to the account's history under "system:auto-hold"
  * and goes to the bell, where everyone sees it.
+ *
+ * A third rule, plan_views (2026-12-16), watches accounts on the 7-day warmup
+ * plan for 21 days after they go live (warmup-plan-rules.ts). It pauses
+ * posting only, leaves the warmups to the robot, and starts the plan again;
+ * the hold ends when somebody presses Go live after the new round
+ * (endPlanHold, called by the Go live button).
  */
 import { revalidateTag } from "next/cache";
 import { ACCOUNTS_TAG, NOTIFICATIONS_TAG, TODO_TAG } from "@/lib/data/cache";
@@ -44,6 +50,8 @@ import {
   type PostRead,
   type SessionLite,
 } from "@/lib/data/auto-hold-rules";
+import { inWatch, planViewsCollapsed } from "@/lib/data/warmup-plan-rules";
+import { readPlans, restartPlan, type WarmupPlan } from "@/lib/data/warmup-plans";
 
 /** Who the account's history says made the change. */
 export const AUTO_HOLD_ACTOR = "system:auto-hold";
@@ -251,9 +259,13 @@ async function startHold(
     if (rule !== "robot_failing" && account.posting_paused !== true) {
       await setPostingPaused(profile, true, AUTO_HOLD_ACTOR);
     }
-    if (rule !== "zero_views_again" && mode(account.warmup_mode) !== "manual") {
+    // plan_views leaves the warmups alone: the robot keeps warming it.
+    if (rule !== "zero_views_again" && rule !== "plan_views" && mode(account.warmup_mode) !== "manual") {
       await setWarmupMode(profile, "manual");
     }
+    // ...and starts the 7-day plan again from today, so it comes back as a
+    // Go live item after 7 days and 10 finished warmups, at 1 post a day.
+    if (rule === "plan_views") await restartPlan(account.id, etDay(new Date()));
   } catch (err) {
     // The account could not be changed, so the hold must not stand: close it
     // rather than leave a record of a change that did not happen.
@@ -274,7 +286,8 @@ async function startHold(
       rule,
       why,
       posting_paused: rule === "robot_failing" ? account.posting_paused : true,
-      warmup_mode: rule === "zero_views_again" ? account.warmup_mode : "manual",
+      warmup_mode: rule === "zero_views_again" || rule === "plan_views" ? account.warmup_mode : "manual",
+      ...(rule === "plan_views" ? { plan_restarted_on: etDay(new Date()) } : {}),
     },
   });
   const copy = startCopy(rule, accountName(account.username, profile), missedDays, why);
@@ -343,6 +356,69 @@ async function zeroViewCandidates(
   return out;
 }
 
+/**
+ * Accounts on the 7-day plan, in their first 21 days after going live, whose
+ * views have collapsed (planViewsCollapsed). Instagram only: the plan is for
+ * Instagram, and its views are read from post_performance (Meta's numbers,
+ * one row per post, refreshed daily).
+ */
+async function planViewsCandidates(
+  accounts: AccountRow[],
+  holds: HoldRow[],
+  now: Date,
+): Promise<{ account: AccountRow; plan: WarmupPlan; why: string; evidence: Record<string, unknown> }[]> {
+  const held = new Set(holds.filter((h) => !h.ended_at).map((h) => h.account_id));
+  const today = etDay(now);
+  const byId = new Map(
+    accounts
+      .filter((a) => a.platform === "instagram" && a.username && !held.has(a.id) && a.posting_paused !== true)
+      .map((a) => [a.id, a]),
+  );
+  if (byId.size === 0) return [];
+  const plans = (await readPlans([...byId.keys()])).filter((p) => inWatch(p.wentLiveOn, today));
+  if (plans.length === 0) return [];
+
+  const earliest = plans.map((p) => p.wentLiveOn!).sort()[0]!;
+  const since = new Date(Date.parse(`${earliest}T00:00:00Z`) - 86_400_000).toISOString();
+  const reads = await sbRestAll<{
+    account: string;
+    post_id: string;
+    posted_at: string;
+    views: number | null;
+    ingested_at: string;
+  }>(
+    `post_performance?select=account,post_id,posted_at,views,ingested_at&source=eq.ig_meta_graph` +
+      `&account=in.${encodeURIComponent(inList(plans.map((p) => byId.get(p.accountId)!.username!)))}` +
+      `&posted_at=gte.${since}&order=posted_at.desc`,
+  );
+  const byName = new Map<string, PostRead[]>();
+  for (const r of reads) {
+    const list = byName.get(r.account) ?? [];
+    list.push({ postId: r.post_id, postedAt: r.posted_at, views: r.views, readAt: r.ingested_at });
+    byName.set(r.account, list);
+  }
+
+  const out: { account: AccountRow; plan: WarmupPlan; why: string; evidence: Record<string, unknown> }[] = [];
+  for (const plan of plans) {
+    const account = byId.get(plan.accountId)!;
+    const verdict = planViewsCollapsed(byName.get(account.username!) ?? [], plan.wentLiveOn!);
+    if (!verdict.trip) continue;
+    out.push({
+      account,
+      plan,
+      why: verdict.why!,
+      evidence: {
+        went_live_on: plan.wentLiveOn,
+        started_on: plan.startedOn,
+        posts_read: verdict.read,
+        posts_low: verdict.low,
+        zero_day: verdict.zeroDay,
+      },
+    });
+  }
+  return out;
+}
+
 async function robotFailingCandidates(
   accounts: AccountRow[],
   holds: HoldRow[],
@@ -402,6 +478,29 @@ export async function runAutoHolds(opts: { dry?: boolean; now?: Date } = {}): Pr
     }
   }
 
+  // The 7-day plan's health check. Any day: it only pauses posting, which
+  // needs nobody there.
+  {
+    const startedNow = new Set(report.started.map((s) => s.profile));
+    // A failed read here (the plan's table not there yet, a Supabase blip)
+    // must not stop the other rules: it is reported and the run goes on.
+    const planCandidates = await planViewsCandidates(accounts, holds, now).catch((err: unknown) => {
+      report.errors.push(`7-day plan check: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    });
+    for (const c of planCandidates) {
+      if (startedNow.has(c.account.geelark_profile)) continue;
+      const name = accountName(c.account.username, c.account.geelark_profile);
+      report.started.push({ profile: c.account.geelark_profile, name, rule: "plan_views", why: c.why });
+      if (dry) continue;
+      try {
+        await startHold(c.account, "plan_views", c.why, c.evidence);
+      } catch (err) {
+        report.errors.push(`${c.account.geelark_profile}: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
   // Not on a day off: nobody is there to take the warmups over.
   if (isWorkingDay(etDay(now), daysOff)) {
     const zeroHeld = new Set(report.started.map((s) => s.profile));
@@ -421,6 +520,44 @@ export async function runAutoHolds(opts: { dry?: boolean; now?: Date } = {}): Pr
 
   if (!dry && (report.started.length > 0 || report.ended.length > 0)) revalidateAll();
   return report;
+}
+
+/**
+ * The Go live button, on an account whose plan_views hold is open: the new
+ * round of the plan is done and posting is back on, so the hold ends as
+ * restored, with its bell item. Nothing to do when there is no such hold.
+ * Never throws; going live has already happened by the time this runs.
+ */
+export async function endPlanHold(accountId: AccountId, username: string | null): Promise<void> {
+  try {
+    const open = (await readHolds(accountId)).filter((h) => !h.ended_at && h.rule === "plan_views");
+    for (const hold of open) {
+      const res = await sbFetch(`account_auto_holds?id=eq.${hold.id}&ended_at=is.null`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ ended_at: new Date().toISOString(), outcome: "restored" }),
+      });
+      if (!res.ok) throw new Error(`Couldn't close the hold on ${hold.geelark_profile} (HTTP ${res.status})`);
+      await auditLog({
+        userEmail: AUTO_HOLD_ACTOR,
+        action: "auto_hold_end",
+        target: hold.geelark_profile,
+        oldValue: { rule: hold.rule, posting_paused: true },
+        newValue: { outcome: "restored", posting_paused: false },
+      });
+      const copy = restoreCopy(hold.rule, accountName(username, hold.geelark_profile), hold.prev_warmup_mode);
+      await insertNotification({
+        type: "auto_hold",
+        ...copy,
+        target: hold.geelark_profile,
+        meta: { rule: hold.rule, outcome: "restored" },
+      });
+      touched(hold.geelark_profile);
+    }
+    if (open.length > 0) revalidateAll();
+  } catch (err) {
+    console.error("[auto-hold] could not end the plan hold after going live", err);
+  }
 }
 
 /**

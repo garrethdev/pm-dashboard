@@ -20,6 +20,76 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-16 — The 7-day warmup plan for new Instagram accounts
+
+**Where it came from:** Garreth's ticket "Cut new account warmup from about 3
+weeks to 7 days" (2026-12-16), and Czedrick's decisions the same day: leave
+every account that already posts exactly as it is, build everything the plan
+needs, and go live on day 8 only after at least 10 finished warmups. These are
+tasks SD9 to SD12 in the warmup robot's plan (`docs/SEVEN-DAY-WARMUP.md` in
+warmup-runner). The robot itself does not change.
+
+**Status: live.** Czedrick's go-ahead, 2026-12-16 ("make it live"). The three
+database changes were applied that day and checked (below); the page changes
+go live with this merge. norawinslow37 and lis4564urke are on the plan with
+day 1 = 2026-12-16, so go-live is due 2026-12-23 if each has 10 finished
+warmups by then. madelinecarter522 goes on once it is on the robot.
+
+**What it does:**
+- **Putting an account on the plan.** An Instagram account on a phone gets a
+  "7-day warmup plan" card on its page: put it on the plan and pick its first
+  day, move the first day, or take it off. The card shows the first day,
+  finished warmups so far out of 10, when go-live is due (day 8), when it went
+  live, and which posting week it is in. Every change goes in the account's
+  history. An account not on the plan shows the card only as an offer to put
+  it on; nothing about it changes.
+- **Go live on the To-do list.** On day 8, if 10 warmups are finished, the
+  account shows "Go live: unpause posting and set up its Facebook mirror" with
+  a Go live button. The button unpauses posting (the same way the pause switch
+  does) and records the day. If day 8 has come but fewer than 10 warmups are
+  finished, the row only says how many it has ("Go live waits: 7 of 10").
+  Today's list only, and not on the day off. The Facebook mirror is still set
+  up by hand.
+- **1, then 2, then 3 posts a day.** For an account on the plan that has gone
+  live, the Smart Scheduler's settings count from the go-live day instead of
+  the account's age: 1 post a day for the first 7 days, 2 a day for the next
+  7, then its normal limit (3 for Character 6). The scheduler shows why, for
+  example "plan: 1/day until 2026-12-30". Every other account gets exactly the
+  numbers it gets today: checked before writing the change, by running the new
+  version beside the live one over all 43 accounts (no differences), and with
+  made-up plan accounts to see the plan's numbers come out right.
+- **Health check for the first 21 days after going live.** Every morning, with
+  the other automatic holds, an account on the plan is paused if, among its
+  posts since going live that have a view count read at least 12 hours after
+  posting, at least 3 have been read and 40% or more got 10 views or fewer; or
+  if every post on one posting day got 0 views. Only posting is paused: the
+  robot keeps warming it. The plan starts again from that day, so the account
+  comes back as a Go live item after another 7 days and 10 finished warmups,
+  at 1 post a day again. It is in the account's history and the bell, like
+  the other holds. The "at least 3 read posts" minimum is new, added when it
+  was built, so that one slow first post cannot pause an account on its own.
+- **New Instagram accounts by week.** A small table on the Warmups page: for
+  each of the last 8 weeks (Monday to Sunday, New York), how many Instagram
+  accounts on the phones started warming (first finished warmup), went live
+  (first time posting was unpaused, from the account history) and were lost
+  (banned), against the goal of 4 to 5 going live a week.
+
+**What was checked:** the new rules have tests (go-live date, the 10-warmup
+count, posting weeks, the health check, the weekly count, the hold's bell
+text), and the whole test suite, the type check and lint pass. The scheduler
+change was compared with the live one, read-only, as above.
+
+**Confirmed live (2026-12-16, by query):** the three changes are recorded in
+Supabase and each matches its file exactly. Every account's scheduler settings
+(all 43 rows) read exactly the same before and after, and again once the two
+accounts were on the plan. The new table is closed to the public and logged-in
+keys, and only the dashboard's own key can write to it. The hold rules list
+four rules. The two accounts were put on the plan directly in the database,
+in the same shape the card's button writes: a plan row, and a
+`warmup_plan_enrol` entry in each account's history, marked `claude-session`.
+Not yet seen: the card, the To-do item and the health check working on the
+deployed site. The first Go live is due 2026-12-23.
+
 ## 2026-12-15 — Story Wall goes first, and the scheduler checks the +40% weekly goal
 
 **Where it came from:** Garreth, 2026-12-15. He asked for the Smart Scheduler

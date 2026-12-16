@@ -23,7 +23,12 @@
 import { SESSION_TARGET_MINUTES, SESSIONS_PER_DAY } from "@/lib/data/warmup-sessions";
 import { isDayOff, workingDaysBetween } from "@/lib/data/work-week-rules";
 
-export type HoldRule = "zero_views" | "zero_views_again" | "robot_failing";
+/**
+ * plan_views (2026-12-16) is the 7-day warmup plan's own health check; its
+ * rule is in warmup-plan-rules.ts. It pauses posting only, and ends when the
+ * account goes live again after a new round of the plan.
+ */
+export type HoldRule = "zero_views" | "zero_views_again" | "robot_failing" | "plan_views";
 export type HoldOutcome = "restored" | "overridden" | "retired";
 
 /** Days of finished hand warmups before a zero-views hold is put back. */
@@ -274,6 +279,12 @@ export function startCopy(rule: HoldRule, name: string, missedDays?: number, why
         title: `${name} warmups set to Manual`,
         body: `No finished robot warmup in ${missedDays ?? ROBOT_FAILING_MISSED_DAYS} working days. Back to Automated after one hand warmup`,
       };
+    case "plan_views":
+      return {
+        severity: "warning",
+        title: `${name} paused: ${why}`,
+        body: "Posting paused; warmups go on as they were. The 7-day plan starts again today, and it can go live after 7 days and 10 finished warmups",
+      };
   }
 }
 
@@ -284,6 +295,13 @@ export function restoreCopy(rule: HoldRule, name: string, prevMode: string | nul
       severity: "success",
       title: `${name} warmups back to Automated`,
       body: "A warmup was done by hand",
+    };
+  }
+  if (rule === "plan_views") {
+    return {
+      severity: "success",
+      title: `${name} posting again`,
+      body: "It went live again after another round of the 7-day plan, at 1 post a day",
     };
   }
   return {

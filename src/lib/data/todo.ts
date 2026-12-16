@@ -25,6 +25,7 @@ import {
 import { readStoriesForBoard, type StoryRow } from "@/lib/data/story-highlights";
 import { STORY_DUE, STORY_LABEL, highlightFor } from "@/lib/data/story-highlight-rules";
 import { readHandTasksForBoard, type HandTaskRow } from "@/lib/data/hand-warmups";
+import { readGoLiveItems } from "@/lib/data/warmup-plans";
 import {
   HAND_DUE,
   REASON_LABEL,
@@ -612,12 +613,23 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     }
   }
 
+  // The 7-day warmup plan's Go live (2026-12-16): today's list only, and not
+  // on a day off, like Overdue. A paused Automated account has nothing else on
+  // the list, so it is shown for this alone. Extra, like stories: a list
+  // without it is still the day's work.
+  const goLive =
+    dayOffset === 0 && !off
+      ? await readGoLiveItems(accounts, now).catch(() => new Map<AccountId, TodoItem>())
+      : new Map<AccountId, TodoItem>();
+  for (const [id, item] of goLive) push(itemsByAccount, id, item);
+  const shown = accounts.filter((a) => working.includes(a) || goLive.has(a.id));
+
   const board = devices.map<TodoDevice>((d) => ({
     id: String(d.id),
     name: d.name,
     ...(d.model ? { model: d.model } : {}),
     isActive: d.is_active,
-    accounts: working
+    accounts: shown
       .filter((a) => a.device_id === d.id)
       .map<TodoAccount>((a) => ({
         id: a.id,
