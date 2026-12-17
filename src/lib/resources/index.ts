@@ -85,4 +85,9 @@ export const RESOURCES: Resource[] = [
     site: true,
     codesEnv: "SYNTHID_ACCESS_CODES",
   },
+  {
+    title: "Weekly Audit Brain",
+    summary: "The rules and benchmarks the Monday performance audit checks each week against: accounts, content types, story craft, follow up on winners and timing, each marked with how strong its evidence is.",
+    url: "https://claude.ai/artifact/B1VPjd8aFAiTP85wMgpxLY",
+  },
 ];
