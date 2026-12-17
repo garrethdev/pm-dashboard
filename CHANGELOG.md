@@ -20,6 +20,24 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-17: Weekly Audit Brain added to Resources
+
+**Where it came from:** Garreth, 2026-12-17. He asked for a weekly n8n audit
+that compares the past week against what was learned from the StefanBrain Meta
+ads study, Meta Muse and our own numbers, with that knowledge kept as a
+document in Resources.
+
+**What changed:** one new entry in the Resources list linking the Weekly Audit
+Brain doc. The audit itself is the n8n workflow "[Audit] Weekly Performance vs
+Brain" (Mondays 9am ET). It reads the brain from `writer_resources` (key
+`weekly_audit_brain`) and saves one row per run to `posting_audit_reports`.
+Nothing in the app reads those audit rows yet.
+
+**Verified:** the workflow ran by hand end to end on 2026-12-17 and saved a
+report row. The Resources entry is a code change awaiting its first deploy.
+
+---
+
 ## 2026-12-17 — Instagram analytics updates every day
 
 **Where it came from:** Garreth, 2026-12-17. He wants Yurie to see Instagram
