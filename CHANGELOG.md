@@ -20,6 +20,58 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-17 — Instagram analytics updates every day
+
+**Where it came from:** Garreth, 2026-12-17. He wants Yurie to see Instagram
+account and post numbers updated daily instead of lagging for days. TikTok
+and Facebook already updated daily. Instagram ran only Sun, Mon, Wed and Fri,
+so the Tue, Thu and Sat numbers were a day or two old.
+
+**What changed (n8n "Analysis Engine", nothing in the app's code, live
+2026-12-17):** it runs every day at 8 AM ET. The schedule's name said "8 AM
+PT", but it has always run on New York time; it now says ET. The numbers come
+from Instagram's own connection, so this costs no ScrapeCreators credits.
+Each run adds about 15–40 rows to a table of about 1,400. The AI scoring step
+after it runs daily too; it has been broken since before this change (rejected
+Gemini key). Only the 11 Instagram accounts connected to the Meta app get
+numbers. The other 6 active ones still get none.
+
+**Verified:** the published version is the one running, with the daily
+schedule. The first new-day run (a Saturday) has not happened yet.
+
+---
+
+## 2026-12-17 — Two n8n robots cut back to save ScrapeCreators credits
+
+**Where it came from:** Garreth, 2026-12-17. The old ScrapeCreators account
+ran out on 12-12. He asked what was using the credits and approved two cuts.
+The old account's request log (12-08 to 12-12, about 1,000 credits a day) was
+matched to n8n run times. The Story Research Agent was about half of the spend
+(about 500 a day). The two Outlier robots were about a third, but someone had
+already set them back to once a day on 12-13. Our own analytics was about 5%.
+
+**What changed (n8n only, nothing in the app's code, both live 2026-12-17):**
+- **The Story Research Agent runs Mon/Wed/Fri at 7 AM ET instead of every
+  day.** It used to read the watched storytellers' latest posts on
+  Tue/Thu/Sat and their most popular posts on other days. Now it reads their
+  latest on Wednesday and their most popular on Monday and Friday, so it still
+  does both each week. The confession-subreddit search follows the same
+  split: past year on Wednesday, past month otherwise. Expected saving: about
+  4 runs a week. Before its 12-15 cap a run cost about 500 credits; since the
+  cap, 85–120.
+- **The Content Swipe File stops asking ScrapeCreators to download Instagram
+  media.** Each Instagram link cost 10 credits with the download and costs 1
+  without it. Nothing used the download: the saved picture addresses were
+  already Instagram's own links. What gets saved should not change.
+  TikTok links were not changed, because their download costs nothing extra.
+
+**Verified:** both workflows show the published version is the one running,
+and the live copies contain the edits. Neither has had a real run with them
+yet. The first Story Research Agent run is Fri 12-18. The Swipe File checks
+for new links every hour.
+
+---
+
 ## 2026-12-17 — 7-day plan accounts go live by themselves
 
 **Where it came from:** Czedrick, 2026-12-17: "build the automatic go live".
@@ -121,6 +173,8 @@ in the same shape the card's button writes: a plan row, and a
 `warmup_plan_enrol` entry in each account's history, marked `claude-session`.
 Not yet seen: the card, the To-do item and the health check working on the
 deployed site. The first Go live is due 2026-12-23.
+
+---
 
 ## 2026-12-15 — Story Wall goes first, and the scheduler checks the +40% weekly goal
 
