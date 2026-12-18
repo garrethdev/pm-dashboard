@@ -241,7 +241,9 @@ export async function recheckCreators(dry = false): Promise<RefreshReport> {
   const report: RefreshReport = { part: "recheck", dry, checked: 0, retired: [], added: [], rejected: [], credits: 0, stoppedEarly: false, note: null };
 
   const rows = await db<{ id: number; platform: Platform; handle: string; missed_checks: number }[]>(
-    "follow_creators?select=id,platform,handle,missed_checks&retired_at=is.null&order=checked_at.asc.nullsfirst,id.asc",
+    // TikTok and Instagram only: there is no Facebook check, and a Facebook
+    // creator looked up as Instagram would be "not found" and retired.
+    "follow_creators?select=id,platform,handle,missed_checks&retired_at=is.null&platform=in.(tiktok,instagram)&order=checked_at.asc.nullsfirst,id.asc",
   );
 
   try {
@@ -306,7 +308,8 @@ export async function topUpCreators(dry = false, now = new Date()): Promise<Refr
   const report: RefreshReport = { part: "topup", dry, checked: 0, retired: [], added: [], rejected: [], credits: 0, stoppedEarly: false, note: null };
 
   const all = await db<{ id: number; platform: Platform; handle: string; display_name: string | null; retired_at: string | null; tiktok_twin: string | null; twin_checked_at: string | null; bio: string | null; country: string | null }[]>(
-    "follow_creators?select=id,platform,handle,display_name,retired_at,tiktok_twin,twin_checked_at,bio,country",
+    // Facebook rows are left out: this part only tops up TikTok and Instagram.
+    "follow_creators?select=id,platform,handle,display_name,retired_at,tiktok_twin,twin_checked_at,bio,country&platform=in.(tiktok,instagram)",
   );
   // Never re-add anyone already seen, retired included: she came off for a reason.
   const known = { tiktok: new Set<string>(), instagram: new Set<string>() };
