@@ -20,6 +20,46 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-18 — Facebook creators on the follow list
+
+**Where it came from:** Garreth, 2026-12-15 and 2026-12-18. The list of small
+creators to follow by hand had no Facebook creators, so Facebook warm-ups in
+the To-do could only reply to the account's own comments, never follow
+anyone. It waited on ScrapeCreators credits; with the new account he asked to
+fill it and approved adding all 8 found.
+
+**What changed:**
+- The creators list now accepts Facebook creators (database change applied
+  live 2026-12-18).
+- The monthly creator check (1st of each month) skips Facebook creators. It
+  only knows how to check TikTok and Instagram, and would otherwise have
+  crashed or wrongly removed them as "not found".
+- 8 Facebook creators added (live 2026-12-18): motleybeauty (the same woman as
+  our TikTok creator, linked both ways), Big Pause Energy, Stacey McLaren,
+  Jacquie Zlater, Laura Grimes (Midlife Reset), A Beautiful Life, Amanda Rae
+  and the.strawberry.mama. Of our 32 TikTok creators only motleybeauty has a
+  Facebook we could confirm, so the rest came from Facebook's own video search
+  (midlife, menopause and over-40 fitness phrases; it returns nothing for
+  weight-loss or GLP-1 words) and were picked by hand from 437 posters.
+- They appear as follow tasks in Facebook hand warm-ups on the To-do. They do
+  not appear on the Creators to follow page, which lists TikTok and Instagram
+  accounts only.
+
+**Weaker than the TikTok list, said plainly:** nobody checked whether they
+reply to comments (Facebook makes that a paid lookup per comment). US is
+confirmed for 4 (motleybeauty, Jacquie Zlater, Amanda Rae,
+the.strawberry.mama); age is read from their own posts. the.strawberry.mama
+has 249 followers, under the usual 300 minimum, and is probably but not
+provably the same woman as our TikTok creator. Cost about 680 ScrapeCreators
+credits.
+
+**Verified:** the 8 rows are live (32 TikTok, 11 Instagram, 8 Facebook
+active); the profile link for the one page with no username opens her page.
+Existing tests pass. The refresh change has not met a real run yet; the next
+is 2027-01-01, and it must be deployed before then.
+
+---
+
 ## 2026-12-17 — Instagram analytics updates every day
 
 **Where it came from:** Garreth, 2026-12-17. He wants Yurie to see Instagram
