@@ -67,6 +67,11 @@ export const RESOURCES: Resource[] = [
     url: "https://claude.ai/artifact/FzEgdtK5JYSJbhKSMtNziP",
   },
   {
+    title: "Style Reference: Animated Explainer Shorts",
+    summary: "The model for animated explainer shorts: one scenario in stylized 3D, cut across many camera angles, word-by-word captions and an on-screen symbol for every point.",
+    url: "https://claude.ai/artifact/8uZiikfUJJDZ4TVTcG9sNR",
+  },
+  {
     title: "Creators to follow",
     summary: "Small weight-loss and midlife creators who reply to comments, for following by hand on the phones, with who has followed whom.",
     url: "/resources/follow-creators",

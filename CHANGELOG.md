@@ -20,6 +20,20 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-19 — Style reference for animated explainer shorts on Resources
+
+**Where it came from:** Garreth, 2026-12-19. He asked for a breakdown of a
+codebruh animated explainer short to be kept as its own doc on the Resources
+page.
+
+- **What changed:** Resources now lists "Style Reference: Animated Explainer
+  Shorts", a new Claude Doc that breaks down the look, pacing, captions and
+  overlays of that short and how our video stack would build it.
+- **Verified:** the code type-checks; the card shows once this is on `main`
+  and Vercel redeploys.
+
+---
+
 ## 2026-12-18 — Facebook creators on the follow list
 
 **Where it came from:** Garreth, 2026-12-15 and 2026-12-18. The list of small
