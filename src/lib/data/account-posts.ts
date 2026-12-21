@@ -1,3 +1,4 @@
+import { boughtOn, readBoughtComments, type BoughtLookup } from "@/lib/data/bought-comments";
 import { accountAnalyticsTag } from "@/lib/data/account-analytics";
 import { ACCOUNT_ANALYTICS_TAG, TTL, cachedFetcher, type Cached } from "@/lib/data/cache";
 import { sbRestAll } from "@/lib/data/supabase";
@@ -34,6 +35,8 @@ export interface AccountPostRow {
   views: number | null;
   likes: number | null;
   comments: number | null;
+  /** Of `comments`, how many we bought (CS-11); null when none were. The rest are real. */
+  boughtComments: number | null;
   shares: number | null;
   saves: number | null;
   reach: number | null;
@@ -92,6 +95,7 @@ export function toPostRow(r: RawPost, platform: AnalyticsPlatform): AccountPostR
     views,
     likes: num(r.likes),
     comments: num(r.comments),
+    boughtComments: null,
     // Facebook's reads carry neither; the columns exist but are never filled.
     shares: platform === "facebook" ? null : num(r.shares),
     saves: platform === "facebook" ? null : num(r.saves),
@@ -169,7 +173,7 @@ async function fetchAccountPosts(account: string, platform: AnalyticsPlatform): 
     // The deeper numbers exist on the Instagram table only; asking another
     // table for them would fail the whole read.
     (platform === "instagram" ? ",reach,skip_rate,avg_watch_ms,follows,profile_visits" : "");
-  const [rows, readings] = await Promise.all([
+  const [rows, readings, bought] = await Promise.all([
     sbRestAll<RawPost>(
       `${perfTable(platform)}?select=${cols}&account=eq.${encodeURIComponent(account)}` +
         "&posted_at=not.is.null&order=posted_at.desc,post_id.desc",
@@ -178,9 +182,14 @@ async function fetchAccountPosts(account: string, platform: AnalyticsPlatform): 
       "post_screen_readings?select=post_url,read_at,avg_watch_s,watched_full_pct,total_watch_s,new_followers,viewers,views_facebook,traffic_sources,fyp_restricted" +
         `&account=eq.${encodeURIComponent(account)}&platform=eq.${platform}&post_url=not.is.null&order=read_at.desc`,
     ),
+    // Bought comments (CS-11): without them the list still shows every count.
+    readBoughtComments().catch((): BoughtLookup => new Map()),
   ]);
   const latest = latestByPost(readings);
-  return rows.map((r) => withReading(toPostRow(r, platform), r.post_url ? latest.get(r.post_url) : undefined));
+  return rows.map((r) => {
+    const row = withReading(toPostRow(r, platform), r.post_url ? latest.get(r.post_url) : undefined);
+    return { ...row, boughtComments: boughtOn(bought, platform, r.post_id, r.post_url, row.comments) };
+  });
 }
 
 /** Same tags as the Analytics tab, so Refresh expires both together. */
