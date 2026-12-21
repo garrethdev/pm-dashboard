@@ -20,6 +20,21 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-21 — A "Review comments" button on the Approve comments task
+
+**Where it came from:** Garreth, 2026-12-21, looking at a sample To-do: the
+only button on the Approve comments task was Open post, so it was not clear
+where Yurie approves. The approval was reached only by tapping the task's tick
+box.
+
+**What changed:** the Approve comments task has a **Review comments** button
+next to Open post. It opens the same pop-up: every comment, her reply, and
+Approve / Don't buy.
+
+**Verification:** checked on a local sample To-do in headless Chrome (the
+button shows and opens the pop-up). Not yet seen with a real set: the first
+ones come once buying starts on 2026-12-28.
+
 ## 2026-12-21 — Video replies to planted comments (Comment Strategy CS-10)
 
 **Where it came from:** Garreth, 2026-12-21: "yes build CS-10", with the rules
