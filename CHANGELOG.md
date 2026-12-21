@@ -60,7 +60,9 @@ many comments a post gets.
   task goes on Yurie's To-do with the comment to find, the reply to copy and
   a button to open the post. The planted comment is saved back to the story
   bank, held for a future Comment reply post, and the story it came from is
-  marked used.
+  marked used. "Comment reply" is added to the list of content types
+  for this, switched off like the paused lanes, so the scheduler and
+  Inventory leave it alone until the Comment reply videos are built.
 - **The Comment Strategy page** has a new "Picked posts" card: how many of
   the bought comments landed, the real comments, views at the first hour, a
   day and a week later, her reply, and what was spent this week.

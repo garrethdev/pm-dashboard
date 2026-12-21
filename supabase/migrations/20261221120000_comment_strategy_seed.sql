@@ -38,6 +38,20 @@ alter table public.comment_set_items drop constraint comment_set_items_kind_chec
 alter table public.comment_set_items add constraint comment_set_items_kind_check
   check (kind in ('real', 'conversation', 'challenge', 'her_reply', 'planted_story'));
 
+-- story_lanes.lane must be a content type, so the lane is registered first, switched off the way the paused
+-- Character 6 lanes are (comparison_carousel, viral_theories): not active, paused, 0 a week, never handed to the
+-- poster, so the Smart Scheduler, Inventory and the cadence editor leave it alone. Its "source" is comment_sets,
+-- a real table: some database functions loop over every lane's table (match_content_id), and comment_sets has no
+-- caption column, so they skip it. The Comment reply videos (CS-10) will get their own table when built.
+insert into public.content_type_registry (content_type, display_name, source_table, source_id_column, character,
+    media_shape, ig_endpoint, tt_task_type, active, lifecycle, lifecycle_changed_at, lifecycle_note,
+    unified_poster_active, cadence_per_week, cadence_ceiling_per_week, audit_fields)
+values ('comment_reply', 'Comment reply', 'comment_sets', 'id', 'Character 6',
+    'video', 'instagramPubReels', 1, false, 'paused', now(),
+    'Added 2026-12-21 for the Comment Strategy: holds the stories planted as comments, so they count as used. Not a posting lane yet; the Comment reply videos (CS-10) are not built.',
+    false, 0, 0, '{"caption": [], "text_hook": [], "transcript": [], "on_screen_text": []}'::jsonb)
+on conflict (content_type) do nothing;
+
 insert into public.story_lanes (lane, display_name, brief, slide_count, active) values
   ('comment_reply', 'Comment reply',
    'A story planted as a comment under a picked post (Comment Strategy), and the Comment reply post made from it later. Listed so its stories count as used; the Story Research Agent does not pick for it.',
