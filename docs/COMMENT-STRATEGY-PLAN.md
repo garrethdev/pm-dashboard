@@ -82,7 +82,7 @@ Also reads every checked post again a day and a week later, picked or not: the t
 
 - [x] **CS-08 Yurie's reply on the To-do.** Once the planted story comment is live, a task with the post, the comment to find and the reply to paste. *Built 2026-12-21: a "Reply to a comment" task with the comment to find, the reply to copy and a button to open the post.*
 - [x] **CS-09 Planted story back to the story bank.** Save it as a new story marked "Comment reply", linked to the post and the comment, for the next content run. Mark the original story as used. Release it to the content generator only once the comment is confirmed live. *Built 2026-12-21: once the delivery check sees the planted comment, it is saved to the story bank as a new story held for the Comment reply lane (switched off until CS-10), and the original story is marked used.*
-- [ ] **CS-10 Comment reply posts.** The content generator makes the next post from it, soon, while the first post is still fresh. A "Comment reply" pill on the To-do, with the post and the comment it answers. It is a video, posted with the app's own "reply with video" on the planted comment, so the comment shows on screen. *Decided 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under, so a comment on a Story Wall video gets a Story Wall video. Reply with video is thought to work on carousels too; Yurie confirms it on the first one.*
+- [ ] **CS-10 Comment reply posts.** The content generator makes the next post from it, soon, while the first post is still fresh. A "Comment reply" pill on the To-do, with the post and the comment it answers. It is a video, posted with the app's own "reply with video" on the planted comment, so the comment shows on screen. *Decided 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under, so a comment on a Story Wall video gets a Story Wall video. Carousel lanes are posted on Instagram as Reels too (every Instagram post in the last 30 days was a Reel), so every lane's reply can be posted with reply with video.*
 
 #### 4. Comment Results
 
@@ -117,7 +117,7 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 
 **A bought comment can disappear.** SocialFlared accounts get removed, and their comments go with them. Check the planted comment is still up before the Comment reply post goes out. If it's gone, the story goes back to the normal pool.
 
-**How the post shows the comment.** With the app's own "reply with video". So every Comment reply post is a video, though most of our posts are carousels, and Yurie posts it by hand from the planted comment. Settled 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under, and reply with video is thought to work under carousel posts too.
+**How the post shows the comment.** With the app's own "reply with video". Yurie posts it by hand from the planted comment. Settled 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under. Carousel lanes are posted on Instagram as Reels, so this works for every lane.
 
 **Timing.** Ordered at about 1 hour, the comments land about 2h40m after posting on Instagram, because of SocialFlared's delivery time.
 
@@ -150,4 +150,4 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 7. **Platforms:** Instagram only. TikTok is not planned for now.
 8. **"Push back", not "Hate".**
 
-For CS-10 (Garreth, 2026-12-21): the reply is made in the same lane as the post the comment is under. Reply with video is thought to work under carousel posts too; Yurie confirms it on the first one.
+For CS-10 (Garreth, 2026-12-21): the reply is made in the same lane as the post the comment is under. Carousel lanes are posted on Instagram as Reels too (every Instagram post in the last 30 days was a Reel), so every lane's reply can be posted with reply with video.
