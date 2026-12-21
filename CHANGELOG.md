@@ -75,12 +75,13 @@ is not built; the split shows on the Comment Strategy page only.
 the whole path from a pick to the To-do task and the story bank. The writer
 change was tested with a simulated reply. The approval step was tested on the
 same copy: nothing is due before approval, Don't buy and undo work, undo is
-refused once bought. All 1,288 tests pass. **Not live:** the database change
-is not applied yet. The Supabase connector declined it twice from this
-session, the second time after Garreth said yes, so it needs applying from a
-session where it can be confirmed. Until then the code stays unmerged: merged
-without it, the Comment Strategy page would fail to load. Nothing has met a
-real post yet.
+refused once bought. All 1,288 tests pass. The database change was applied
+to the live database on 2026-12-21 from a session where it could be
+confirmed (the background session's connector declined it twice). The first
+try failed on the missing registry row and changed nothing; after that fix it
+went in. Read back: the new settings and columns are there, comments per post
+is 10, and the Comment reply lane is registered switched off. The code is not
+merged yet. Nothing has met a real post yet.
 
 ## 2026-12-21 — Comment Strategy, part 1: the first-hour check
 
