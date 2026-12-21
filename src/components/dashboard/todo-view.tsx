@@ -773,18 +773,32 @@ function ItemRow({
       {/* The 7-day plan's go-live: one press unpauses posting and records the day. */}
       {item.kind === "golive" && item.goLive?.ready && <GoLiveButton profile={item.goLive.profile} />}
 
-      {/* A reply or approve task: one tap opens the post the comments go under. */}
-      {!finished && commentPostUrl && (
+      {/* A reply or approve task: one tap opens the post the comments go under. An approve task also has
+          its own button for the pop-up where she approves (Garreth, 2026-12-21: the tick box alone was not
+          an obvious place to approve comments). */}
+      {!finished && (commentPostUrl || item.kind === "approve") && (
         <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
-          <a
-            href={commentPostUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised"
-          >
-            <ExternalLink className="size-3.5" />
-            Open post
-          </a>
+          {item.kind === "approve" && (
+            <button
+              type="button"
+              onClick={onOpen}
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-accent/60 px-3 text-sm font-medium text-accent hover:bg-accent/10"
+            >
+              <ChatCircleDots className="size-3.5" />
+              Review comments
+            </button>
+          )}
+          {commentPostUrl && (
+            <a
+              href={commentPostUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised"
+            >
+              <ExternalLink className="size-3.5" />
+              Open post
+            </a>
+          )}
         </div>
       )}
 
