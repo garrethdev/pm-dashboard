@@ -2,7 +2,7 @@
 
 ## Overview
 
-Today the Comment Generator is a tool we drive by hand: pick posts, generate comments, press Buy. This feature turns it into a plan that runs on the posts most likely to go viral. Every Instagram post gets a first-hour check. The AI picks the ones doing well above the account's usual, Yurie can add or remove, and only those get comments. On a day when no post passes, nothing gets comments. The writer makes the comments to a strategy, including one planted story, and the order goes to SocialFlared straight away. The planted story then goes back into the story bank and becomes the next post: a video that replies to that comment.
+Today the Comment Generator is a tool we drive by hand: pick posts, generate comments, press Buy. This feature turns it into a plan that runs on the posts most likely to go viral. Every Instagram post gets a first-hour check. The AI picks the ones doing well above the account's usual, Yurie can add or remove, and only those get comments. On a day when no post passes, nothing gets comments. The writer makes the comments to a strategy, including one planted story, and once Yurie approves the set on her To-do, the order goes to SocialFlared. The planted story then goes back into the story bank and becomes the next post: a video that replies to that comment.
 
 All of it lives on one overview page, **Comment Strategy**. The Comment Generator page stays as the by-hand tool inside it.
 
@@ -14,7 +14,7 @@ flowchart TD
     B --> C{3. Viral pick<br/>well above the account's usual?}
     C -- "no" --> Z[No comments]
     C -- "yes, AI or Yurie" --> D[4. Writer makes the set<br/>Stories · Agree · Push back<br/>+ 1 planted story + our reply to it]
-    D --> E[5. Order right away on SocialFlared]
+    D --> E[5. Yurie approves on the To-do,<br/>then the order goes to SocialFlared]
     E --> F[6. Yurie replies<br/>a To-do task with the post,<br/>the comment and the reply]
     E --> G[7. Planted story back to the story bank<br/>a new story for the next content run,<br/>marked Comment reply]
     G --> H[8. Comment reply post<br/>a video, on the To-do with a<br/>Comment reply pill]
@@ -27,8 +27,8 @@ flowchart TD
 1. **Post goes live.** Yurie marks it posted on the To-do, as she does now. If she doesn't paste the link, the check finds the post by itself.
 2. **First-hour check.** 60 minutes after posting, the app reads the post's views, likes, comments and shares by itself. Instagram only.
 3. **Viral pick.** The AI picks the posts doing well above that account's usual first hour, with a one-line reason. Yurie can add or remove one. If no post passes, nothing gets comments that day. At most 2 picks a day.
-4. **Writer makes the set.** Stories, Agree and Push back comments, plus one planted story: a related story from the story bank, told as a comment. It also writes the reply Yurie will post on it.
-5. **Order right away** on SocialFlared, premium comments, within the weekly budget of $56. The post is already an hour old, so there is no extra wait.
+4. **Writer makes the set.** 10 comments by default (the number is a setting on the page): Stories, Agree and Push back, one of them a planted story: a related story from the story bank, told as a comment. It also writes the reply Yurie will post on it.
+5. **Order right away** once Yurie approves it. The set goes on her To-do with every comment to read, and she taps Approve or Don't buy. Then it is bought on SocialFlared, premium comments, within the weekly budget of $56. A set not approved within a day of posting is never bought.
 6. **Yurie replies.** Once the planted story comment is live, a task appears on her To-do with the post, the comment to find and the reply to paste. She posts it from our account, to start a conversation under it.
 7. **Back to the story bank.** The planted story is saved in the story bank as a new story, marked "Comment reply" and linked to the post and the comment. The next content run picks it up like any other story.
 8. **Comment reply post.** The content generator makes a video from it. It lands on the To-do with a "Comment reply" pill, the post and the comment it answers. Yurie posts it with the app's own "reply with video" on the planted comment, so the comment shows on screen.
@@ -74,19 +74,19 @@ Also reads every checked post again a day and a week later, picked or not: the t
 
 #### 2. Seed the picks
 
-- [ ] **CS-05 Writer: strategies and the planted story.** Stories, Agree and Push back kinds (mapping today's real, conversation and challenge). One planted story per set, from a related, unused story in the story bank, retold in her words. The reply Yurie will post on it. Rules: no product claims or purchases, US wording, no hashtags, the copy voice.
-- [ ] **CS-06 Order right away.** When a post is picked, write the set and order at once. Premium comments, a weekly budget cap of $56 (about 2 sets of 10 a day), wallet balance check, an off switch, and no double-charging on a failed call.
-- [ ] **CS-07 Delivery check on a schedule.** The check exists; make sure it runs for every ordered post, marks which of ours landed, counts the real ones, and saves where the planted story comment is.
+- [x] **CS-05 Writer: strategies and the planted story.** Stories, Agree and Push back kinds (mapping today's real, conversation and challenge). One planted story per set, from a related, unused story in the story bank, retold in her words. The reply Yurie will post on it. Rules: no product claims or purchases, US wording, no hashtags, the copy voice. *Built 2026-12-21: 10 comments a post by default, the planted story included; Comments per post on the page changes it (3 to 30). Stories, Agree and Push back use today's kinds (real, conversation, challenge).*
+- [x] **CS-06 Order right away.** When a post is picked, write the set and order at once. Premium comments, a weekly budget cap of $56 (about 2 sets of 10 a day), wallet balance check, an off switch, and no double-charging on a failed call. *Built 2026-12-21: a set is bought only once Yurie approves it on her To-do (Garreth, 2026-12-21: "so we are not blindly buying") and while the post is under a day old. Buying turns itself on when the test week ends (2026-12-28); the Stop buying button keeps it off.*
+- [x] **CS-07 Delivery check on a schedule.** The check exists; make sure it runs for every ordered post, marks which of ours landed, counts the real ones, and saves where the planted story comment is. *Built 2026-12-21: the existing check (n8n, every 2 hours) reads these sets too and notes when the planted story is up. Instagram's own API does not show us the comments under our posts, so it stays on ScrapeCreators credits.*
 
 #### 3. Plant the next post
 
-- [ ] **CS-08 Yurie's reply on the To-do.** Once the planted story comment is live, a task with the post, the comment to find and the reply to paste.
-- [ ] **CS-09 Planted story back to the story bank.** Save it as a new story marked "Comment reply", linked to the post and the comment, for the next content run. Mark the original story as used. Release it to the content generator only once the comment is confirmed live.
+- [x] **CS-08 Yurie's reply on the To-do.** Once the planted story comment is live, a task with the post, the comment to find and the reply to paste. *Built 2026-12-21: a "Reply to a comment" task with the comment to find, the reply to copy and a button to open the post.*
+- [x] **CS-09 Planted story back to the story bank.** Save it as a new story marked "Comment reply", linked to the post and the comment, for the next content run. Mark the original story as used. Release it to the content generator only once the comment is confirmed live. *Built 2026-12-21: once the delivery check sees the planted comment, it is saved to the story bank as a new story held for the Comment reply lane (switched off until CS-10), and the original story is marked used.*
 - [ ] **CS-10 Comment reply posts.** The content generator makes the next post from it, soon, while the first post is still fresh. A "Comment reply" pill on the To-do, with the post and the comment it answers. It is a video, posted with the app's own "reply with video" on the planted comment, so the comment shows on screen.
 
 #### 4. Show the results
 
-- [ ] **CS-01 Comment Strategy page.** New overview page: today's first-hour checks (pass, not, or missed, and why), Picked, Ordered (delivery status), Comment reply posts, and Results: each picked post's real vs bought comments and views a day and a week later. The Comment Generator stays reachable from it.
+- [ ] **CS-01 Comment Strategy page.** New overview page: today's first-hour checks (pass, not, or missed, and why), Picked, Ordered (delivery status), Comment reply posts, and Results: each picked post's real vs bought comments and views a day and a week later. The Comment Generator stays reachable from it. *Built 2026-12-21: the page shows the first-hour checks and the picked posts: bought comments and how many landed, real comments, views at the first hour, a day and a week later, her reply, and the week's spend. It has a Stop buying / Start buying button and a Comments per post setting. Comment reply posts come with CS-10.*
 - [ ] **CS-11 Real vs bought in analytics.** Split the comment count on each post into real and bought.
 
 ### Phase 2
