@@ -58,13 +58,13 @@ The app checks each post by itself at that post's own 60-minute mark. There is n
 
 ## Tickets
 
-Five groups, built in this order (Garreth, 2026-12-21): **build the first-hour check, then seed the picks, then plant the next post, then show the results, then learn and widen.** The Comment Strategy page grows a section with each group.
+Five groups, built in this order (Garreth, 2026-12-21): **Viral Post Picker, then Auto Comment Buying, then Planted Comment Replies, then Comment Results, then Strategy Tuning.** Each is named after the feature it adds. The Comment Strategy page grows a section with each group.
 
 ### Phase 1: pick by the first hour, seed, and plant the next post
 
 Matches Yurie's Weeks 1 to 3: a seeded comment early, a counter-view, and replying to comments with content.
 
-#### 1. First-hour check
+#### 1. Viral Post Picker
 
 Also reads every checked post again a day and a week later, picked or not: the test weeks need those numbers to set the bar.
 
@@ -72,26 +72,26 @@ Also reads every checked post again a day and a week later, picked or not: the t
 - [x] **CS-03 Viral pick.** Compare each post with that account's usual first hour. The AI picks the ones well above it, with a one-line reason; Yurie adds or removes. Zero-pick days are normal. At most 2 picks a day. Runs 1 to 2 weeks with buying off to set the bar. *Built 2026-12-21: for the test weeks a fixed rule picks (twice the account's usual first hour, at least 100 views) and gives the reason; the AI and a learned bar come with CS-12.*
 - [x] **CS-04 Find the post at the check.** Mostly built: Yurie can paste the link when she marks a post posted, and since 10-30 the app links her posts by caption, but only when the daily analytics read reaches them, hours later. What's left: when the 60-minute check finds no link, it looks up the account's newest posts through the Meta connection and matches by caption, the same rule as today's auto-link. It takes the posting time from Instagram, not from when Yurie ticked it. If nothing matches, the post shows as missed. *Built 2026-12-21: every post is found on Instagram directly, then matched to its To-do item by link or caption.*
 
-#### 2. Seed the picks
+#### 2. Auto Comment Buying
 
 - [x] **CS-05 Writer: strategies and the planted story.** Stories, Agree and Push back kinds (mapping today's real, conversation and challenge). One planted story per set, from a related, unused story in the story bank, retold in her words. The reply Yurie will post on it. Rules: no product claims or purchases, US wording, no hashtags, the copy voice. *Built 2026-12-21: 10 comments a post by default, the planted story included; Comments per post on the page changes it (3 to 30). Stories, Agree and Push back use today's kinds (real, conversation, challenge).*
 - [x] **CS-06 Order right away.** When a post is picked, write the set and order at once. Premium comments, a weekly budget cap of $56 (about 2 sets of 10 a day), wallet balance check, an off switch, and no double-charging on a failed call. *Built 2026-12-21: a set is bought only once Yurie approves it on her To-do (Garreth, 2026-12-21: "so we are not blindly buying") and while the post is under a day old. Buying turns itself on when the test week ends (2026-12-28); the Stop buying button keeps it off.*
 - [x] **CS-07 Delivery check on a schedule.** The check exists; make sure it runs for every ordered post, marks which of ours landed, counts the real ones, and saves where the planted story comment is. *Built 2026-12-21: the existing check (n8n, every 2 hours) reads these sets too and notes when the planted story is up. Instagram's own API does not show us the comments under our posts, so it stays on ScrapeCreators credits.*
 
-#### 3. Plant the next post
+#### 3. Planted Comment Replies
 
 - [x] **CS-08 Yurie's reply on the To-do.** Once the planted story comment is live, a task with the post, the comment to find and the reply to paste. *Built 2026-12-21: a "Reply to a comment" task with the comment to find, the reply to copy and a button to open the post.*
 - [x] **CS-09 Planted story back to the story bank.** Save it as a new story marked "Comment reply", linked to the post and the comment, for the next content run. Mark the original story as used. Release it to the content generator only once the comment is confirmed live. *Built 2026-12-21: once the delivery check sees the planted comment, it is saved to the story bank as a new story held for the Comment reply lane (switched off until CS-10), and the original story is marked used.*
-- [ ] **CS-10 Comment reply posts.** The content generator makes the next post from it, soon, while the first post is still fresh. A "Comment reply" pill on the To-do, with the post and the comment it answers. It is a video, posted with the app's own "reply with video" on the planted comment, so the comment shows on screen.
+- [ ] **CS-10 Comment reply posts.** The content generator makes the next post from it, soon, while the first post is still fresh. A "Comment reply" pill on the To-do, with the post and the comment it answers. It is a video, posted with the app's own "reply with video" on the planted comment, so the comment shows on screen. *Decided 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under, so a comment on a Story Wall video gets a Story Wall video. Reply with video is thought to work on carousels too; Yurie confirms it on the first one.*
 
-#### 4. Show the results
+#### 4. Comment Results
 
 - [ ] **CS-01 Comment Strategy page.** New overview page: today's first-hour checks (pass, not, or missed, and why), Picked, Ordered (delivery status), Comment reply posts, and Results: each picked post's real vs bought comments and views a day and a week later. The Comment Generator stays reachable from it. *Built 2026-12-21: the page shows the first-hour checks and the picked posts: bought comments and how many landed, real comments, views at the first hour, a day and a week later, her reply, and the week's spend. It has a Stop buying / Start buying button and a Comments per post setting. Comment reply posts come with CS-10.*
-- [ ] **CS-11 Real vs bought in analytics.** Split the comment count on each post into real and bought.
+- [x] **CS-11 Real vs bought in analytics.** Split the comment count on each post into real and bought. *Built 2026-12-21: All Posts (table, phone list and CSV) and each account's post list show how many of a post's comments were bought; the rest are real. The per-account totals on the Analytics page are not split.*
 
 ### Phase 2
 
-#### 5. Learn and widen
+#### 5. Strategy Tuning
 
 Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's Week 4.
 
@@ -117,7 +117,7 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 
 **A bought comment can disappear.** SocialFlared accounts get removed, and their comments go with them. Check the planted comment is still up before the Comment reply post goes out. If it's gone, the story goes back to the normal pool.
 
-**How the post shows the comment.** With the app's own "reply with video". So every Comment reply post is a video, though most of our posts are carousels, and Yurie posts it by hand from the planted comment. Two things to settle when building CS-10: which lane makes these videos, and whether Instagram offers reply with video on a comment under a carousel post, not only under a Reel.
+**How the post shows the comment.** With the app's own "reply with video". So every Comment reply post is a video, though most of our posts are carousels, and Yurie posts it by hand from the planted comment. Settled 2026-12-21 (Garreth): the reply is made in the same lane as the post the comment is under, and reply with video is thought to work under carousel posts too.
 
 **Timing.** Ordered at about 1 hour, the comments land about 2h40m after posting on Instagram, because of SocialFlared's delivery time.
 
@@ -135,7 +135,7 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 | SocialFlared ordering | Live through the API for Instagram, TikTok and Facebook. |
 | Instagram numbers | Updated daily since 12-17 through the Meta connection, no credits. 10 of the 16 Instagram accounts on the phone farm are connected. |
 | Story bank | Filled by the Story Research Agent; the carousel lanes take their stories from it. |
-| Comments per post in analytics | Already shown on All Posts, the account post list and the analytics table. Missing: real vs bought (CS-11). |
+| Comments per post in analytics | Already shown on All Posts, the account post list and the analytics table. Real vs bought added 2026-12-21 (CS-11). |
 | Delivery check | Exists in the database; 2 sets are marked delivered. Not yet checked whether it runs on a schedule. |
 | Use so far | 12 sets drafted, 3 ordered (12-07 to 12-09), 2 delivered, 6 controls. |
 
@@ -150,4 +150,4 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 7. **Platforms:** Instagram only. TikTok is not planned for now.
 8. **"Push back", not "Hate".**
 
-Still open, for CS-10: which lane makes the Comment reply videos, and whether reply with video works on comments under carousel posts.
+For CS-10 (Garreth, 2026-12-21): the reply is made in the same lane as the post the comment is under. Reply with video is thought to work under carousel posts too; Yurie confirms it on the first one.
