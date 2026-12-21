@@ -20,6 +20,75 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-21 — Comment Strategy, part 1: the first-hour check
+
+**Where it came from:** the Comment Strategy plan (`docs/COMMENT-STRATEGY-PLAN.md`
+and its Google Doc), decided by Czedrick on 2026-12-18. Garreth grouped the
+tickets into five parts on 2026-12-21 and agreed the database tables. This is
+part 1, "First-hour check" (tickets CS-02, CS-03 and CS-04).
+
+**What changed:**
+- **A new page, Comment Strategy,** replaces Comment Generator in the menu.
+  The Comment Generator is still there, behind a button at the top of the new
+  page.
+- **Every Instagram post on a connected phone account gets read about 60
+  minutes after it goes up.** The dashboard looks at Instagram every 10
+  minutes and finds new posts by itself. It doesn't wait for Yurie to tick the
+  To-do or paste a link. It works out which To-do item the post came from by
+  the link if she pasted one, otherwise by the caption. No credits are spent:
+  it uses the same Meta connection as the daily Instagram numbers.
+- **Picks.** A post is picked when its first-hour views are at least twice
+  that account's usual first hour (the median of its last 10 checked posts)
+  and at least 100. At most 2 picks a New York day. Each row on the page
+  says why it was or wasn't picked. Yurie can pick or remove any checked
+  post, but a day never goes over 2.
+- **Missed.** If Instagram doesn't answer, the check tries again on each run.
+  After 30 minutes the post shows as missed, with the reason. A post found
+  more than 90 minutes after it went up is also shown as missed.
+- **A day and a week later** every checked post is read again, picked or not,
+  so the test weeks can show whether the picks really were the posts that took
+  off.
+- **For the weekly Account Experiments check-in:** a weekly summary in the
+  database (`v_comment_strategy_weekly`) puts picked posts beside the rest, and
+  test weeks beside buying weeks.
+- Nothing is bought. Buying belongs to part 2 and stays off during the test
+  weeks.
+
+**Changed from the plan:**
+- The plan said the AI picks. For now a fixed rule picks (2× the usual, 100
+  views minimum), and the reason comes from the same rule. A fixed bar is what
+  the test weeks are meant to judge, and the AI connection has run out of
+  credit before (12-01). Learning a better bar is ticket CS-12.
+- The plan put the day-later and week-later readings in part 4. They moved
+  into part 1, because the test weeks need them from day one.
+
+**Database** (story-finder, both applied 2026-12-21 through the Supabase
+connector, both match their files): `comment_strategy_first_hour` adds the
+settings table, the checks table, six functions and the weekly summary.
+`comment_strategy_phase_on_insert` makes posts that were missed still say
+whether buying was on, so the weekly summary keeps one row per week. The second
+change came from a local test of the first, run before go-live.
+
+**Verified:**
+- The pick, cap, add/remove, retry and missed rules were run against a local
+  copy of the database with made-up posts. The live database refused a test
+  that rolls itself back.
+- A dry run of the real check against live Instagram read all 10 connected
+  phone accounts and found 3 posts from the last 6 hours, without writing
+  anything.
+- The page loads. The check route refuses anyone without the scheduler key.
+- Type check and all tests pass.
+- **Not live yet:** it stays off until it is switched on after this reaches
+  `main`. No post has had a real 60-minute reading yet. Instagram did show live
+  numbers a few hours in (51,731 views on one reel about 5 hours after it went
+  up), so a 60-minute reading should work, but the first real check is the
+  proof.
+- The safety check on new database functions now also recognises several
+  functions locked in one statement. Before, it only understood one per
+  statement.
+
+---
+
 ## 2026-12-19 — Style reference for animated explainer shorts on Resources
 
 **Where it came from:** Garreth, 2026-12-19. He asked for a breakdown of a

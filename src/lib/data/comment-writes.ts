@@ -120,3 +120,12 @@ export async function saveCommentSetLink(setId: string, postUrl: string): Promis
   });
   if (!res.ok) throw new Error(`supabase HTTP ${res.status} saving the post link`);
 }
+
+/**
+ * Comment Strategy (CS-03): Yurie adds or removes a pick. The database refuses
+ * an add when that day already has its picks ('day_full'), or a post not
+ * checked yet ('not_checked').
+ */
+export async function setCommentStrategyPick(id: number, pick: boolean, by: string): Promise<"ok" | "day_full" | "not_checked"> {
+  return ((await rpcWrite<string>("comment_strategy_set_pick", { p_id: id, p_pick: pick, p_by: by })) ?? "not_checked") as "ok" | "day_full" | "not_checked";
+}
