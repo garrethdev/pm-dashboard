@@ -68,9 +68,9 @@ Matches Yurie's Weeks 1 to 3: a seeded comment early, a counter-view, and replyi
 
 Also reads every checked post again a day and a week later, picked or not: the test weeks need those numbers to set the bar.
 
-- [x] **CS-02 First-hour check.** The app reads each Instagram post at its own 60-minute mark through the Meta connection (free). No button: a failed check retries by itself and shows as missed. Confirm Instagram has numbers that early. Before it starts, connect the 6 phone-farm Instagram accounts that aren't connected yet (setup, not code). *Built 2026-12-21, not switched on yet: the dashboard looks at Instagram every 10 minutes and reads each post at its 60-minute mark.*
+- [x] **CS-02 First-hour check.** The app reads each Instagram post at its own 60-minute mark through the Meta connection (free). No button: a failed check retries by itself and shows as missed. Confirm Instagram has numbers that early. Before it starts, connect the 6 phone-farm Instagram accounts that aren't connected yet (setup, not code). *Built 2026-12-21: the dashboard looks at Instagram every 10 minutes and reads each post at its 60-minute mark.*
+- [x] **CS-03 Viral pick.** Compare each post with that account's usual first hour. The AI picks the ones well above it, with a one-line reason; Yurie adds or removes. Zero-pick days are normal. At most 2 picks a day. Runs 1 to 2 weeks with buying off to set the bar. *Built 2026-12-21: for the test weeks a fixed rule picks (twice the account's usual first hour, at least 100 views) and gives the reason; the AI and a learned bar come with CS-12.*
 - [x] **CS-04 Find the post at the check.** Mostly built: Yurie can paste the link when she marks a post posted, and since 10-30 the app links her posts by caption, but only when the daily analytics read reaches them, hours later. What's left: when the 60-minute check finds no link, it looks up the account's newest posts through the Meta connection and matches by caption, the same rule as today's auto-link. It takes the posting time from Instagram, not from when Yurie ticked it. If nothing matches, the post shows as missed. *Built 2026-12-21: every post is found on Instagram directly, then matched to its To-do item by link or caption.*
-- [x] **CS-03 Viral pick.** Compare each post with that account's usual first hour. The AI picks the ones well above it, with a one-line reason; Yurie adds or removes. Zero-pick days are normal. At most 2 picks a day. Runs 1 to 2 weeks with buying off to set the bar. *Built 2026-12-21: for the test weeks a fixed rule picks (2× the account's usual first hour, at least 100 views) and gives the reason; the AI and a learned bar come with CS-12.*
 
 #### 2. Seed the picks
 
@@ -101,7 +101,7 @@ Built only after Phase 1 has 2 to 3 weeks of results to read. Follows Yurie's We
 - [ ] **CS-15 Strategy results.** Which kinds of comments and which planted stories got real replies, by lane. Clear answers go into the content knowledge base after Garreth approves.
 - [ ] **CS-16 Outbound engagement tasks.** Yurie's idea of leaving real comments on other accounts around posting time, as a To-do task.
 
-**Experiment sheet:** a row "Comment Strategy: comments on first-hour picks" goes into Account Experiments the day the first-hour check goes live (Garreth, 2026-12-21). Each weekly reading comes from `v_comment_strategy_weekly`.
+**Experiment sheet:** a row "Comment Strategy: comments on first-hour picks" goes into Account Experiments the day the first-hour check goes live (Garreth, 2026-12-21). Each weekly reading comes from the weekly summary in the database (`v_comment_strategy_weekly`). Added 2026-12-21, the day it went live.
 
 ## Things to know before building
 

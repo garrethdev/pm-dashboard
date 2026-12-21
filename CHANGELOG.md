@@ -78,11 +78,15 @@ change came from a local test of the first, run before go-live.
   anything.
 - The page loads. The check route refuses anyone without the scheduler key.
 - Type check and all tests pass.
-- **Not live yet:** it stays off until it is switched on after this reaches
-  `main`. No post has had a real 60-minute reading yet. Instagram did show live
-  numbers a few hours in (51,731 views on one reel about 5 hours after it went
-  up), so a 60-minute reading should work, but the first real check is the
-  proof.
+- **Live since 2026-12-21, 04:19 ET.** Switched on after merging (PR #157).
+  Vercel's own 10-minute timer called the check at 04:20 ET and it answered
+  OK. No post has had a real 60-minute reading yet. Instagram did show live
+  numbers a few hours in (51,731 views on one reel about 5 hours after it
+  went up), so a 60-minute reading should work, but the first real check is
+  the proof.
+- The Account Experiments row "Comment Strategy: comments on first-hour
+  picks" was added the same day. The Google Doc plan now shows the five
+  groups too.
 - The safety check on new database functions now also recognises several
   functions locked in one statement. Before, it only understood one per
   statement.
