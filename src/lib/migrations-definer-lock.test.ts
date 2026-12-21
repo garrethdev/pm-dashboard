@@ -34,7 +34,8 @@ export function unlockedDefiners(sql: string): string[] {
     if (!/security\s+definer/i.test(body)) return;
     const name = m[1].toLowerCase();
     const revoke = new RegExp(
-      `revoke\\s+(?:all|execute)[^;]*?on\\s+(?:function|routine)\\s+(?:"?public"?\\.)?"?${name}"?\\b[^;]*?from\\s+[^;]*\\bpublic\\b(?!\\.)`,
+      // The name may sit anywhere in a comma list after "on function(s)", as Postgres allows.
+      `revoke\\s+(?:all|execute)[^;]*?on\\s+(?:function|routine)s?\\s+(?:[^;]*?,\\s*)?(?:"?public"?\\.)?"?${name}"?\\b[^;]*?from\\s+[^;]*\\bpublic\\b(?!\\.)`,
       "i",
     );
     if (!revoke.test(text)) out.push(name);
@@ -54,6 +55,9 @@ describe("SECURITY DEFINER functions stay locked", () => {
     expect(unlockedDefiners(open)).toEqual(["do_it"]);
     expect(unlockedDefiners(`${open}\nrevoke execute on function public.do_it() from public, authenticated;`)).toEqual([]);
     expect(unlockedDefiners(`${open}\nrevoke all on function do_it() from anon, public;`)).toEqual([]);
+    // one revoke may list several functions
+    expect(unlockedDefiners(`${open}\nrevoke all on function public.other(int), public.do_it() from public, anon;`)).toEqual([]);
+    expect(unlockedDefiners(`${open}\nrevoke all on function public.other(int) from public;\ngrant execute on function public.do_it() to service_role;`)).toEqual(["do_it"]);
     // revoking from a role named like the schema is not enough
     expect(unlockedDefiners(`${open}\nrevoke execute on function public.do_it() from anon;`)).toEqual(["do_it"]);
     // invoker functions and other schemas are not its business

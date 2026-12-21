@@ -14,6 +14,7 @@
     { "path": "/api/hand-warmups/plan", "schedule": "40 6 * * *" },
     { "path": "/api/sessions/retention", "schedule": "0 6 * * *" },
     { "path": "/api/carousel-generator/trends/handler-picks/robot/weekly-post", "schedule": "0 11 * * 5" },
-    { "path": "/api/carousel-generator/trends/handler-picks/robot/run", "schedule": "15 13 * * *" }
+    { "path": "/api/carousel-generator/trends/handler-picks/robot/run", "schedule": "15 13 * * *" },
+    { "path": "/api/comment-strategy/tick", "schedule": "*/10 * * * *" }
   ]
 }

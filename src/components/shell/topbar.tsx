@@ -25,6 +25,7 @@ const SECTION_NAMES: Record<string, string> = {
   trends: "Trends",
   "carousel-generator": "Carousel Generator",
   "comment-generator": "Comment Generator",
+  "comment-strategy": "Comment Strategy",
   "content-calendar": "Content calendar",
   "content-types": "Content types",
   proxies: "Proxies & numbers",

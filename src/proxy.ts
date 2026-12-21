@@ -98,6 +98,13 @@ const SESSIONS_RETENTION_PATH = "/api/sessions/retention";
 const AUDIENCE_INSTAGRAM_PATH = "/api/audience-readings/instagram";
 
 /**
+ * The Comment Strategy first-hour check, every 10 minutes from the schedule in
+ * vercel.json. It demands CRON_SECRET (src/app/api/comment-strategy/tick/route.ts).
+ * Exactly this path: adding or removing a pick needs a sign-in.
+ */
+const COMMENT_STRATEGY_TICK_PATH = "/api/comment-strategy/tick";
+
+/**
  * The n8n robot "Trends: Handler picks" (2026-12-02): reads the weekly X post
  * and hands over Handler's picks. Both routes demand CRON_SECRET
  * (src/app/api/carousel-generator/trends/handler-picks/robot/). Only this
@@ -140,7 +147,7 @@ const OAUTH_CONSENT_PATH = "/oauth/consent";
  */
 export async function proxy(request: NextRequest) {
   const p = request.nextUrl.pathname;
-  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === STORY_PLAN_PATH || p === HAND_WARMUP_PLAN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(MCP_RESOURCE_METADATA_PREFIX) || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
+  if (authBypassed() || p.startsWith(RUNNER_API_PREFIX) || p.startsWith(MAINTENANCE_PREFIX) || p === SHEET_INVENTORY_PATH || p === FACEBOOK_INGEST_PATH || p === CONTENT_TAGS_PATH || p === SCREEN_READINGS_PATH || p === SCREEN_READINGS_RELINK_PATH || p === FOLLOW_CREATORS_REFRESH_PATH || p === MUSIC_LIBRARY_REFRESH_PATH || p === AUTO_HOLDS_RUN_PATH || p === STORY_PLAN_PATH || p === HAND_WARMUP_PLAN_PATH || p === SESSIONS_RETENTION_PATH || p === AUDIENCE_INSTAGRAM_PATH || p === COMMENT_STRATEGY_TICK_PATH || p === MCP_PATH || p === MCP_EXPORT_PATH || p.startsWith(MCP_RESOURCE_METADATA_PREFIX) || p.startsWith(HANDLER_PICKS_ROBOT_PREFIX)) {
     return NextResponse.next({ request });
   }
 

@@ -93,8 +93,9 @@ const DASHBOARD_NAV: NavConfig = {
       label: "Content",
       items: [
         { label: "Generate", href: "/generate", icon: Sparkle, isActive: under("/generate") },
-        // Custom comments for posted posts, built from the real comments under each post's source story, bought on SocialFlared (2026-12-01).
-        { label: "Comment Generator", href: "/comment-generator", icon: ChatCircleDots, isActive: under("/comment-generator") },
+        // Comment Strategy (Czedrick, 2026-12-18): the first-hour picks and everything after them. The Comment
+        // Generator (2026-12-01, by-hand custom comments) stays as the tool inside it, reached from its page.
+        { label: "Comment Strategy", href: "/comment-strategy", icon: ChatCircleDots, isActive: under("/comment-strategy") || under("/comment-generator") },
         // Breakout slideshows to copy, and why they work. Its own page, not a part of the Carousel Generator (Garreth, 2026-11-01).
         { label: "Trends", href: "/trends", icon: TrendUp, isActive: under("/trends") },
         { label: "Content calendar", href: "/content-calendar", icon: CalendarDots, isActive: under("/content-calendar") },
