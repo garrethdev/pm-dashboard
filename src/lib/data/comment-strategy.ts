@@ -194,3 +194,49 @@ export async function getWeekSpend(now = new Date()): Promise<number> {
   );
   return rows.filter((r) => nyDay(r.ordered_at) >= monday).reduce((sum, r) => sum + Number(r.order_cost ?? 0), 0);
 }
+
+/**
+ * The videos answering planted comments (CS-10): made in the lane of the post
+ * the comment is under, due 4 days after the comment went live. Open ones,
+ * and ones finished in the last RESULT_DAYS days. `storyId` is the planted
+ * comment in the story bank: the story a hand-made lane (Story Wall) makes
+ * its batch from.
+ */
+export interface ReplyPost {
+  id: number;
+  account: string | null;
+  postUrl: string | null;
+  lane: string;
+  storyId: number;
+  comment: string;
+  dueBy: string;
+  status: "to_make" | "made" | "posted" | "skipped";
+  contentId: string | null;
+  /** Still not posted and past its 4 days. */
+  late: boolean;
+}
+
+export async function getReplyPosts(days = RESULT_DAYS, now = new Date()): Promise<ReplyPost[]> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const rows = await sbRest<
+    {
+      id: number; lane: string; story_id: number; comment_text: string; due_by: string; status: ReplyPost["status"];
+      content_id: string | null; post_url: string | null; set: { account_handle: string | null } | null;
+    }[]
+  >(
+    "comment_reply_posts?select=id,lane,story_id,comment_text,due_by,status,content_id,post_url,set:comment_sets(account_handle)" +
+      `&or=(status.in.(to_make,made),done_at.gte.${since})&order=due_by&limit=100`,
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    account: r.set?.account_handle ?? null,
+    postUrl: r.post_url,
+    lane: r.lane,
+    storyId: r.story_id,
+    comment: r.comment_text,
+    dueBy: r.due_by,
+    status: r.status,
+    contentId: r.content_id,
+    late: (r.status === "to_make" || r.status === "made") && Date.parse(r.due_by) < now.getTime(),
+  }));
+}

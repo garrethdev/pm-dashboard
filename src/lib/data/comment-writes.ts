@@ -136,6 +136,16 @@ export async function markCommentReply(setId: string, status: "todo" | "done" | 
 }
 
 /**
+ * Comment Strategy CS-10: the video answering a planted comment, ticked on the
+ * To-do. posted marks the made post Posted on the account; skipped hands it
+ * back to the normal pool; made undoes either. False when the reply is not in
+ * a state for that.
+ */
+export async function markCommentReplyVideo(id: number, status: "made" | "posted" | "skipped", by: string): Promise<boolean> {
+  return (await rpcWrite<boolean>("comment_reply_mark", { p_reply: id, p_status: status, p_by: by })) === true;
+}
+
+/**
  * Comment Strategy (CS-06): the off switch for buying. Turning it on by hand
  * also counts as buying having started, so the tick never turns it on again
  * after someone turned it off.

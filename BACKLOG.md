@@ -312,6 +312,18 @@ reading data frozen at Sept 12. The new agent (`iW82SsE2IcVucaZY`) should be on
 whatever watch list this item produces: the check that matters is "new rows in
 `story_bank` in the last 4 days", not "the workflow ran".
 
+## Comment reply videos follow-ups (CS-10, 2026-12-21)
+
+- **Lanes not made from the story bank cannot link a reply video.** Rules
+  List, Thursday Story, Women's Complaints and Age Statement do not mark
+  stories used, which is how a made video finds its reply. Their replies stay
+  "To make" on the Comment Strategy page. If a picked post comes from one of
+  them, they need a way to say "this video answers that comment".
+- **The story writers are not told they are answering a comment.** The
+  packet `next_story` hands them carries a `comment_reply` block (the comment
+  and the post), but the n8n writers' prompts do not read it yet, so the deck
+  is written from the comment as from any story.
+
 ## Smart Scheduler 1.6.0 follow-ups (2026-12-15)
 
 - **Six lanes are still missing from the scheduler's media list:**

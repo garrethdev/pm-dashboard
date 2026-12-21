@@ -13,7 +13,7 @@ import {
   COMMENTS_PER_POST_MAX,
   COMMENTS_PER_POST_MIN,
   nyDay,
-  type CommentStrategySettings, type FirstHourCheck, type PickedResult } from "@/lib/data/comment-strategy";
+  type CommentStrategySettings, type FirstHourCheck, type PickedResult, type ReplyPost } from "@/lib/data/comment-strategy";
 import { OUTLINE_BUTTON, compact, contentTypeLabel } from "@/components/comments/shared";
 
 type Results = { rows: PickedResult[]; weekSpend: number } | { error: string };
@@ -25,7 +25,17 @@ type Results = { rows: PickedResult[]; weekSpend: number } | { error: string };
  * (CS-01, CS-06): the picked posts, their bought comments and their results,
  * and the switch that stops buying.
  */
-export function CommentStrategyView({ settings, checks, results }: { settings: CommentStrategySettings; checks: FirstHourCheck[]; results: Results }) {
+export function CommentStrategyView({
+  settings,
+  checks,
+  results,
+  replies,
+}: {
+  settings: CommentStrategySettings;
+  checks: FirstHourCheck[];
+  results: Results;
+  replies: ReplyPost[] | { error: string };
+}) {
   const today = nyDay(new Date().toISOString());
   const picksToday = checks.filter((c) => c.picked && nyDay(c.postedAt) === today).length;
 
@@ -86,7 +96,83 @@ export function CommentStrategyView({ settings, checks, results }: { settings: C
       </DashCard>
 
       <PickedPosts results={results} budget={settings.weeklyBudget} />
+      <ReplyPosts replies={replies} />
     </div>
+  );
+}
+
+/**
+ * The videos answering planted comments (CS-10), the soonest due first. Each
+ * is made in its post's lane, due 4 days after the comment went live. The
+ * story number is what a hand-made batch (Story Wall) is made from.
+ */
+function ReplyPosts({ replies }: { replies: ReplyPost[] | { error: string } }) {
+  if ("error" in replies) {
+    return (
+      <DashCard title="Comment replies">
+        <p className="text-sm text-text-muted">{replies.error}</p>
+      </DashCard>
+    );
+  }
+  return (
+    <DashCard title="Comment replies">
+      {replies.length === 0 ? (
+        <EmptyState icon={Hourglass}>No planted comments to answer yet.</EmptyState>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] table-fixed text-sm [&_td]:px-2 [&_th]:px-2">
+            <thead>
+              <tr className="text-left text-xs text-text-muted">
+                <th className="w-36 pb-2 font-medium">Due</th>
+                <th className="w-44 pb-2 font-medium">Account</th>
+                <th className="w-36 pb-2 font-medium">Lane</th>
+                <th className="pb-2 font-medium">Comment</th>
+                <th className="w-20 pb-2 text-right font-medium">Story</th>
+                <th className="w-32 pb-2 font-medium">Reply video</th>
+              </tr>
+            </thead>
+            <tbody>
+              {replies.map((r) => (
+                <tr key={r.id} className="border-t border-border align-top">
+                  <td className="py-3 whitespace-nowrap text-text-muted tnum">{etDateTime(r.dueBy)}</td>
+                  <td className="py-3">
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                      <PlatformIcon platform="instagram" className="size-3.5 shrink-0" />
+                      <span className="truncate">{r.account ?? "—"}</span>
+                      {r.postUrl && (
+                        <a href={r.postUrl} target="_blank" rel="noreferrer" className="shrink-0 text-text-muted hover:text-text-primary" aria-label="Open the post">
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                    </span>
+                  </td>
+                  <td className="truncate py-3 text-text-muted">{contentTypeLabel(r.lane)}</td>
+                  <td className="py-3">
+                    <span className="line-clamp-2 break-words">{r.comment}</span>
+                  </td>
+                  <td className="py-3 text-right text-text-muted tnum">{r.storyId}</td>
+                  <td className="py-3">
+                    <span className="flex flex-col gap-1">
+                      {r.status === "posted" ? (
+                        <StatusPill tone="ok" className="self-start">Posted</StatusPill>
+                      ) : r.status === "skipped" ? (
+                        <StatusPill tone="gray" className="self-start">Not posted</StatusPill>
+                      ) : r.status === "made" ? (
+                        <StatusPill tone="info" className="self-start">On the To-do</StatusPill>
+                      ) : (
+                        <StatusPill tone="gray" className="self-start">To make</StatusPill>
+                      )}
+                      {r.late && <StatusPill tone="warn" className="self-start">Late</StatusPill>}
+                      {r.contentId && <span className="text-xs text-text-muted">{r.contentId}</span>}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </DashCard>
   );
 }
 

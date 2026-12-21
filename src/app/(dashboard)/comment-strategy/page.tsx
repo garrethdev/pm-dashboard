@@ -1,7 +1,15 @@
 import { Suspense } from "react";
 import { DashCard } from "@/components/ui/card";
 import { CommentStrategyView } from "@/components/comment-strategy/comment-strategy-view";
-import { getCommentStrategySettings, getFirstHourChecks, getPickedResults, getWeekSpend, type PickedResult } from "@/lib/data/comment-strategy";
+import {
+  getCommentStrategySettings,
+  getFirstHourChecks,
+  getPickedResults,
+  getReplyPosts,
+  getWeekSpend,
+  type PickedResult,
+  type ReplyPost,
+} from "@/lib/data/comment-strategy";
 import { upstreamMessage } from "@/lib/data/upstream-error";
 import CommentStrategyLoading from "./loading";
 
@@ -31,14 +39,21 @@ async function CommentStrategyLive() {
   } catch (err) {
     results = { error: upstreamMessage(err, "The picked posts") };
   }
-  return <CommentStrategyView settings={settings} checks={checks} results={results} />;
+  let replies: ReplyPost[] | { error: string };
+  try {
+    replies = await getReplyPosts();
+  } catch (err) {
+    replies = { error: upstreamMessage(err, "The comment replies") };
+  }
+  return <CommentStrategyView settings={settings} checks={checks} results={results} replies={replies} />;
 }
 
 /**
  * Comment Strategy (plan: docs/COMMENT-STRATEGY-PLAN.md, decided by Czedrick
  * 2026-12-18). Group 1: every Instagram post's first hour, and the day's
  * picks. Groups 2 to 4: each picked post's comments, bought and landed, and
- * its views a day and a week later. The Comment Generator stays the by-hand
+ * its views a day and a week later, and the videos answering the planted
+ * comments (CS-10). The Comment Generator stays the by-hand
  * tool, reached from here.
  */
 export default function CommentStrategyPage() {

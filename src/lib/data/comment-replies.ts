@@ -1,6 +1,7 @@
 /**
- * The Comment Strategy's two To-do tasks: approving a picked post's comments
- * before they are bought, and her reply to the planted comment once it is up.
+ * The Comment Strategy's To-do tasks: approving a picked post's comments
+ * before they are bought, her reply to the planted comment once it is up, and
+ * the video that answers it.
  *
  * Her reply to the planted comment (Comment Strategy CS-08).
  *
@@ -142,5 +143,95 @@ export function approvalItem(row: ApprovalRow, timeLabel: (iso: string) => strin
     status: row.status === "approved" ? "logged" : row.status === "skipped" ? "skipped" : "todo",
     approve: { comments: row.comments, postUrl: row.postUrl },
     ...(row.status !== "todo" && row.decidedAt ? { doneAt: timeLabel(row.decidedAt) } : {}),
+  };
+}
+
+/**
+ * The video answering a planted comment (Comment Strategy CS-10, Garreth
+ * 2026-12-21). Made in the lane of the post the comment is under, due within
+ * 4 days of the comment going live, and posted from the same account with
+ * Instagram's "reply with video" on that comment. It shows once the lane has
+ * made it and its media is there; a ticked one shows on the day it was ticked.
+ */
+export interface ReplyVideoRow {
+  id: number;
+  accountId: AccountId;
+  postUrl: string | null;
+  comment: string;
+  dueBy: string;
+  status: "made" | "posted" | "skipped";
+  doneAt: string | null;
+  caption: string | null;
+  media: string[];
+  song: string | null;
+}
+
+interface RawReplyPost {
+  id: number;
+  account_id: AccountId;
+  lane: string;
+  post_url: string | null;
+  comment_text: string;
+  due_by: string;
+  status: "made" | "posted" | "skipped";
+  content_id: string;
+  done_at: string | null;
+}
+
+interface RawUnifiedMedia {
+  content_type: string;
+  content_id: string;
+  media_url: string | null;
+  media_urls: string[] | null;
+  caption: string | null;
+  music_label: string | null;
+}
+
+export async function readReplyVideosForBoard(since: string): Promise<ReplyVideoRow[]> {
+  const rows = await sbRest<RawReplyPost[]>(
+    `comment_reply_posts?select=id,account_id,lane,post_url,comment_text,due_by,status,content_id,done_at` +
+      `&content_id=not.is.null&or=(status.eq.made,done_at.gte.${encodeURIComponent(since)})&order=due_by&limit=100`,
+  );
+  if (!rows.length) return [];
+  const quoted = [...new Set(rows.map((r) => r.content_id))].map((id) => `"${id.replace(/"/g, '\\"')}"`).join(",");
+  const content = await sbRest<RawUnifiedMedia[]>(
+    `unified_posts?select=content_type,content_id,media_url,media_urls,caption,music_label&content_id=in.(${encodeURIComponent(quoted)})`,
+  );
+  return rows.flatMap((r) => {
+    const c = content.find((x) => x.content_type === r.lane && x.content_id === r.content_id);
+    const media = c?.media_urls?.length ? c.media_urls : c?.media_url ? [c.media_url] : [];
+    if (!media.length) return [];
+    return [
+      {
+        id: r.id,
+        accountId: r.account_id,
+        postUrl: r.post_url,
+        comment: r.comment_text,
+        dueBy: r.due_by,
+        status: r.status,
+        doneAt: r.done_at,
+        caption: c?.caption ?? null,
+        media,
+        song: c?.music_label?.trim() || null,
+      },
+    ];
+  });
+}
+
+/** "By Dec 25", in New York. */
+export function dueDayLabel(iso: string): string {
+  return `By ${new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }).format(new Date(iso))}`;
+}
+
+/** The To-do item for one reply video. */
+export function replyVideoItem(row: ReplyVideoRow, timeLabel: (iso: string) => string): TodoItem {
+  return {
+    id: `cv${row.id}`,
+    kind: "reply",
+    label: "Reply with a video",
+    due: dueDayLabel(row.dueBy),
+    status: row.status === "posted" ? "logged" : row.status === "skipped" ? "skipped" : "todo",
+    reply: { comment: row.comment, text: row.caption ?? "", postUrl: row.postUrl, video: true },
+    ...(row.status !== "made" && row.doneAt ? { doneAt: timeLabel(row.doneAt) } : {}),
   };
 }

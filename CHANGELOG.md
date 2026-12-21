@@ -20,6 +20,52 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-21 — Video replies to planted comments (Comment Strategy CS-10)
+
+**Where it came from:** Garreth, 2026-12-21: "yes build CS-10", with the rules
+he set the same day: the reply is made in the same lane as the post the comment
+is under; her text reply stays fast, but the video only has to be up within 4
+days, the way creators answer comments; it is posted from the same account
+with Instagram's "reply with video" and kept away from the normal scheduler;
+and a list of the comments still to answer, with the deadline ("we need to do
+item 3 also").
+
+**What changed:**
+- **A list of comments to answer.** When the delivery check sees a planted
+  comment under a picked post, the comment goes on a new list with its
+  account, its post, the lane and a deadline 4 days later. The Comment
+  Strategy page shows it as **Comment replies**: due date, account, lane, the
+  comment, its story number, and whether the video is still to make, on
+  Yurie's To-do, posted or not posted. Past the deadline it says **Late**.
+- **Same lane, first in line.** The story writers that pick from the story
+  bank (Divorce Recovery and Camera Roll Story today) now take a waiting reply
+  before anything else, the soonest due first. Story Wall is made by hand: its
+  batch is made from the story number on the list.
+- **Kept off the scheduler.** Once the lane has made the video, it is given to
+  the account it answers for. The scheduler only hands out videos that belong
+  to nobody, so it never posts this one as an ordinary post.
+- **On Yurie's To-do.** The finished video shows as **Reply with a video** on
+  that account, due "By" the deadline, with the comment to find, the video to
+  download, the caption and the song. Ticking **Posted** marks the video as
+  posted today on that account; **Couldn't do it** gives it back to the
+  scheduler as an ordinary post. Both can be undone.
+- **Fixed on the way:** the story a planted comment retells could lose its
+  hold after 12 hours while the comments waited to be approved, bought and
+  seen, so it might not be marked used. It is now marked used whatever became
+  of the hold, and a planted comment is never planted again.
+
+**Not covered yet:** lanes that are not made from the story bank (Rules List,
+Thursday Story, Women's Complaints, Age Statement) have no way to link a
+made video to its reply yet; their replies stay "To make" on the list.
+
+**Verification:** the database change was tested on a local copy with
+stand-in tables (comment seen, listed, picked first by the lane, linked,
+given to the account, posted, undone, skipped, undone; a video made before its
+row existed is picked up by the 10-minute tick; a video already given to
+another account is left alone). Tests, type check and lint pass. Applied to
+the live database on 2026-12-21; no planted comment has gone live yet: buying
+starts on 2026-12-28.
+
 ## 2026-12-21 — Real vs bought comments on every post (Comment Strategy CS-11)
 
 **Where it came from:** Garreth, 2026-12-21: "Yes build the CS-11", the last
