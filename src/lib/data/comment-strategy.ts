@@ -16,6 +16,9 @@ export interface CommentStrategySettings {
   buyingOn: boolean;
   maxPicksPerDay: number;
   testWeeksEnd: string | null;
+  weeklyBudget: number;
+  /** Comments bought on each picked post, the planted story included. */
+  commentsPerPost: number;
 }
 
 export interface FirstHourCheck {
@@ -38,11 +41,23 @@ export interface FirstHourCheck {
   pickReason: string | null;
 }
 
+/** Comments bought on a picked post unless someone changes it, and the range allowed (the database holds the same). */
+export const COMMENTS_PER_POST_DEFAULT = 10;
+export const COMMENTS_PER_POST_MIN = 3;
+export const COMMENTS_PER_POST_MAX = 30;
+
 export async function getCommentStrategySettings(): Promise<CommentStrategySettings> {
-  const [s] = await sbRest<{ started_at: string | null; buying_on: boolean; max_picks_per_day: number; test_weeks_end: string | null }[]>(
-    "comment_strategy_settings?select=started_at,buying_on,max_picks_per_day,test_weeks_end",
+  const [s] = await sbRest<{ started_at: string | null; buying_on: boolean; max_picks_per_day: number; test_weeks_end: string | null; weekly_budget_usd: string | number; comments_per_post: number }[]>(
+    "comment_strategy_settings?select=started_at,buying_on,max_picks_per_day,test_weeks_end,weekly_budget_usd,comments_per_post",
   );
-  return { startedAt: s?.started_at ?? null, buyingOn: !!s?.buying_on, maxPicksPerDay: s?.max_picks_per_day ?? 2, testWeeksEnd: s?.test_weeks_end ?? null };
+  return {
+    startedAt: s?.started_at ?? null,
+    buyingOn: !!s?.buying_on,
+    maxPicksPerDay: s?.max_picks_per_day ?? 2,
+    testWeeksEnd: s?.test_weeks_end ?? null,
+    weeklyBudget: Number(s?.weekly_budget_usd ?? 56),
+    commentsPerPost: s?.comments_per_post ?? COMMENTS_PER_POST_DEFAULT,
+  };
 }
 
 export async function getFirstHourChecks(days = CHECK_DAYS): Promise<FirstHourCheck[]> {
@@ -82,4 +97,100 @@ export async function getFirstHourChecks(days = CHECK_DAYS): Promise<FirstHourCh
 /** The New York calendar day of a time, e.g. "2026-12-21". */
 export function nyDay(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+}
+
+/** How many days of picked posts the Results card lists: long enough to see each one's week-later reading. */
+export const RESULT_DAYS = 14;
+
+/**
+ * A picked post and what happened after (CS-01, group 4): its comment set,
+ * whether it was bought and landed, the real comments, and its views a day
+ * and a week later. Test-week picks have no set: nothing was bought.
+ */
+export interface PickedResult {
+  id: number;
+  account: string;
+  permalink: string | null;
+  postedAt: string;
+  phase: "test" | "buying" | null;
+  views: number | null;
+  usualViews: number | null;
+  day1Views: number | null;
+  day1Comments: number | null;
+  week1Views: number | null;
+  week1Comments: number | null;
+  set: {
+    status: string;
+    ordering: boolean;
+    cost: number | null;
+    landed: number;
+    ordered: number;
+    plantedLanded: boolean;
+    commentsTotal: number | null;
+    commentsReal: number | null;
+    note: string | null;
+    writerError: string | null;
+    reply: "todo" | "done" | "skipped" | null;
+  } | null;
+}
+
+export async function getPickedResults(days = RESULT_DAYS): Promise<PickedResult[]> {
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const rows = await sbRest<
+    {
+      id: number; account_handle: string; permalink: string | null; posted_at: string; phase: PickedResult["phase"]; views: number | null;
+      usual_views: number | null; day1_views: number | null; day1_comments: number | null; week1_views: number | null; week1_comments: number | null;
+      set: {
+        status: string; order_status: string | null; order_cost: string | number | null; comments_total: number | null; comments_real: number | null;
+        strategy_note: string | null; writer_error: string | null; reply_status: "todo" | "done" | "skipped" | null;
+        comment_set_items: { kind: string; status: string }[];
+      } | null;
+    }[]
+  >(
+    "comment_strategy_checks?select=id,account_handle,permalink,posted_at,phase,views,usual_views,day1_views,day1_comments,week1_views,week1_comments," +
+      "set:comment_sets!comment_strategy_checks_comment_set_id_fkey(status,order_status,order_cost,comments_total,comments_real,strategy_note,writer_error,reply_status,comment_set_items(kind,status))" +
+      `&picked=is.true&posted_at=gte.${since}&order=posted_at.desc&limit=100`,
+  );
+  return rows.map((r) => {
+    const items = (r.set?.comment_set_items ?? []).filter((i) => i.kind !== "her_reply");
+    return {
+      id: r.id,
+      account: r.account_handle,
+      permalink: r.permalink,
+      postedAt: r.posted_at,
+      phase: r.phase,
+      views: r.views,
+      usualViews: r.usual_views,
+      day1Views: r.day1_views,
+      day1Comments: r.day1_comments,
+      week1Views: r.week1_views,
+      week1Comments: r.week1_comments,
+      set: r.set
+        ? {
+            status: r.set.status,
+            ordering: r.set.order_status === "placing",
+            cost: r.set.order_cost === null ? null : Number(r.set.order_cost),
+            landed: items.filter((i) => i.status === "delivered").length,
+            ordered: items.length,
+            plantedLanded: items.some((i) => i.kind === "planted_story" && i.status === "delivered"),
+            commentsTotal: r.set.comments_total,
+            commentsReal: r.set.comments_real,
+            note: r.set.strategy_note,
+            writerError: r.set.writer_error,
+            reply: r.set.reply_status,
+          }
+        : null,
+    };
+  });
+}
+
+/** Dollars spent on picked posts this week, Monday to Sunday in New York. */
+export async function getWeekSpend(now = new Date()): Promise<number> {
+  const today = nyDay(now.toISOString());
+  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
+  const monday = new Date(Date.parse(`${today}T12:00:00Z`) - weekday * 86_400_000).toISOString().slice(0, 10);
+  const rows = await sbRest<{ order_cost: string | number | null; ordered_at: string }[]>(
+    `comment_sets?select=order_cost,ordered_at&strategy_check_id=not.is.null&order_status=eq.placed&ordered_at=gte.${new Date(now.getTime() - 8 * 86_400_000).toISOString()}`,
+  );
+  return rows.filter((r) => nyDay(r.ordered_at) >= monday).reduce((sum, r) => sum + Number(r.order_cost ?? 0), 0);
 }

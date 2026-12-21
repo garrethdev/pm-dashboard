@@ -12,6 +12,8 @@
  *     A failed read is tried again next tick, and after 30 minutes the post
  *     shows as missed.
  *  3. A day and a week later: the same post is read again, picked or not.
+ *  4. Group 2: picked posts get their comment set, and it is bought once
+ *     Yurie approved it on her To-do (comment-strategy-buying.ts).
  *
  * Uses the token the Analysis Engine already keeps fresh on each account
  * (`accounts.access_token`); adds no new connection to Meta and costs no
@@ -19,6 +21,7 @@
  */
 
 import { sbRest } from "@/lib/data/supabase";
+import { liveBuyingDeps, runBuyingStep, type BuyingReport } from "@/server/comment-strategy-buying";
 
 const GRAPH = "https://graph.instagram.com/v23.0";
 /** Posts older than this are not looked for: their first hour is long gone. */
@@ -46,6 +49,8 @@ export interface TickReport {
   added: number;
   firstHour: { account: string; mediaId: string; result: string; views: number | null }[];
   followUps: { account: string; mediaId: string; kind: "day1" | "week1"; views: number | null; error?: string }[];
+  /** Group 2: sets asked for and bought (comment-strategy-buying.ts). */
+  buying?: BuyingReport;
 }
 
 interface Account {
@@ -208,5 +213,21 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
     }
   });
 
+  // 4. Sets for picked posts, and buying them (group 2).
+  report.buying = await runBuyingStep(liveBuyingDeps(rpc, saveStrategyNote), dry);
+
   return report;
+}
+
+/** The plain-words reason a picked post's set was not bought yet, shown on the Comment Strategy page; null clears it. */
+async function saveStrategyNote(setId: string, note: string | null): Promise<void> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
+  await fetch(`${process.env.SUPABASE_URL}/rest/v1/comment_sets?id=eq.${encodeURIComponent(setId)}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ strategy_note: note }),
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
 }

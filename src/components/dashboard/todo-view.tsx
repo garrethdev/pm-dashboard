@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterPills } from "@/components/ui/filter-pills";
 import {
   CalendarRange,
+  ChatCircleDots,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -619,6 +620,7 @@ function ItemRow({
   onOpen: () => void;
 }) {
   const finished = isItemFinished(item);
+  const commentPostUrl = item.kind === "reply" ? item.reply?.postUrl : item.kind === "approve" ? item.approve?.postUrl : null;
   const isPost = item.kind === "post";
   // A Story/Highlight: the picture or video to download, and no caption.
   const isStory = item.kind === "story";
@@ -676,6 +678,8 @@ function ItemRow({
             <Images className="size-4" />
           ) : item.kind === "hand" ? (
             <UserPlus className="size-4" />
+          ) : item.kind === "reply" || item.kind === "approve" ? (
+            <ChatCircleDots className="size-4" />
           ) : item.kind === "golive" ? (
             <Play className="size-4" />
           ) : (
@@ -708,6 +712,17 @@ function ItemRow({
         <ItemDetail item={item} />
         {item.connectionWarning && <ConnectionWarning text={item.connectionWarning} />}
         {item.kind === "hand" && item.hint && !finished && <p className="text-xs text-text-muted">{item.hint}</p>}
+        {item.kind === "approve" && item.approve && !finished && (
+          <p className="text-xs text-text-muted">
+            {item.approve.comments.filter((c) => c.kind !== "her_reply").length} comments to buy
+          </p>
+        )}
+        {item.kind === "reply" && item.reply && !finished && (
+          <>
+            <PostTextLine label="Find this comment" text={item.reply.comment} />
+            <PostTextLine label="Reply with" text={item.reply.text} />
+          </>
+        )}
         {isPost && post?.song && <SongLine song={post.song} />}
         {/* On a wide card the words sit to the RIGHT of the picture, not under
             it (Garreth, 2026-12-15): stacked, a post with a long comment made
@@ -755,6 +770,21 @@ function ItemRow({
 
       {/* The 7-day plan's go-live: one press unpauses posting and records the day. */}
       {item.kind === "golive" && item.goLive?.ready && <GoLiveButton profile={item.goLive.profile} />}
+
+      {/* A reply or approve task: one tap opens the post the comments go under. */}
+      {!finished && commentPostUrl && (
+        <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
+          <a
+            href={commentPostUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised"
+          >
+            <ExternalLink className="size-3.5" />
+            Open post
+          </a>
+        </div>
+      )}
 
       {/* A hand warm-up task names a creator: one tap opens her profile. */}
       {!finished && item.kind === "hand" && item.profileUrl && (

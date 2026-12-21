@@ -25,6 +25,14 @@ import {
 import { readStoriesForBoard, type StoryRow } from "@/lib/data/story-highlights";
 import { STORY_DUE, STORY_LABEL, highlightFor } from "@/lib/data/story-highlight-rules";
 import { readHandTasksForBoard, type HandTaskRow } from "@/lib/data/hand-warmups";
+import {
+  approvalItem,
+  readApprovalsForBoard,
+  readRepliesForBoard,
+  replyItem,
+  type ApprovalRow,
+  type ReplyRow,
+} from "@/lib/data/comment-replies";
 import { readGoLiveItems } from "@/lib/data/warmup-plans";
 import {
   HAND_DUE,
@@ -330,6 +338,10 @@ export interface TodoPost {
   storyId?: string;
   /** A hand warm-up task's row (hand_warmup_tasks.id). */
   handTaskId?: number;
+  /** A reply task's comment set (comment_sets.id, Comment Strategy CS-08). */
+  replySetId?: string;
+  /** An approve task's comment set (comment_sets.id, Comment Strategy). */
+  approveSetId?: string;
   caption: string | null;
   /** Everything there is to download: one video, or a carousel's slides. */
   media: string[];
@@ -441,7 +453,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   const storyOwners = [
     ...new Set([...posting.values()].flatMap((a) => [a.id, ...(a.mirrors_account_id ? [a.mirrors_account_id] : [])])),
   ];
-  const [deliveries, sessions, cleanups, runs, stories, handTasks] = await Promise.all([
+  const [deliveries, sessions, cleanups, runs, stories, handTasks, replies, approvals] = await Promise.all([
     readDeliveries([...posting.keys()], from),
     getSessionsOnDay({}, dayOffset, now).catch(() => [] as WarmupSession[]),
     getCleanupsByDevice(from, to),
@@ -455,6 +467,11 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       working.map((a) => a.id),
       from,
     ).catch(() => [] as HandTaskRow[]),
+    // Replies to planted comments (Comment Strategy CS-08): extra, like stories.
+    // Only today's list: an open one stays there until it is ticked.
+    dayOffset === 0 ? readRepliesForBoard(from.toISOString()).catch(() => [] as ReplyRow[]) : Promise.resolve([] as ReplyRow[]),
+    // Comments to approve before they are bought (Comment Strategy): today only.
+    dayOffset === 0 ? readApprovalsForBoard(from.toISOString(), now).catch(() => [] as ApprovalRow[]) : Promise.resolve([] as ApprovalRow[]),
   ]);
 
   // Only the content rows we actually need, one request, keyed for the join.
@@ -601,6 +618,22 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     }
   }
 
+  // Her reply to the planted comment under a picked post (Comment Strategy
+  // CS-08): on the account that posted it, whatever its posting state.
+  for (const row of replies) {
+    if (!accounts.some((a) => a.id === row.accountId)) continue;
+    const item = replyItem(row, etTime);
+    push(itemsByAccount, row.accountId, item);
+    extras[item.id] = { replySetId: row.setId, caption: null, media: [], song: null };
+  }
+  // A picked post's comments, bought only once she approves them.
+  for (const row of approvals) {
+    if (!accounts.some((a) => a.id === row.accountId)) continue;
+    const item = approvalItem(row, etTime);
+    push(itemsByAccount, row.accountId, item);
+    extras[item.id] = { approveSetId: row.setId, caption: null, media: [], song: null };
+  }
+
   // The two warmups every account owes that day, worked out from what was
   // logged rather than stored as rows of their own. None on a day off.
   for (const account of working) {
@@ -622,7 +655,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       ? await readGoLiveItems(accounts, now).catch(() => new Map<AccountId, TodoItem>())
       : new Map<AccountId, TodoItem>();
   for (const [id, item] of goLive) push(itemsByAccount, id, item);
-  const shown = accounts.filter((a) => working.includes(a) || goLive.has(a.id));
+  const shown = accounts.filter((a) => working.includes(a) || goLive.has(a.id) || itemsByAccount.has(a.id));
 
   const board = devices.map<TodoDevice>((d) => ({
     id: String(d.id),
