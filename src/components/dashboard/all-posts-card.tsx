@@ -43,6 +43,18 @@ const PAGE = 100;
 
 const nf = (v: number) => v.toLocaleString("en-US");
 
+/**
+ * Of a post's comments, the ones we bought (CS-11, Garreth 2026-12-21), under
+ * the count; the rest are real.
+ */
+function BoughtLine({ n }: { n: number }) {
+  return (
+    <span className="block text-xs text-text-muted" title="Bought on SocialFlared. The rest are real.">
+      {nf(n)} bought
+    </span>
+  );
+}
+
 /** TikTok's verdict on one post; nothing for other platforms or an unread one. */
 function ForYouPills({ p }: { p: AllPostRow }) {
   if (!p.forYou && !p.aiLabel) return null;
@@ -218,6 +230,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
                   {COLUMNS.filter((c) => p[c.key] !== null).map((c) => (
                     <span key={c.key} className="tnum">
                       {nf(p[c.key]!)} {c.label.toLowerCase()}
+                      {c.key === "comments" && p.boughtComments ? ` (${nf(p.boughtComments)} bought)` : ""}
                     </span>
                   ))}
                 </div>
@@ -280,6 +293,7 @@ export function AllPostsCard({ platform }: { platform: "all" | "tiktok" | "insta
                     {COLUMNS.map((c) => (
                       <td key={c.key} className="py-2.5 text-right whitespace-nowrap tnum">
                         {num(p[c.key])}
+                        {c.key === "comments" && p.boughtComments ? <BoughtLine n={p.boughtComments} /> : null}
                       </td>
                     ))}
                   </tr>

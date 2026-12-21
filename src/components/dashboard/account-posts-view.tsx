@@ -35,8 +35,10 @@ interface Column {
   markTitle?: string;
   /** A second, smaller figure under the number, e.g. likes per 100 reached. */
   sub?: (p: AccountPostRow) => string | null;
-  /** What the second figure means, for the hover and the phone list. */
+  /** What the second figure means, for the hover. */
   subTitle?: string;
+  /** Words after the second figure in the phone list, e.g. " reached". */
+  subPhone?: string;
 }
 
 const nf = (v: number) => v.toLocaleString("en-US");
@@ -50,7 +52,16 @@ const col = (key: keyof AccountPostRow & string, label: string, extra: Partial<C
   ...extra,
 });
 
-const BASE: Column[] = [col("views", "Views"), col("likes", "Likes"), col("comments", "Comments")];
+/**
+ * Of a post's comments, the ones we bought (CS-11, Garreth 2026-12-21), under
+ * the count; the rest are real.
+ */
+const COMMENTS = col("comments", "Comments", {
+  sub: (p) => (p.boughtComments ? `${nf(p.boughtComments)} bought` : null),
+  subTitle: "bought on SocialFlared; the rest are real",
+});
+
+const BASE: Column[] = [col("views", "Views"), col("likes", "Likes"), COMMENTS];
 
 /** From the newest screen reading (DA-08): TikTok's For You verdict. */
 const FOR_YOU: Column = {
@@ -85,9 +96,9 @@ const per100Line = (count: (p: AccountPostRow) => number | null) => (p: AccountP
 const COLUMNS: Record<AnalyticsPlatform, Column[]> = {
   instagram: [
     col("views", "Views"),
-    col("likes", "Likes", { sub: per100Line((p) => p.likes), subTitle: "per 100 reached" }),
-    col("comments", "Comments"),
-    col("shares", "Shares", { sub: per100Line((p) => p.shares), subTitle: "per 100 reached" }),
+    col("likes", "Likes", { sub: per100Line((p) => p.likes), subTitle: "per 100 reached", subPhone: " reached" }),
+    COMMENTS,
+    col("shares", "Shares", { sub: per100Line((p) => p.shares), subTitle: "per 100 reached", subPhone: " reached" }),
     col("saves", "Saves"),
     col("reach", "Reach"),
     col("skipRate", "Early skips", {
@@ -207,7 +218,7 @@ export function AccountPostsView({ posts, platform }: { posts: AccountPostRow[];
                     .map(([c, text]) => (
                       <span key={c.key} className={cn("tnum", c.mark?.(p) && "font-medium text-ok")} title={c.mark?.(p) ? c.markTitle : undefined}>
                         {c.words ? `${c.label} ${text}` : `${text} ${c.label.toLowerCase()}`}
-                        {c.sub?.(p) ? ` (${c.sub(p)} reached)` : ""}
+                        {c.sub?.(p) ? ` (${c.sub(p)}${c.subPhone ?? ""})` : ""}
                       </span>
                     ))}
                 </div>

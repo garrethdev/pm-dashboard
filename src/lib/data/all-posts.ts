@@ -1,3 +1,4 @@
+import { boughtOn, readBoughtComments, type BoughtLookup } from "@/lib/data/bought-comments";
 import type { Fleet } from "@/lib/fleet";
 import { type AnalyticsPlatform, toPlatform } from "@/lib/platform";
 import { sbRest, sbRestAll } from "@/lib/data/supabase";
@@ -118,6 +119,8 @@ export async function getAllPosts(
   // Labels and names do not depend on the posts, so they are read alongside.
   // Without them a post shows its content type's key instead of its name.
   const labelsP = readLabels().catch(() => new Map<string, string>());
+  // Bought comments (CS-11): a page without them still shows every count.
+  const boughtP = readBoughtComments().catch((): BoughtLookup => new Map());
   const [physical, fbNames] = await Promise.all([
     sbRest<{ username: string; platform: string | null }[]>(
       "accounts?select=username,platform&delivery_mode=eq.manual&username=not.is.null",
@@ -143,9 +146,10 @@ export async function getAllPosts(
   ).flat();
 
   const ids = [...new Set(perf.map((r) => r.carousel_id).filter((id): id is string => !!id))];
-  const [content, labels] = await Promise.all([
+  const [content, labels, bought] = await Promise.all([
     ids.length ? readContent(ids) : Promise.resolve(new Map<string, { contentType: string; caption: string | null }>()),
     labelsP,
+    boughtP,
   ]);
 
   return perf
@@ -163,6 +167,7 @@ export async function getAllPosts(
         views: r.views,
         likes: r.likes,
         comments: r.comments,
+        boughtComments: boughtOn(bought, r.platform, r.post_id, r.post_url, r.comments),
         shares: r.shares,
         saves: r.saves,
         engagement: r.total_engagement,

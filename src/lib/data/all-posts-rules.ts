@@ -22,6 +22,8 @@ export interface AllPostRow {
   views: number | null;
   likes: number | null;
   comments: number | null;
+  /** Of `comments`, how many we bought (CS-11); null when none were. The rest are real. */
+  boughtComments: number | null;
   shares: number | null;
   saves: number | null;
   engagement: number | null;
@@ -105,6 +107,7 @@ export const CSV_HEADER = [
   "Views",
   "Likes",
   "Comments",
+  "Bought comments",
   "Shares",
   "Saves",
   "Total engagement",
@@ -134,6 +137,8 @@ export function toCsv(rows: AllPostRow[]): string {
       r.views,
       r.likes,
       r.comments,
+      // Blank when the comment count is, like every missing number.
+      r.comments === null ? null : (r.boughtComments ?? 0),
       r.shares,
       r.saves,
       r.engagement,

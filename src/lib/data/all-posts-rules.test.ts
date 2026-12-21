@@ -13,6 +13,7 @@ const row = (over: Partial<AllPostRow> = {}): AllPostRow => ({
   views: 200,
   likes: 10,
   comments: 2,
+  boughtComments: null,
   shares: 1,
   saves: 3,
   engagement: 16,
@@ -46,7 +47,7 @@ describe("toCsv", () => {
     const lines = toCsv([row()]).replace(/^﻿/, "").trimEnd().split("\r\n");
     expect(lines[0]).toBe(CSV_HEADER.join(","));
     expect(lines[1]).toBe(
-      "TikTok,maya_journey,2026-12-08 14:05,https://www.tiktok.com/@maya_journey/video/1,Camera Roll Story,Carousel,hello,200,10,2,1,3,16,8.00,2026-12-09 01:00,Recommended,No",
+      "TikTok,maya_journey,2026-12-08 14:05,https://www.tiktok.com/@maya_journey/video/1,Camera Roll Story,Carousel,hello,200,10,2,0,1,3,16,8.00,2026-12-09 01:00,Recommended,No",
     );
   });
 
@@ -55,6 +56,11 @@ describe("toCsv", () => {
     expect(held.endsWith(",Held back,Yes")).toBe(true);
     const fb = toCsv([row({ platform: "facebook", forYou: null, aiLabel: null })]).trimEnd().split("\r\n")[1]!;
     expect(fb.endsWith("01:00,,")).toBe(true);
+  });
+
+  it("writes the bought comments next to the count", () => {
+    expect(toCsv([row({ comments: 14, boughtComments: 10 })])).toContain(",10,14,10,1,3,");
+    expect(toCsv([row({ comments: null })])).toContain(",10,,,1,3,");
   });
 
   it("quotes captions with commas, quotes and line breaks", () => {
@@ -71,7 +77,7 @@ describe("toCsv", () => {
       .trimEnd()
       .split("\r\n")[1]!;
     expect(line.startsWith("Facebook,Maya Page,")).toBe(true);
-    expect(line).toContain(",hello,,10,2,1,3,,,");
+    expect(line).toContain(",hello,,10,2,0,1,3,,,");
   });
 });
 

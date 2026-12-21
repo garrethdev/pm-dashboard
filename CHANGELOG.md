@@ -20,6 +20,32 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-21 — Real vs bought comments on every post (Comment Strategy CS-11)
+
+**Where it came from:** Garreth, 2026-12-21: "Yes build the CS-11", the last
+ticket of the Comment Results group in `docs/COMMENT-STRATEGY-PLAN.md`.
+
+**What changed:**
+- **All Posts** (the table, the phone list and the CSV) and **each
+  account's post list** now show, under a post's comment count, how many of
+  those comments we bought, e.g. "10 bought". The rest are real. Posts with
+  no bought comments look as before.
+- **The CSV** has a new "Bought comments" column next to Comments.
+- **What counts as bought:** once the delivery check has read the post, the
+  comments of ours it actually saw there; before that, or on Facebook, which
+  it does not read, the number ordered. Her own reply is not counted. This
+  covers comments bought from the Comment Generator and from the Comment
+  Strategy.
+- **Not split:** the per-account totals on the Analytics page and the
+  account overview's post cards still show one comment count.
+
+**Verification:** read against the live database: 5 of the 6 sets bought so
+far are matched to their posts (2 Instagram Reels on nikki_wilsonxoxo, 3
+Facebook reels), each 10 of 10 comments bought. The sixth set had none of its
+comments seen under the post, so it shows nothing, which is right. Checked
+in the app run on this machine: All Posts and its CSV show the same five.
+All 1,292 tests pass. Not checked in Safari.
+
 ## 2026-12-21 — Comment Strategy, parts 2 to 4: comments bought on picked posts (built, not live yet)
 
 **Where it came from:** Garreth, 2026-12-21: "start building group 2", then
