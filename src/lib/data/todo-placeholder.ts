@@ -27,7 +27,13 @@ import type { TodoExtras } from "@/lib/data/todo";
  * (2026-12-17). Not ticked; it has its own Go live button, or, while it is
  * waiting for its 10th finished warmup, only says how many it has.
  */
-export type TodoItemKind = "post" | "warmup" | "story" | "hand" | "golive";
+/**
+ * `reply`: her reply to the planted comment under a picked post (Comment
+ * Strategy CS-08, 2026-12-21): the comment to find and the reply to paste.
+ * `approve`: a picked post's comments, bought only once she approves them
+ * (Garreth, 2026-12-21).
+ */
+export type TodoItemKind = "post" | "warmup" | "story" | "hand" | "golive" | "reply" | "approve";
 
 /**
  * Every status a to-do item can be in (decision 7, Garreth 2026-09-19).
@@ -92,6 +98,12 @@ export type TodoItem = {
    * today (by itself or by the button): the row asks for its Facebook mirror.
    */
   goLive?: { profile: string; ready: boolean; live?: boolean; finished: number; needed: number; dueOn: string };
+  /** Reply tasks only: the comment to find under the post, the reply to paste
+   *  under it, and the post. */
+  reply?: { comment: string; text: string; postUrl: string | null };
+  /** Approve tasks only: the comments that would be bought, in order, her
+   *  reply included (she posts that one herself later), and the post. */
+  approve?: { comments: { kind: string; text: string }[]; postUrl: string | null };
   /** Hand warm-up tasks only: a line of advice under the task. */
   hint?: string;
   /** Hand warm-up tasks only: the creator's profile, opened from the row. */

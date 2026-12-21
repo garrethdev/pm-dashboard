@@ -129,3 +129,48 @@ export async function saveCommentSetLink(setId: string, postUrl: string): Promis
 export async function setCommentStrategyPick(id: number, pick: boolean, by: string): Promise<"ok" | "day_full" | "not_checked"> {
   return ((await rpcWrite<string>("comment_strategy_set_pick", { p_id: id, p_pick: pick, p_by: by })) ?? "not_checked") as "ok" | "day_full" | "not_checked";
 }
+
+/** Comment Strategy (CS-08): her reply to the planted comment ticked on the To-do. False when there is no reply to tick. */
+export async function markCommentReply(setId: string, status: "todo" | "done" | "skipped", by: string): Promise<boolean> {
+  return (await rpcWrite<boolean>("comment_strategy_reply_mark", { p_set: setId, p_status: status, p_by: by })) === true;
+}
+
+/**
+ * Comment Strategy (CS-06): the off switch for buying. Turning it on by hand
+ * also counts as buying having started, so the tick never turns it on again
+ * after someone turned it off.
+ */
+export async function setCommentStrategyBuying(on: boolean, by: string): Promise<void> {
+  const now = new Date().toISOString();
+  await patchStrategySettings("id=not.is.null", { buying_on: on, updated_at: now, updated_by: by });
+  if (on) await patchStrategySettings("buying_started_at=is.null", { buying_started_at: now });
+}
+
+/** The one row of Comment Strategy settings, changed through PostgREST. */
+async function patchStrategySettings(filter: string, body: Record<string, unknown>): Promise<void> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
+  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/comment_strategy_settings?${filter}`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`supabase HTTP ${res.status} saving the Comment Strategy settings`);
+}
+
+/**
+ * Comment Strategy: Yurie's yes or no on a picked post's comments, from the
+ * To-do (Garreth, 2026-12-21). Nothing is bought until a set is approved.
+ * Undo puts it back to waiting, only while nothing was ordered. False when the
+ * set is not in a state for that action.
+ */
+export async function decideCommentSet(setId: string, action: "approve" | "skip" | "undo", by: string): Promise<boolean> {
+  return (await rpcWrite<boolean>("comment_strategy_approve", { p_set: setId, p_action: action, p_by: by })) === true;
+}
+
+/** Comment Strategy: how many comments each picked post gets, the planted story included. Applies to sets asked for from now on. */
+export async function setCommentsPerPost(n: number, by: string): Promise<void> {
+  await patchStrategySettings("id=not.is.null", { comments_per_post: n, updated_at: new Date().toISOString(), updated_by: by });
+}

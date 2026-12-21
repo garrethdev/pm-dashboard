@@ -73,7 +73,7 @@ export type CommentSetStatus =
   | "skipped"
   | "control";
 
-export type CommentKind = "real" | "conversation" | "challenge" | "her_reply";
+export type CommentKind = "real" | "conversation" | "challenge" | "her_reply" | "planted_story";
 export type CommentSource = "copied" | "reworded" | "written";
 
 export interface CommentItem {

@@ -20,6 +20,66 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-21 — Comment Strategy, parts 2 to 4: comments bought on picked posts (built, not live yet)
+
+**Where it came from:** Garreth, 2026-12-21: "start building group 2", then
+"build everything that can be built now". Same day he shortened the test to
+one week, so buying starts on 2026-12-28. Tickets CS-05, CS-06, CS-07, CS-08,
+CS-09 and most of CS-01 in `docs/COMMENT-STRATEGY-PLAN.md`. Later the same
+day Garreth added two things: Yurie approves each set on her To-do before
+anything is bought ("so we are not blindly buying"), and she can change how
+many comments a post gets.
+
+**What changed:**
+- **A picked post gets its own comment set:** 10 comments by default, one of
+  them a "planted story": a real story from our story bank, on the same theme as the post's
+  own story when it has one, retold as if a viewer wrote it. Her reply answers
+  the planted story. The comment writer in n8n was updated for this and is
+  live; sets made by hand on the Comment Generator are written exactly as
+  before.
+- **Yurie approves it first:** the written set goes on her To-do as
+  "Approve comments", with every comment to read and a link to the post. She
+  taps Approve or Don't buy, and can undo until it is bought. Nothing is bought
+  without her yes, and a set not approved within a day of the post going up
+  is never bought.
+- **How many comments:** a "Comments per post" setting on the Comment
+  Strategy page, 3 to 30, 10 by default (the planted story counts as one).
+  It applies to sets written after the change.
+- **Then it is bought:** premium comments (10 cost about $3.99), only
+  while this week's spend stays within $56 and the wallet has the money. Same
+  protection against paying twice as the Buy button. When a set is not
+  bought, the page says why.
+- **Buying turns itself on once, on 2026-12-28,** when the test week ends.
+  The page has a Stop buying / Start buying button; once someone stops it,
+  it stays stopped.
+- **Delivery check:** the existing check (n8n, every 2 hours, ScrapeCreators
+  credits) reads these sets like any bought set. Instagram's free API was
+  tried first: it does not show us the comments under our own posts (it
+  returned none on a post with 11).
+- **When the planted story shows under the post:** a "Reply to a comment"
+  task goes on Yurie's To-do with the comment to find, the reply to copy and
+  a button to open the post. The planted comment is saved back to the story
+  bank, held for a future Comment reply post, and the story it came from is
+  marked used.
+- **The Comment Strategy page** has a new "Picked posts" card: how many of
+  the bought comments landed, the real comments, views at the first hour, a
+  day and a week later, her reply, and what was spent this week.
+
+**Not done:** the Comment reply videos (CS-10) wait on the two open
+questions in the plan. Real vs bought comments on the analytics pages (CS-11)
+is not built; the split shows on the Comment Strategy page only.
+
+**Verification:** the database part was tested on a copy on this machine,
+the whole path from a pick to the To-do task and the story bank. The writer
+change was tested with a simulated reply. The approval step was tested on the
+same copy: nothing is due before approval, Don't buy and undo work, undo is
+refused once bought. All 1,288 tests pass. **Not live:** the database change
+is not applied yet. The Supabase connector declined it twice from this
+session, the second time after Garreth said yes, so it needs applying from a
+session where it can be confirmed. Until then the code stays unmerged: merged
+without it, the Comment Strategy page would fail to load. Nothing has met a
+real post yet.
+
 ## 2026-12-21 — Comment Strategy, part 1: the first-hour check
 
 **Where it came from:** the Comment Strategy plan (`docs/COMMENT-STRATEGY-PLAN.md`

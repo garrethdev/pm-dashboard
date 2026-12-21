@@ -1,0 +1,146 @@
+/**
+ * The Comment Strategy's two To-do tasks: approving a picked post's comments
+ * before they are bought, and her reply to the planted comment once it is up.
+ *
+ * Her reply to the planted comment (Comment Strategy CS-08).
+ *
+ * Once the delivery check sees the planted story under a picked post, the
+ * database sets the set's `reply_status` to `todo` (comment_strategy_after_check).
+ * The task names the comment to find and gives the reply to paste; she posts
+ * it from the account itself, on the phone. A task stays on the list until it
+ * is ticked; a ticked one shows on the day it was ticked.
+ */
+
+import { sbRest } from "@/lib/data/supabase";
+import type { AccountId } from "@/lib/data/account-id";
+import type { TodoItem } from "@/lib/data/todo-placeholder";
+
+export const REPLY_DUE = "Any time";
+
+export interface ReplyRow {
+  setId: string;
+  accountId: AccountId;
+  postUrl: string | null;
+  planted: string;
+  reply: string;
+  status: "todo" | "done" | "skipped";
+  doneAt: string | null;
+}
+
+interface RawSet {
+  id: string;
+  post_url: string | null;
+  reply_status: "todo" | "done" | "skipped";
+  reply_done_at: string | null;
+  strategy_check_id: number | null;
+}
+interface RawItem {
+  set_id: string;
+  kind: string;
+  text: string;
+}
+
+/** Open replies, and ones ticked since `since` (the start of the day shown). */
+export async function readRepliesForBoard(since: string): Promise<ReplyRow[]> {
+  const sets = await sbRest<RawSet[]>(
+    `comment_sets?select=id,post_url,reply_status,reply_done_at,strategy_check_id&or=(reply_status.eq.todo,reply_done_at.gte.${encodeURIComponent(since)})&reply_status=not.is.null&limit=100`,
+  );
+  if (!sets.length) return [];
+  const ids = sets.map((s) => s.id).join(",");
+  const checkIds = sets.map((s) => s.strategy_check_id).filter((x): x is number => x !== null);
+  const [items, checks] = await Promise.all([
+    sbRest<RawItem[]>(`comment_set_items?select=set_id,kind,text&set_id=in.(${ids})&kind=in.(planted_story,her_reply)`),
+    checkIds.length
+      ? sbRest<{ id: number; account_id: AccountId }[]>(`comment_strategy_checks?select=id,account_id&id=in.(${checkIds.join(",")})`)
+      : Promise.resolve([]),
+  ]);
+  const accountOf = new Map(checks.map((c) => [c.id, c.account_id]));
+  return sets.flatMap((s) => {
+    const accountId = s.strategy_check_id !== null ? accountOf.get(s.strategy_check_id) : undefined;
+    const planted = items.find((i) => i.set_id === s.id && i.kind === "planted_story")?.text;
+    const reply = items.find((i) => i.set_id === s.id && i.kind === "her_reply")?.text;
+    if (accountId === undefined || !planted || !reply) return [];
+    return [{ setId: s.id, accountId, postUrl: s.post_url, planted, reply, status: s.reply_status, doneAt: s.reply_done_at }];
+  });
+}
+
+/** The To-do item for one reply. */
+export function replyItem(row: ReplyRow, doneAtLabel: (iso: string) => string): TodoItem {
+  const ticked = row.status !== "todo";
+  return {
+    id: `cr${row.setId}`,
+    kind: "reply",
+    label: "Reply to a comment",
+    due: REPLY_DUE,
+    status: row.status === "done" ? "logged" : row.status === "skipped" ? "skipped" : "todo",
+    reply: { comment: row.planted, text: row.reply, postUrl: row.postUrl },
+    ...(ticked && row.doneAt ? { doneAt: doneAtLabel(row.doneAt) } : {}),
+  };
+}
+
+/**
+ * A picked post's comments, waiting for Yurie's yes or no (Garreth,
+ * 2026-12-21): nothing is bought from SocialFlared until she approves. Only
+ * while the post is under a day old, the window the tick buys in; a decided
+ * one shows on the day it was decided.
+ */
+export const APPROVE_WINDOW_HOURS = 24;
+
+export interface ApprovalRow {
+  setId: string;
+  accountId: AccountId;
+  postUrl: string | null;
+  /** When the buying window closes: the post's first day. */
+  closesAt: string;
+  comments: { kind: string; text: string }[];
+  status: "todo" | "approved" | "skipped";
+  decidedAt: string | null;
+}
+
+interface RawApprovalSet {
+  id: string;
+  post_url: string | null;
+  status: string;
+  decided_at: string | null;
+  strategy_check_id: number;
+}
+
+export async function readApprovalsForBoard(since: string, now = new Date()): Promise<ApprovalRow[]> {
+  const sets = await sbRest<RawApprovalSet[]>(
+    `comment_sets?select=id,post_url,status,decided_at,strategy_check_id&strategy_check_id=not.is.null` +
+      `&or=(status.eq.drafted,decided_at.gte.${encodeURIComponent(since)})&limit=100`,
+  );
+  if (!sets.length) return [];
+  const ids = sets.map((s) => s.id).join(",");
+  const [items, checks] = await Promise.all([
+    sbRest<(RawItem & { position: number })[]>(`comment_set_items?select=set_id,kind,text,position&set_id=in.(${ids})&order=position`),
+    sbRest<{ id: number; account_id: AccountId; posted_at: string }[]>(
+      `comment_strategy_checks?select=id,account_id,posted_at&id=in.(${sets.map((s) => s.strategy_check_id).join(",")})`,
+    ),
+  ]);
+  const checkOf = new Map(checks.map((c) => [c.id, c]));
+  return sets.flatMap((s) => {
+    const check = checkOf.get(s.strategy_check_id);
+    if (!check) return [];
+    const closesAt = new Date(Date.parse(check.posted_at) + APPROVE_WINDOW_HOURS * 3_600_000).toISOString();
+    const waiting = s.status === "drafted";
+    if (waiting && Date.parse(closesAt) <= now.getTime()) return [];
+    const comments = items.filter((i) => i.set_id === s.id).map((i) => ({ kind: i.kind, text: i.text }));
+    if (!comments.length) return [];
+    const status = waiting ? "todo" : s.status === "skipped" ? "skipped" : "approved";
+    return [{ setId: s.id, accountId: check.account_id, postUrl: s.post_url, closesAt, comments, status, decidedAt: s.decided_at }];
+  });
+}
+
+/** The To-do item for one set of comments to approve. */
+export function approvalItem(row: ApprovalRow, timeLabel: (iso: string) => string): TodoItem {
+  return {
+    id: `ca${row.setId}`,
+    kind: "approve",
+    label: "Approve comments",
+    due: `By ${timeLabel(row.closesAt)}`,
+    status: row.status === "approved" ? "logged" : row.status === "skipped" ? "skipped" : "todo",
+    approve: { comments: row.comments, postUrl: row.postUrl },
+    ...(row.status !== "todo" && row.decidedAt ? { doneAt: timeLabel(row.decidedAt) } : {}),
+  };
+}

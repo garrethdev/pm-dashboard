@@ -9,15 +9,23 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { StatusPill } from "@/components/ui/pill";
 import { etDateTime, formatEtShort } from "@/lib/data/format";
-import { nyDay, type CommentStrategySettings, type FirstHourCheck } from "@/lib/data/comment-strategy";
+import {
+  COMMENTS_PER_POST_MAX,
+  COMMENTS_PER_POST_MIN,
+  nyDay,
+  type CommentStrategySettings, type FirstHourCheck, type PickedResult } from "@/lib/data/comment-strategy";
 import { OUTLINE_BUTTON, compact, contentTypeLabel } from "@/components/comments/shared";
 
+type Results = { rows: PickedResult[]; weekSpend: number } | { error: string };
+
 /**
- * Comment Strategy page, group 1 (CS-02/03/04): each Instagram post's first
+ * Comment Strategy page. Group 1 (CS-02/03/04): each Instagram post's first
  * hour against that account's usual, and the day's picks. Yurie can add or
- * take off a pick; the database holds the day to its limit.
+ * take off a pick; the database holds the day to its limit. Groups 2 to 4
+ * (CS-01, CS-06): the picked posts, their bought comments and their results,
+ * and the switch that stops buying.
  */
-export function CommentStrategyView({ settings, checks }: { settings: CommentStrategySettings; checks: FirstHourCheck[] }) {
+export function CommentStrategyView({ settings, checks, results }: { settings: CommentStrategySettings; checks: FirstHourCheck[]; results: Results }) {
   const today = nyDay(new Date().toISOString());
   const picksToday = checks.filter((c) => c.picked && nyDay(c.postedAt) === today).length;
 
@@ -34,9 +42,13 @@ export function CommentStrategyView({ settings, checks }: { settings: CommentStr
             <StatusPill tone="info">Test weeks: buying off</StatusPill>
           )}
         </div>
-        <Link href="/comment-generator" className={OUTLINE_BUTTON}>
-          <ChatCircleDots className="size-4" /> Comment Generator
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {settings.startedAt && <CommentsPerPost value={settings.commentsPerPost} />}
+          {settings.startedAt && <BuyingSwitch on={settings.buyingOn} />}
+          <Link href="/comment-generator" className={OUTLINE_BUTTON}>
+            <ChatCircleDots className="size-4" /> Comment Generator
+          </Link>
+        </div>
       </div>
 
       <DashCard
@@ -72,7 +84,224 @@ export function CommentStrategyView({ settings, checks }: { settings: CommentStr
           </div>
         )}
       </DashCard>
+
+      <PickedPosts results={results} budget={settings.weeklyBudget} />
     </div>
+  );
+}
+
+/** Stops or restarts buying. Off: no new sets and no new orders; bought ones are still checked. */
+function BuyingSwitch({ on }: { on: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function flip() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/comment-strategy/buying", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ on: !on }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Not saved");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      {error && <span className="text-xs text-danger">{error}</span>}
+      <button type="button" disabled={busy} onClick={() => void flip()} className={OUTLINE_BUTTON}>
+        {busy && <Loader2 className="size-3.5 animate-spin" />}
+        {on ? "Stop buying" : "Start buying"}
+      </button>
+    </span>
+  );
+}
+
+/** How many comments each picked post gets, the planted story included (Garreth, 2026-12-21). */
+function CommentsPerPost({ value }: { value: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(n: number) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/comment-strategy/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ commentsPerPost: n }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Not saved");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const options = Array.from({ length: COMMENTS_PER_POST_MAX - COMMENTS_PER_POST_MIN + 1 }, (_, i) => COMMENTS_PER_POST_MIN + i);
+  return (
+    <span className="flex items-center gap-2">
+      {error && <span className="text-xs text-danger">{error}</span>}
+      <label className="flex items-center gap-2 text-xs text-text-muted">
+        Comments per post
+        <select
+          value={value}
+          disabled={busy}
+          onChange={(e) => void save(Number(e.target.value))}
+          className="rounded-nested border border-border bg-bg/60 px-2 py-1.5 text-sm text-text-primary tnum"
+        >
+          {options.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+    </span>
+  );
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`;
+const num = (n: number | null) => (n === null ? "—" : compact(n));
+
+function PickedPosts({ results, budget }: { results: Results; budget: number }) {
+  if ("error" in results) {
+    return (
+      <DashCard title="Picked posts">
+        <p className="text-sm text-text-muted">{results.error}</p>
+      </DashCard>
+    );
+  }
+  return (
+    <DashCard
+      title="Picked posts"
+      actions={
+        <span className="text-xs text-text-muted tnum">
+          Spent this week {money(results.weekSpend)} of {money(budget)}
+        </span>
+      }
+    >
+      {results.rows.length === 0 ? (
+        <EmptyState icon={Hourglass}>No posts picked in the last 14 days.</EmptyState>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] table-fixed text-sm [&_td]:px-2 [&_th]:px-2">
+            <thead>
+              <tr className="text-left text-xs text-text-muted">
+                <th className="w-36 pb-2 font-medium">Posted</th>
+                <th className="pb-2 font-medium">Account</th>
+                <th className="w-[26%] pb-2 font-medium">Bought comments</th>
+                <th className="w-24 pb-2 text-right font-medium">Real comments</th>
+                <th className="w-24 pb-2 text-right font-medium">First hour</th>
+                <th className="w-24 pb-2 text-right font-medium">A day later</th>
+                <th className="w-24 pb-2 text-right font-medium">A week later</th>
+                <th className="w-24 pb-2 font-medium">Her reply</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.rows.map((r) => (
+                <tr key={r.id} className="border-t border-border align-top">
+                  <td className="py-3 whitespace-nowrap text-text-muted tnum">{etDateTime(r.postedAt)}</td>
+                  <td className="py-3">
+                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
+                      <PlatformIcon platform="instagram" className="size-3.5 shrink-0" />
+                      <span className="truncate">{r.account}</span>
+                      {r.permalink && (
+                        <a href={r.permalink} target="_blank" rel="noreferrer" className="shrink-0 text-text-muted hover:text-text-primary" aria-label="Open the post">
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      )}
+                    </span>
+                  </td>
+                  <td className="py-3">
+                    <SetState result={r} />
+                  </td>
+                  <td className="py-3 text-right tnum">{num(r.set?.commentsReal ?? null)}</td>
+                  <td className="py-3 text-right tnum">{num(r.views)}</td>
+                  <td className="py-3 text-right tnum">
+                    {num(r.day1Views)}
+                    {r.day1Comments !== null && <span className="block text-xs text-text-muted">{r.day1Comments} comments</span>}
+                  </td>
+                  <td className="py-3 text-right tnum">
+                    {num(r.week1Views)}
+                    {r.week1Comments !== null && <span className="block text-xs text-text-muted">{r.week1Comments} comments</span>}
+                  </td>
+                  <td className="py-3">
+                    {r.set?.reply === "done" ? (
+                      <StatusPill tone="ok">Done</StatusPill>
+                    ) : r.set?.reply === "skipped" ? (
+                      <StatusPill tone="gray">Skipped</StatusPill>
+                    ) : r.set?.reply === "todo" ? (
+                      <StatusPill tone="info">On the To-do</StatusPill>
+                    ) : (
+                      <span className="text-text-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </DashCard>
+  );
+}
+
+/** Where a picked post's comments are: not bought (test week), being written, bought, landed. */
+function SetState({ result: r }: { result: PickedResult }) {
+  const s = r.set;
+  if (!s) {
+    return r.phase === "buying" ? <StatusPill tone="gray">Not bought</StatusPill> : <StatusPill tone="gray">Test week</StatusPill>;
+  }
+  const line = (text: string | null) => (text ? <span className="text-xs text-text-muted">{text}</span> : null);
+  if (s.status === "writing") return <StatusPill tone="info">Being written</StatusPill>;
+  if (s.status === "failed") {
+    return (
+      <span className="flex flex-col gap-1">
+        <StatusPill tone="warn" className="self-start">Writing failed</StatusPill>
+        {line(s.writerError)}
+      </span>
+    );
+  }
+  if (s.ordering) {
+    return (
+      <span className="flex flex-col gap-1">
+        <StatusPill tone="warn" className="self-start">Being bought</StatusPill>
+        {line(s.note)}
+      </span>
+    );
+  }
+  if (s.status === "drafted") return <StatusPill tone="info">Waiting for approval</StatusPill>;
+  if (s.status === "skipped") return <StatusPill tone="gray">Not bought: turned down</StatusPill>;
+  if (s.status === "approved") {
+    return (
+      <span className="flex flex-col gap-1">
+        <StatusPill tone="gray" className="self-start">Approved, not bought yet</StatusPill>
+        {line(s.note)}
+      </span>
+    );
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-center gap-2">
+        <StatusPill tone={s.landed > 0 ? "ok" : "info"}>{s.landed > 0 ? `${s.landed} of ${s.ordered} landed` : "Bought"}</StatusPill>
+        {s.cost !== null && <span className="text-xs text-text-muted tnum">{money(s.cost)}</span>}
+      </span>
+      {line(s.plantedLanded ? "Planted story is up" : s.landed > 0 ? "Planted story not seen yet" : null)}
+    </span>
   );
 }
 

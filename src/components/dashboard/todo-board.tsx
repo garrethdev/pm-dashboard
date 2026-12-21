@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CtaButton } from "@/components/ui/cta-button";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { HoldButton } from "@/components/ui/hold-button";
-import { Check, Film, Globe, Images, ListChecks, Robot, SignOut, Smartphone, UserPlus, X } from "@/components/ui/icons";
+import { ChatCircleDots, Check, Film, Globe, Images, ListChecks, Robot, SignOut, Smartphone, UserPlus, X } from "@/components/ui/icons";
+import { PostTextLine } from "@/components/dashboard/post-media";
+import { KIND_LABEL } from "@/components/comments/shared";
 import { StatusPill } from "@/components/ui/pill";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { Stepper } from "@/components/ui/stepper";
@@ -425,6 +427,12 @@ export function TodoLogSheet({
   // A hand warm-up task (Garreth, 2026-12-06): Done, or Couldn't do it (the
   // creator had no story, the post was gone). Either way the run moves on.
   const isHand = item.kind === "hand";
+  // Her reply to the planted comment (Comment Strategy CS-08): Replied, or
+  // Couldn't do it (the comment was gone, the post was down).
+  const isReply = item.kind === "reply";
+  // A picked post's comments (Comment Strategy, Garreth 2026-12-21): Approve,
+  // and the next tick buys them; or Don't buy. Nothing is bought before this.
+  const isApprove = item.kind === "approve";
   const alreadyDone = isItemFinished(item) || item.status === "failed" || item.status === "scheduled";
 
   // Scheduled is offered only on a post still to do. Once it is scheduled the
@@ -505,6 +513,18 @@ export function TodoLogSheet({
         );
     }
 
+    if (isApprove) {
+      const setId = extras?.[item.id]?.approveSetId;
+      if (!setId) return () => Promise.resolve("These comments are no longer on the list.");
+      return () => send("/api/comment-strategy/approve", { setId, action: outcome === "failed" ? "skip" : "approve" });
+    }
+
+    if (isReply) {
+      const setId = extras?.[item.id]?.replySetId;
+      if (!setId) return () => Promise.resolve("This reply is no longer on the list.");
+      return () => send("/api/comment-strategy/reply", { setId, action: outcome === "failed" ? "skip" : "done" });
+    }
+
     if (isStory) {
       const storyId = extras?.[item.id]?.storyId;
       if (!storyId) return () => Promise.resolve("This story is no longer on the list.");
@@ -564,7 +584,7 @@ export function TodoLogSheet({
   }
 
   function override(): Override {
-    if (isHand) {
+    if (isHand || isReply || isApprove) {
       return outcome === "failed" ? { status: "skipped", doneAt: nowHHMM() } : { status: "logged", doneAt: nowHHMM() };
     }
     if (isStory) {
@@ -611,9 +631,15 @@ export function TodoLogSheet({
     const deliveryId = extras?.[item.id]?.deliveryId;
     const storyId = extras?.[item.id]?.storyId;
     const handTaskId = extras?.[item.id]?.handTaskId;
+    const replySetId = extras?.[item.id]?.replySetId;
+    const approveSetId = extras?.[item.id]?.approveSetId;
     const why = await onUndo(
       item.id,
-      live && isHand && handTaskId !== undefined
+      live && isApprove && approveSetId
+        ? () => send("/api/comment-strategy/approve", { setId: approveSetId, action: "undo" })
+        : live && isReply && replySetId
+        ? () => send("/api/comment-strategy/reply", { setId: replySetId, action: "undo" })
+        : live && isHand && handTaskId !== undefined
         ? () => send(`/api/hand-warmups/tasks/${handTaskId}`, { action: "undo" })
         : live && isStory && storyId
         ? () => send(`/api/story-highlights/${encodeURIComponent(storyId)}`, { action: "undo" })
@@ -665,6 +691,8 @@ export function TodoLogSheet({
                 <Images className="size-5" />
               ) : isHand ? (
                 <UserPlus className="size-5" />
+              ) : isReply || isApprove ? (
+                <ChatCircleDots className="size-5" />
               ) : (
                 <ListChecks className="size-5" />
               )}
@@ -739,6 +767,66 @@ export function TodoLogSheet({
                   />
                 </div>
               )}
+            </>
+          ) : isApprove ? (
+            <>
+              {item.approve && (
+                <ol className="flex flex-col gap-1.5">
+                  {item.approve.comments.map((c, i) => (
+                    <li key={i} className="rounded-md bg-card-raised px-2.5 py-2">
+                      <p className="text-[11px] font-medium text-text-muted">
+                        {c.kind === "her_reply" ? "Her reply, posted by her later" : KIND_LABEL[c.kind] ?? c.kind}
+                      </p>
+                      <p className="mt-0.5 text-xs break-words whitespace-pre-line">{c.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {item.approve?.postUrl && (
+                <a
+                  href={item.approve.postUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="self-start text-sm font-medium text-accent hover:underline"
+                >
+                  Open the post
+                </a>
+              )}
+              <FilterPills
+                options={[
+                  { value: "done", label: "Approve" },
+                  { value: "failed", label: "Don't buy" },
+                ]}
+                value={outcome}
+                onChange={(v) => setOutcome(v as "done" | "failed")}
+              />
+            </>
+          ) : isReply ? (
+            <>
+              {item.reply && (
+                <div className="flex flex-col gap-1">
+                  <PostTextLine label="Find this comment" text={item.reply.comment} />
+                  <PostTextLine label="Reply with" text={item.reply.text} />
+                </div>
+              )}
+              {item.reply?.postUrl && (
+                <a
+                  href={item.reply.postUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="self-start text-sm font-medium text-accent hover:underline"
+                >
+                  Open the post
+                </a>
+              )}
+              <FilterPills
+                options={[
+                  { value: "done", label: "Replied" },
+                  { value: "failed", label: "Couldn't do it" },
+                ]}
+                value={outcome}
+                onChange={(v) => setOutcome(v as "done" | "failed")}
+              />
             </>
           ) : isStory ? (
             <FilterPills

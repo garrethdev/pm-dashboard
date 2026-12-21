@@ -14,6 +14,7 @@ export const KIND_LABEL: Record<string, string> = {
   conversation: "Starts a conversation",
   challenge: "Challenges her",
   her_reply: "Her reply",
+  planted_story: "Planted story",
 };
 
 export const SOURCE_LABEL: Record<string, string> = {
