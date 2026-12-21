@@ -99,8 +99,9 @@ export type TodoItem = {
    */
   goLive?: { profile: string; ready: boolean; live?: boolean; finished: number; needed: number; dueOn: string };
   /** Reply tasks only: the comment to find under the post, the reply to paste
-   *  under it, and the post. */
-  reply?: { comment: string; text: string; postUrl: string | null };
+   *  under it, and the post. `video`: the reply is a video posted with "reply
+   *  with video" on that comment (CS-10), and `text` is its caption. */
+  reply?: { comment: string; text: string; postUrl: string | null; video?: boolean };
   /** Approve tasks only: the comments that would be bought, in order, her
    *  reply included (she posts that one herself later), and the post. */
   approve?: { comments: { kind: string; text: string }[]; postUrl: string | null };

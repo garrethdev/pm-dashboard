@@ -29,6 +29,9 @@ import {
   approvalItem,
   readApprovalsForBoard,
   readRepliesForBoard,
+  readReplyVideosForBoard,
+  replyVideoItem,
+  type ReplyVideoRow,
   replyItem,
   type ApprovalRow,
   type ReplyRow,
@@ -342,6 +345,8 @@ export interface TodoPost {
   replySetId?: string;
   /** An approve task's comment set (comment_sets.id, Comment Strategy). */
   approveSetId?: string;
+  /** A reply video's row (comment_reply_posts.id, Comment Strategy CS-10). */
+  replyVideoId?: number;
   caption: string | null;
   /** Everything there is to download: one video, or a carousel's slides. */
   media: string[];
@@ -453,7 +458,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
   const storyOwners = [
     ...new Set([...posting.values()].flatMap((a) => [a.id, ...(a.mirrors_account_id ? [a.mirrors_account_id] : [])])),
   ];
-  const [deliveries, sessions, cleanups, runs, stories, handTasks, replies, approvals] = await Promise.all([
+  const [deliveries, sessions, cleanups, runs, stories, handTasks, replies, approvals, replyVideos] = await Promise.all([
     readDeliveries([...posting.keys()], from),
     getSessionsOnDay({}, dayOffset, now).catch(() => [] as WarmupSession[]),
     getCleanupsByDevice(from, to),
@@ -472,6 +477,8 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     dayOffset === 0 ? readRepliesForBoard(from.toISOString()).catch(() => [] as ReplyRow[]) : Promise.resolve([] as ReplyRow[]),
     // Comments to approve before they are bought (Comment Strategy): today only.
     dayOffset === 0 ? readApprovalsForBoard(from.toISOString(), now).catch(() => [] as ApprovalRow[]) : Promise.resolve([] as ApprovalRow[]),
+    // Videos answering a planted comment (CS-10): today only, open until ticked.
+    dayOffset === 0 ? readReplyVideosForBoard(from.toISOString()).catch(() => [] as ReplyVideoRow[]) : Promise.resolve([] as ReplyVideoRow[]),
   ]);
 
   // Only the content rows we actually need, one request, keyed for the join.
@@ -632,6 +639,13 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
     const item = approvalItem(row, etTime);
     push(itemsByAccount, row.accountId, item);
     extras[item.id] = { approveSetId: row.setId, caption: null, media: [], song: null };
+  }
+  // The video answering a planted comment, once its lane has made it (CS-10).
+  for (const row of replyVideos) {
+    if (!accounts.some((a) => a.id === row.accountId)) continue;
+    const item = replyVideoItem(row, etTime);
+    push(itemsByAccount, row.accountId, item);
+    extras[item.id] = { replyVideoId: row.id, caption: row.caption, media: row.media, song: row.song };
   }
 
   // The two warmups every account owes that day, worked out from what was

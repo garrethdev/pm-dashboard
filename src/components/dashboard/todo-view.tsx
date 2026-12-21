@@ -624,7 +624,9 @@ function ItemRow({
   const isPost = item.kind === "post";
   // A Story/Highlight: the picture or video to download, and no caption.
   const isStory = item.kind === "story";
-  const hasMedia = isPost || isStory;
+  // A video answering a planted comment (CS-10): fetched and captioned like a post.
+  const isVideoReply = item.kind === "reply" && Boolean(item.reply?.video);
+  const hasMedia = isPost || isStory || isVideoReply;
   // Scheduled inside the platform: the media and caption have already been
   // used, so the row stops offering them.
   const scheduled = item.status === "scheduled";
@@ -638,7 +640,7 @@ function ItemRow({
   // The words, in full (Garreth, 2026-12-14). The caption goes in with the
   // video, so it leaves once the post is scheduled. The comment is posted
   // after the video is up, so it stays until the row is done.
-  const showCaption = isPost && !finished && !scheduled && Boolean(post?.caption);
+  const showCaption = (isPost || isVideoReply) && !finished && !scheduled && Boolean(post?.caption);
   const showComment = isPost && !finished && Boolean(post?.comment);
   const words =
     showCaption || showComment ? (
@@ -720,10 +722,10 @@ function ItemRow({
         {item.kind === "reply" && item.reply && !finished && (
           <>
             <PostTextLine label="Find this comment" text={item.reply.comment} />
-            <PostTextLine label="Reply with" text={item.reply.text} />
+            {!isVideoReply && <PostTextLine label="Reply with" text={item.reply.text} />}
           </>
         )}
-        {isPost && post?.song && <SongLine song={post.song} />}
+        {(isPost || isVideoReply) && post?.song && <SongLine song={post.song} />}
         {/* On a wide card the words sit to the RIGHT of the picture, not under
             it (Garreth, 2026-12-15): stacked, a post with a long comment made
             the row several screens tall while the space beside the picture
@@ -755,7 +757,7 @@ function ItemRow({
           >
             {download.full}
           </RowButton>
-          {isPost && (
+          {(isPost || isVideoReply) && (
             <RowButton
               icon={<CopiedIcon copied={media.copied} />}
               short={media.copied ? "Copied" : "Caption"}

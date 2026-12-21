@@ -519,6 +519,12 @@ export function TodoLogSheet({
       return () => send("/api/comment-strategy/approve", { setId, action: outcome === "failed" ? "skip" : "approve" });
     }
 
+    if (isReply && item.reply?.video) {
+      const replyId = extras?.[item.id]?.replyVideoId;
+      if (replyId === undefined) return () => Promise.resolve("This reply is no longer on the list.");
+      return () => send("/api/comment-strategy/reply-video", { id: replyId, action: outcome === "failed" ? "skip" : "done" });
+    }
+
     if (isReply) {
       const setId = extras?.[item.id]?.replySetId;
       if (!setId) return () => Promise.resolve("This reply is no longer on the list.");
@@ -633,10 +639,13 @@ export function TodoLogSheet({
     const handTaskId = extras?.[item.id]?.handTaskId;
     const replySetId = extras?.[item.id]?.replySetId;
     const approveSetId = extras?.[item.id]?.approveSetId;
+    const replyVideoId = extras?.[item.id]?.replyVideoId;
     const why = await onUndo(
       item.id,
       live && isApprove && approveSetId
         ? () => send("/api/comment-strategy/approve", { setId: approveSetId, action: "undo" })
+        : live && isReply && replyVideoId !== undefined
+        ? () => send("/api/comment-strategy/reply-video", { id: replyVideoId, action: "undo" })
         : live && isReply && replySetId
         ? () => send("/api/comment-strategy/reply", { setId: replySetId, action: "undo" })
         : live && isHand && handTaskId !== undefined
@@ -806,7 +815,9 @@ export function TodoLogSheet({
               {item.reply && (
                 <div className="flex flex-col gap-1">
                   <PostTextLine label="Find this comment" text={item.reply.comment} />
-                  <PostTextLine label="Reply with" text={item.reply.text} />
+                  {item.reply.text && (
+                    <PostTextLine label={item.reply.video ? "Caption" : "Reply with"} text={item.reply.text} />
+                  )}
                 </div>
               )}
               {item.reply?.postUrl && (
@@ -821,7 +832,7 @@ export function TodoLogSheet({
               )}
               <FilterPills
                 options={[
-                  { value: "done", label: "Replied" },
+                  { value: "done", label: item.reply?.video ? "Posted" : "Replied" },
                   { value: "failed", label: "Couldn't do it" },
                 ]}
                 value={outcome}

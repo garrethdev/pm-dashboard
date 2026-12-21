@@ -51,6 +51,8 @@ export interface TickReport {
   followUps: { account: string; mediaId: string; kind: "day1" | "week1"; views: number | null; error?: string }[];
   /** Group 2: sets asked for and bought (comment-strategy-buying.ts). */
   buying?: BuyingReport;
+  /** CS-10: made comment reply videos given to their account this tick, or why that failed. */
+  pinned?: number | string;
 }
 
 interface Account {
@@ -215,6 +217,16 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
 
   // 4. Sets for picked posts, and buying them (group 2).
   report.buying = await runBuyingStep(liveBuyingDeps(rpc, saveStrategyNote), dry);
+
+  // 5. Comment reply videos (CS-10): a made one goes to the account it answers for, which keeps it out of the
+  // Smart Scheduler. The lane may mark its story used before its own row exists, so each tick sweeps.
+  if (!dry) {
+    try {
+      report.pinned = (await rpc<number>("comment_reply_pin_due", {})) ?? 0;
+    } catch (err) {
+      report.pinned = message(err);
+    }
+  }
 
   return report;
 }
