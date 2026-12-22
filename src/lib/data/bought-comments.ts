@@ -53,7 +53,8 @@ export function linkKey(url: string | null): string | null {
 
 /** How many comments of ours one set put under its post. */
 export function boughtCount(set: BoughtSet): number {
-  if (set.last_checked_at) {
+  // Facebook lists only some of a post's comments but counts them all, so there every bought one counts.
+  if (set.last_checked_at && set.platform !== "facebook") {
     return set.comment_set_items.filter((i) => i.kind !== "her_reply" && i.status === "delivered").length;
   }
   return set.order_quantity ?? 0;

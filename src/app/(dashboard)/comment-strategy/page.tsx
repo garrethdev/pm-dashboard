@@ -6,9 +6,13 @@ import {
   getFirstHourChecks,
   getPickedResults,
   getReplyPosts,
+  getTopComments,
+  getTypeComparison,
   getWeekSpend,
   type PickedResult,
   type ReplyPost,
+  type TopComment,
+  type TypeComparison,
 } from "@/lib/data/comment-strategy";
 import { upstreamMessage } from "@/lib/data/upstream-error";
 import CommentStrategyLoading from "./loading";
@@ -45,7 +49,11 @@ async function CommentStrategyLive() {
   } catch (err) {
     replies = { error: upstreamMessage(err, "The comment replies") };
   }
-  return <CommentStrategyView settings={settings} checks={checks} results={results} replies={replies} />;
+  const [top, comparison] = await Promise.all([
+    getTopComments().catch((err): { error: string } => ({ error: upstreamMessage(err, "The top comments") })),
+    getTypeComparison().catch((err): { error: string } => ({ error: upstreamMessage(err, "The comparison") })),
+  ]) satisfies [TopComment[] | { error: string }, TypeComparison[] | { error: string }];
+  return <CommentStrategyView settings={settings} checks={checks} results={results} replies={replies} top={top} comparison={comparison} />;
 }
 
 /**

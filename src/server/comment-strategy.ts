@@ -20,6 +20,7 @@
  * credits. Nothing happens until `comment_strategy_settings.started_at` is set.
  */
 
+import { ACCOUNT_FK_COL, ACCOUNT_ID_COL, type AccountId } from "@/lib/data/account-id";
 import { sbRest } from "@/lib/data/supabase";
 import { liveBuyingDeps, runBuyingStep, type BuyingReport } from "@/server/comment-strategy-buying";
 
@@ -56,14 +57,15 @@ export interface TickReport {
 }
 
 interface Account {
-  id: number;
+  id: AccountId;
   username: string | null;
   access_token: string | null;
 }
 
 interface CheckRow {
   id: number;
-  account_id: number;
+  due_at?: string;
+  account_id: AccountId;
   account_handle: string;
   media_id: string;
 }
@@ -111,7 +113,7 @@ export async function readPost(mediaId: string, token: string, f: Fetch = fetch)
 }
 
 /** The posts worth adding: new enough to still be read near their 60-minute mark, and not before go-live. */
-export function postsToAdd(media: Media[], account: { id: number; username: string }, startedAt: Date, now: Date): Record<string, unknown>[] {
+export function postsToAdd(media: Media[], account: { id: AccountId; username: string }, startedAt: Date, now: Date): Record<string, unknown>[] {
   const from = Math.max(startedAt.getTime(), now.getTime() - LOOK_BACK_HOURS * 3_600_000);
   return media
     .filter((m) => m.id && m.timestamp && Date.parse(m.timestamp) >= from)
@@ -124,6 +126,13 @@ export function postsToAdd(media: Media[], account: { id: number; username: stri
       caption: m.caption ?? null,
       posted_at: new Date(m.timestamp).toISOString(),
     }));
+}
+
+/** Past this, a reading is not a first hour any more (the database marks the post missed at the same point). */
+const READ_WINDOW_MINUTES = 30;
+
+export function tooLateToRead(dueAt: string | undefined, now: Date): boolean {
+  return !!dueAt && now.getTime() > Date.parse(dueAt) + READ_WINDOW_MINUTES * 60_000;
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T | null> {
@@ -159,7 +168,7 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
 
   // The physical fleet only (phones): Cloud accounts are not part of the plan.
   const accounts = (
-    await sbRest<Account[]>("accounts?select=id,username,access_token&platform=eq.instagram&is_active=eq.true&access_token=not.is.null&device_id=not.is.null&order=username")
+    await sbRest<Account[]>(`accounts?select=${ACCOUNT_ID_COL},username,access_token&platform=eq.instagram&is_active=eq.true&access_token=not.is.null&device_id=not.is.null&order=username`)
   ).filter((a): a is Account & { username: string; access_token: string } => !!a.username && !!a.access_token);
   report.accounts = accounts.length;
   const tokens = new Map(accounts.map((a) => [a.id, a.access_token]));
@@ -178,12 +187,15 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
   if (!dry && found.length) report.added = (await rpc<number>("comment_strategy_add_posts", { p_posts: found })) ?? 0;
 
   // 2. First-hour readings that are due.
-  const due = await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,account_id,account_handle,media_id&status=eq.waiting&due_at=lte.${now.toISOString()}&order=due_at&limit=50`);
+  const due = await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,${ACCOUNT_FK_COL},account_handle,media_id,due_at&status=eq.waiting&due_at=lte.${now.toISOString()}&order=due_at&limit=50`);
   await inBatches(due, async (c) => {
     const token = tokens.get(c.account_id);
     let reading: Reading | null = null;
     let error: string | null = token ? null : "The account has no Instagram connection any more";
-    if (token) {
+    // After a stretch of failed ticks a post can be hours past its hour: its views now are not its first hour.
+    const late = tooLateToRead(c.due_at, now);
+    if (late) error = "Its first hour had passed before the check could run";
+    if (token && !late) {
       try {
         reading = await readPost(c.media_id, token, f);
         if (reading.views === null) error = "Instagram gave no views for this post yet";
@@ -198,8 +210,8 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
   // 3. A day and a week later. Each gets a day's window to be read in.
   const hours = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString();
   const later: (CheckRow & { kind: "day1" | "week1" })[] = [
-    ...(await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,account_id,account_handle,media_id&status=eq.checked&day1_at=is.null&posted_at=lte.${hours(24)}&posted_at=gt.${hours(48)}&limit=50`)).map((c) => ({ ...c, kind: "day1" as const })),
-    ...(await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,account_id,account_handle,media_id&status=eq.checked&week1_at=is.null&posted_at=lte.${hours(168)}&posted_at=gt.${hours(192)}&limit=50`)).map((c) => ({ ...c, kind: "week1" as const })),
+    ...(await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,${ACCOUNT_FK_COL},account_handle,media_id&status=eq.checked&day1_at=is.null&posted_at=lte.${hours(24)}&posted_at=gt.${hours(48)}&limit=50`)).map((c) => ({ ...c, kind: "day1" as const })),
+    ...(await sbRest<CheckRow[]>(`comment_strategy_checks?select=id,${ACCOUNT_FK_COL},account_handle,media_id&status=eq.checked&week1_at=is.null&posted_at=lte.${hours(168)}&posted_at=gt.${hours(192)}&limit=50`)).map((c) => ({ ...c, kind: "week1" as const })),
   ];
   await inBatches(later, async (c) => {
     const token = tokens.get(c.account_id);

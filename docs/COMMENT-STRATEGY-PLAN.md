@@ -88,6 +88,7 @@ Also reads every checked post again a day and a week later, picked or not: the t
 
 - [x] **CS-01 Comment Strategy page.** New overview page: today's first-hour checks (pass, not, or missed, and why), Picked, Ordered (delivery status), Comment reply posts, and Results: each picked post's real vs bought comments and views a day and a week later. The Comment Generator stays reachable from it. *Built 2026-12-21: the page shows the first-hour checks and the picked posts: bought comments and how many landed, real comments, views at the first hour, a day and a week later, her reply, and the week's spend. It has a Stop buying / Start buying button and a Comments per post setting. The Comment replies list came with CS-10.*
 - [x] **CS-11 Real vs bought in analytics.** Split the comment count on each post into real and bought. *Built 2026-12-21: All Posts (table, phone list and CSV) and each account's post list show how many of a post's comments were bought; the rest are real. The per-account totals on the Analytics page are not split.*
+- [x] **CS-17 Results of the comments we place.** Asked for 2026-12-22. *Built 2026-12-22: the delivery check covers Facebook and records replies as well as likes; the page shows the week's top comments by likes, and posts with our comments against the same content type without.*
 
 ### Phase 2
 

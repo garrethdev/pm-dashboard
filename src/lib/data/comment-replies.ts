@@ -13,7 +13,7 @@
  */
 
 import { sbRest } from "@/lib/data/supabase";
-import type { AccountId } from "@/lib/data/account-id";
+import { ACCOUNT_FK_COL, type AccountId } from "@/lib/data/account-id";
 import type { TodoItem } from "@/lib/data/todo-placeholder";
 
 export const REPLY_DUE = "Any time";
@@ -52,7 +52,7 @@ export async function readRepliesForBoard(since: string): Promise<ReplyRow[]> {
   const [items, checks] = await Promise.all([
     sbRest<RawItem[]>(`comment_set_items?select=set_id,kind,text&set_id=in.(${ids})&kind=in.(planted_story,her_reply)`),
     checkIds.length
-      ? sbRest<{ id: number; account_id: AccountId }[]>(`comment_strategy_checks?select=id,account_id&id=in.(${checkIds.join(",")})`)
+      ? sbRest<{ id: number; account_id: AccountId }[]>(`comment_strategy_checks?select=id,${ACCOUNT_FK_COL}&id=in.(${checkIds.join(",")})`)
       : Promise.resolve([]),
   ]);
   const accountOf = new Map(checks.map((c) => [c.id, c.account_id]));
@@ -116,7 +116,7 @@ export async function readApprovalsForBoard(since: string, now = new Date()): Pr
   const [items, checks] = await Promise.all([
     sbRest<(RawItem & { position: number })[]>(`comment_set_items?select=set_id,kind,text,position&set_id=in.(${ids})&order=position`),
     sbRest<{ id: number; account_id: AccountId; posted_at: string }[]>(
-      `comment_strategy_checks?select=id,account_id,posted_at&id=in.(${sets.map((s) => s.strategy_check_id).join(",")})`,
+      `comment_strategy_checks?select=id,${ACCOUNT_FK_COL},posted_at&id=in.(${sets.map((s) => s.strategy_check_id).join(",")})`,
     ),
   ]);
   const checkOf = new Map(checks.map((c) => [c.id, c]));
@@ -189,7 +189,7 @@ interface RawUnifiedMedia {
 
 export async function readReplyVideosForBoard(since: string): Promise<ReplyVideoRow[]> {
   const rows = await sbRest<RawReplyPost[]>(
-    `comment_reply_posts?select=id,account_id,lane,post_url,comment_text,due_by,status,content_id,done_at` +
+    `comment_reply_posts?select=id,${ACCOUNT_FK_COL},lane,post_url,comment_text,due_by,status,content_id,done_at` +
       `&content_id=not.is.null&or=(status.eq.made,done_at.gte.${encodeURIComponent(since)})&order=due_by&limit=100`,
   );
   if (!rows.length) return [];
