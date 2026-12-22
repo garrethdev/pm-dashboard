@@ -22,8 +22,8 @@ describe("comments to approve on the To-do", () => {
         ]);
       }
       return [
-        { id: 1, account_id: 7, posted_at: "2026-12-28T10:00:00Z" },
-        { id: 2, account_id: 7, posted_at: "2026-12-27T10:00:00Z" },
+        { id: 1, account_id: "7", posted_at: "2026-12-28T10:00:00Z" },
+        { id: 2, account_id: "7", posted_at: "2026-12-27T10:00:00Z" },
       ];
     });
   });
@@ -49,7 +49,7 @@ describe("comments to approve on the To-do", () => {
 
 describe("reply videos on the To-do (CS-10)", () => {
   const reply = (id: number, lane: string, content_id: string, status = "made", done_at: string | null = null) => ({
-    id, account_id: 7, lane, post_url: "https://instagram.com/reel/X", comment_text: `comment ${id}`,
+    id, account_id: "7", lane, post_url: "https://instagram.com/reel/X", comment_text: `comment ${id}`,
     due_by: "2026-12-25T13:00:00Z", status, content_id, done_at,
   });
   beforeEach(() => {

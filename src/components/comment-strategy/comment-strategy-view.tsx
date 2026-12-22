@@ -13,8 +13,10 @@ import {
   COMMENTS_PER_POST_MAX,
   COMMENTS_PER_POST_MIN,
   nyDay,
-  type CommentStrategySettings, type FirstHourCheck, type PickedResult, type ReplyPost } from "@/lib/data/comment-strategy";
+  type CommentStrategySettings, type FirstHourCheck, type PickedResult, type ReplyPost, type TopComment, type TypeComparison } from "@/lib/data/comment-strategy";
 import { OUTLINE_BUTTON, compact, contentTypeLabel } from "@/components/comments/shared";
+
+import { ByContentType, TopComments } from "@/components/comment-strategy/comment-results";
 
 type Results = { rows: PickedResult[]; weekSpend: number } | { error: string };
 
@@ -30,11 +32,15 @@ export function CommentStrategyView({
   checks,
   results,
   replies,
+  top,
+  comparison,
 }: {
   settings: CommentStrategySettings;
   checks: FirstHourCheck[];
   results: Results;
   replies: ReplyPost[] | { error: string };
+  top: TopComment[] | { error: string };
+  comparison: TypeComparison[] | { error: string };
 }) {
   const today = nyDay(new Date().toISOString());
   const picksToday = checks.filter((c) => c.picked && nyDay(c.postedAt) === today).length;
@@ -97,6 +103,8 @@ export function CommentStrategyView({
 
       <PickedPosts results={results} budget={settings.weeklyBudget} />
       <ReplyPosts replies={replies} />
+      <TopComments top={top} />
+      <ByContentType comparison={comparison} />
     </div>
   );
 }

@@ -20,6 +20,40 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-22 — First-hour check fixed, and results for the comments we place
+
+**Where it came from:** a check of the Comment Strategy against a list of what
+it should do, asked for on 2026-12-22. The check found the first-hour check
+failing on the live site; the four additions were asked for the same day.
+
+**What was broken:** the first-hour check had failed on every run since about
+8 AM ET on 2026-12-21. A few older accounts have 17-digit ID numbers, and the
+app rounded them to accounts that do not exist. One such post stopped the whole
+run, so no post was read or picked. The IDs are now kept exact, here and in the
+three Comment Strategy To-do tasks. A post whose first hour passed while the
+check was down shows as missed instead of getting a late number.
+
+**What was added:**
+- **Facebook in the delivery check.** It read Instagram only. It now marks
+  which comments landed on Facebook posts too. One Facebook set had been given
+  its Instagram copy's link and was looked for in the wrong place; corrected.
+- **Replies on each placed comment**, next to likes. Our own account's replies
+  are left out on Instagram. Both are read for 7 days after buying (it was 3).
+- **Top comments of the week** on the Comment Strategy page: our ten best by
+  likes, with their replies, their post, and a mark on the week's most-engaged
+  post.
+- **With and without our comments** on the same page: likes, real comments and
+  shares on posts with our comments against posts of the same content type
+  without, per platform, over 30 days. Facebook gives no share count.
+
+**Verification:** the delivery check was run by hand on the four Facebook
+orders: 10 of 10, 6 of 10 and 4 of 10 comments found, and none on the fourth,
+where Facebook lists no comments although it counts 10. Facebook does not list
+every comment, so "missing" there can mean hidden. The first-hour check was run
+locally against live Instagram without saving and got through all 10 accounts;
+its first real save comes after this is deployed. Reading Instagram replies was
+tested on one real post; it has not yet met a comment of ours with a reply.
+
 ## 2026-12-21 — A "Review comments" button on the Approve comments task
 
 **Where it came from:** Garreth, 2026-12-21, looking at a sample To-do: the

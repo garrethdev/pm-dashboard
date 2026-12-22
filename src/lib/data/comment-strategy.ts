@@ -6,7 +6,7 @@
  * waiting to checked while the page is open.
  */
 
-import { sbRest } from "@/lib/data/supabase";
+import { sbRest, sbRpc } from "@/lib/data/supabase";
 
 /** How many New York days the page lists. */
 export const CHECK_DAYS = 3;
@@ -238,5 +238,95 @@ export async function getReplyPosts(days = RESULT_DAYS, now = new Date()): Promi
     status: r.status,
     contentId: r.content_id,
     late: (r.status === "to_make" || r.status === "made") && Date.parse(r.due_by) < now.getTime(),
+  }));
+}
+
+/**
+ * Posts with comments we placed against posts of the same content type and
+ * platform without, over the last COMPARE_DAYS days (medians; our own
+ * comments are left out of the comment figure). Facebook gives no share count.
+ */
+export const COMPARE_DAYS = 30;
+
+export interface TypeComparison {
+  platform: "instagram" | "facebook";
+  contentType: string;
+  postsWith: number;
+  postsWithout: number;
+  likes: Pair;
+  comments: Pair;
+  shares: Pair;
+}
+export interface Pair {
+  with: number | null;
+  without: number | null;
+}
+
+type Numeric = string | number | null;
+const pair = (a: Numeric, b: Numeric): Pair => ({ with: a === null ? null : Number(a), without: b === null ? null : Number(b) });
+
+export async function getTypeComparison(days = COMPARE_DAYS): Promise<TypeComparison[]> {
+  const rows = await sbRpc<
+    {
+      platform: TypeComparison["platform"]; content_type: string; posts_with: number; posts_without: number;
+      likes_with: Numeric; likes_without: Numeric; comments_with: Numeric; comments_without: Numeric; shares_with: Numeric; shares_without: Numeric;
+    }[]
+  >("comment_results_by_type", { p_days: days });
+  return rows.map((r) => ({
+    platform: r.platform,
+    contentType: r.content_type,
+    postsWith: r.posts_with,
+    postsWithout: r.posts_without,
+    likes: pair(r.likes_with, r.likes_without),
+    comments: pair(r.comments_with, r.comments_without),
+    shares: pair(r.shares_with, r.shares_without),
+  }));
+}
+
+/** One of a week's ten best comments of ours: by likes, then replies, then how engaged its post is. */
+export interface TopComment {
+  id: string;
+  /** The week's Monday in New York, by when the comment was bought. */
+  week: string;
+  place: number;
+  comment: string;
+  likes: number | null;
+  /** Null until the delivery check has read them. */
+  replies: number | null;
+  platform: "instagram" | "facebook";
+  contentType: string;
+  account: string | null;
+  postUrl: string | null;
+  /** The post's likes, real comments and shares together. */
+  postEngagement: number | null;
+  /** On the week's most-engaged post with comments of ours. */
+  topPost: boolean;
+}
+
+export async function getTopComments(weeks = 5): Promise<TopComment[]> {
+  // Facebook handles are page numbers: show the account's name there, as the Comment Generator does.
+  const names = sbRest<{ username: string | null; display_name: string | null }[]>(
+    "accounts?select=username,display_name&platform=eq.facebook&display_name=not.is.null",
+  );
+  const [rows, named] = await Promise.all([sbRpc<
+    {
+      week_start: string; place: number; item_id: string; comment: string; likes: number | null; replies: number | null; platform: TopComment["platform"];
+      content_type: string; account: string | null; post_url: string | null; post_engagement: number | null; post_rank: number | null;
+    }[]
+  >("comment_top_weekly", { p_weeks: weeks }), names]);
+  const nameOf = new Map(named.map((a) => [a.username, a.display_name]));
+  return rows.map((r) => ({
+    id: r.item_id,
+    week: r.week_start,
+    place: r.place,
+    comment: r.comment,
+    likes: r.likes,
+    replies: r.replies,
+    platform: r.platform,
+    contentType: r.content_type,
+    account: (r.platform === "facebook" ? nameOf.get(r.account) : null) ?? r.account,
+    postUrl: r.post_url,
+    postEngagement: r.post_engagement,
+    topPost: r.post_rank === 1 && (r.post_engagement ?? 0) > 0,
   }));
 }
