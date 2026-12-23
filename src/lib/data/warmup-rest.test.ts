@@ -31,7 +31,7 @@ describe("warmupModeForDay", () => {
     expect(workFor({ posting_paused: true, warmup_mode: mode }).warmups).toBe(true);
     expect(workFor({ posting_paused: true, warmup_mode: "script" }).warmups).toBe(false);
     const now = new Date("2026-11-11T17:00:00Z");
-    const items = warmupItemsFor({ id: "7", warmup_mode: mode }, [], [], "2026-11-11", now);
+    const items = warmupItemsFor({ id: "7", warmup_mode: mode, platform: "instagram" }, [], [], "2026-11-11", now);
     expect(items).toHaveLength(2);
     for (const item of items) expect(item.automated).toBeUndefined();
   });

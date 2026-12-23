@@ -25,6 +25,7 @@ import {
   type TodoItemStatus,
   type TodoState,
 } from "@/lib/data/todo-placeholder";
+import { SESSION_TARGET_MINUTES } from "@/lib/data/warmup-sessions";
 import { parseWarmupItemId, type TodoExtras } from "@/lib/data/todo";
 import { SKIP_NOTE_MAX, SKIP_REASONS, type SkipReason } from "@/lib/data/hand-warmup-rules";
 import { cn } from "@/lib/utils";
@@ -458,7 +459,7 @@ export function TodoLogSheet({
   // planner acts on it, so a default that was never looked at would mislead it.
   const [skipReason, setSkipReason] = useState<SkipReason | null>(null);
   const needsSkipReason = isHand && outcome === "failed" && skipReason === null;
-  const [minutes, setMinutes] = useState(item.loggedMinutes || item.targetMinutes || 15);
+  const [minutes, setMinutes] = useState(item.loggedMinutes || item.targetMinutes || SESSION_TARGET_MINUTES);
 
   // PF-07's states around a save that can fail. `busy` holds the sheet open
   // with a spinner rather than closing it optimistically (state 1): a post
@@ -470,7 +471,7 @@ export function TodoLogSheet({
   const [error, setError] = useState<string | null>(null);
   const [pasteNote, setPasteNote] = useState<string | null>(null);
 
-  const targetMinutes = item.targetMinutes ?? 15;
+  const targetMinutes = item.targetMinutes ?? SESSION_TARGET_MINUTES;
 
   /**
    * STATE 4: a link that is clearly not a link.

@@ -9,7 +9,7 @@
  *
  * TWO SESSIONS A DAY, AND THEY ADD UP (Garreth, 2026-09-19). Each account has
  * two sessions a day; a session is done once the minutes logged against it
- * reach 15. Several rows can make one session — ten minutes now, eight more
+ * reach 8 (15 until 2026-12-23). Several rows can make one session — ten minutes now, eight more
  * after the phone was put down — so the question "is session 1 done?" is
  * always a SUM over rows, never a single row's minutes. `v_account_warmup_health`
  * does the same sum in SQL, which is what makes the health dot agree with this
@@ -31,14 +31,29 @@ export const WARMUP_MODES = ["manual", "script"] as const;
 export type WarmupSessionMode = (typeof WARMUP_MODES)[number];
 
 /**
- * Minutes that make a session done (Garreth, 2026-09-19: a manual session is
- * about 15 to 20 minutes, so 15 is the done line).
+ * Minutes that make a session done, by the robot or by hand. 8 since
+ * 2026-12-23, when the robot's warmups became 8 to 13 minutes; it was 15
+ * (Garreth, 2026-09-19). Never above the robot's shortest warmup
+ * (SESSION_MINUTES_FLOOR in warmup-runner), or its warmups never finish.
  *
  * The same number is written into `v_account_warmup_health`. If it ever moves,
  * it has to move in both, or the health dot and the to-do list will disagree
  * about the same session.
  */
-export const SESSION_TARGET_MINUTES = 15;
+export const SESSION_TARGET_MINUTES = 8;
+
+/**
+ * TikTok's own done line (2026-12-23). The robot does not warm TikTok for now,
+ * so Yurie warms those accounts by hand, at least 5 minutes each. It goes by
+ * the account's app, not by who did the warmup: look at it again when the
+ * robot's TikTok warmups are turned back on (they are 8 minutes or more).
+ */
+export const TIKTOK_SESSION_TARGET_MINUTES = 5;
+
+/** Minutes that make a warmup of an account on this app done. */
+export function sessionTargetMinutes(platform: string | null | undefined): number {
+  return platform === "tiktok" ? TIKTOK_SESSION_TARGET_MINUTES : SESSION_TARGET_MINUTES;
+}
 
 /** Sessions an account gets each day. */
 export const SESSIONS_PER_DAY = 2;
@@ -241,6 +256,8 @@ export interface SessionProgress {
   sessionNo: number;
   /** Minutes logged against this session so far, across every row. */
   minutes: number;
+  /** The minutes that make it done (sessionTargetMinutes). */
+  target: number;
   /** True once those minutes reach the target. */
   done: boolean;
 }
@@ -252,13 +269,13 @@ export interface SessionProgress {
  * target and what is already logged for that session", design ticket P3) and
  * what decides whether a warmup is still on the to-do list.
  */
-export function progressToday(sessions: WarmupSession[]): SessionProgress[] {
+export function progressToday(sessions: WarmupSession[], target: number = SESSION_TARGET_MINUTES): SessionProgress[] {
   return Array.from({ length: SESSIONS_PER_DAY }, (_, i) => {
     const sessionNo = i + 1;
     const minutes = sessions
       .filter((s) => s.sessionNo === sessionNo)
       .reduce((sum, s) => sum + s.minutes, 0);
-    return { sessionNo, minutes, done: minutes >= SESSION_TARGET_MINUTES };
+    return { sessionNo, minutes, target, done: minutes >= target };
   });
 }
 
@@ -272,8 +289,8 @@ export function progressToday(sessions: WarmupSession[]): SessionProgress[] {
  * warmup in one day is still recorded rather than refused; it simply adds
  * minutes to a session already past its target.
  */
-export function nextSessionNo(sessions: WarmupSession[]): number {
-  const open = progressToday(sessions).find((p) => !p.done);
+export function nextSessionNo(sessions: WarmupSession[], target: number = SESSION_TARGET_MINUTES): number {
+  const open = progressToday(sessions, target).find((p) => !p.done);
   return open?.sessionNo ?? SESSIONS_PER_DAY;
 }
 
@@ -293,6 +310,15 @@ export interface LogSessionInput {
   loggedBy?: string | null;
 }
 
+/** The app an account is on, for its done line; null when there is no such
+ *  account (the insert below then says so). */
+async function platformOf(accountId: AccountId): Promise<string | null> {
+  const res = await sbFetch(`accounts?select=platform&id=eq.${accountId}`, { method: "GET" });
+  if (!res.ok) throw new Error(`Reading the account failed (HTTP ${res.status}).`);
+  const rows = (await res.json()) as { platform: string | null }[];
+  return rows[0]?.platform ?? null;
+}
+
 /**
  * Record a warmup session.
  *
@@ -308,8 +334,14 @@ export async function logSession(input: LogSessionInput): Promise<WarmupSession>
     throw new WarmupWriteError("That is more than ten hours — check the minutes.", 400);
   }
 
-  const sessionNo =
-    input.sessionNo ?? nextSessionNo(await getSessionsToday({ accountId: input.accountId }));
+  let sessionNo = input.sessionNo;
+  if (sessionNo === undefined) {
+    const [today, platform] = await Promise.all([
+      getSessionsToday({ accountId: input.accountId }),
+      platformOf(input.accountId),
+    ]);
+    sessionNo = nextSessionNo(today, sessionTargetMinutes(platform));
+  }
 
   const body = {
     account_id: input.accountId,

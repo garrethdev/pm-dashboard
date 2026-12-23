@@ -55,7 +55,8 @@ export function WarmupLogSheet({
   // would FINISH it rather than what would double it.
   const open = progress.find((p) => !p.done);
   const alreadyIn = open?.minutes ?? 0;
-  const [minutes, setMinutes] = useState(Math.max(SESSION_TARGET_MINUTES - alreadyIn, 1));
+  const target = (open ?? progress[0])?.target ?? SESSION_TARGET_MINUTES;
+  const [minutes, setMinutes] = useState(Math.max(target - alreadyIn, 1));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,7 +123,7 @@ export function WarmupLogSheet({
               >
                 <span className="text-xs">Session {p.sessionNo}</span>
                 <span className="tnum text-sm font-semibold">
-                  {p.done ? "Done" : `${p.minutes} / ${SESSION_TARGET_MINUTES} min`}
+                  {p.done ? "Done" : `${p.minutes} / ${p.target} min`}
                 </span>
               </span>
             ))}
@@ -130,7 +131,7 @@ export function WarmupLogSheet({
 
           <Stepper
             label="Minutes"
-            hint={`Done from ${SESSION_TARGET_MINUTES}`}
+            hint={`Done from ${target}`}
             value={minutes}
             onChange={setMinutes}
             min={1}

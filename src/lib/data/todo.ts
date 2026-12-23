@@ -16,7 +16,7 @@ import {
   workingMsBetween,
 } from "@/lib/data/work-week";
 import {
-  SESSION_TARGET_MINUTES,
+  sessionTargetMinutes,
   dayRangeET,
   getSessionsOnDay,
   progressToday,
@@ -210,14 +210,14 @@ export function workFor(account: {
  * it, whoever wrote them. So a person picks up where the script left off.
  */
 export function warmupItemsFor(
-  account: { id: AccountId; warmup_mode: string | null },
+  account: { id: AccountId; warmup_mode: string | null; platform: string | null },
   sessions: WarmupSession[],
   runs: RunRow[],
   day: string,
   now: Date,
 ): TodoItem[] {
   const mine = sessions.filter((s) => s.accountId === account.id);
-  const progress = progressToday(mine);
+  const progress = progressToday(mine, sessionTargetMinutes(account.platform));
   const automated = account.warmup_mode === "script";
 
   return progress.map((p, i) => {
@@ -230,7 +230,7 @@ export function warmupItemsFor(
       due: WARMUP_DUE[i] ?? "12:00",
       status: p.done ? "logged" : "todo",
       ...(p.done && last ? { doneAt: etTime(last.finishedAt ?? last.startedAt) } : {}),
-      targetMinutes: SESSION_TARGET_MINUTES,
+      targetMinutes: p.target,
       loggedMinutes: p.minutes,
       // An Automated account's warmups stay on the list and cannot be
       // ticked, so a script that has stopped reads as work that never
