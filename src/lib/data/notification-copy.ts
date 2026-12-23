@@ -68,6 +68,7 @@ const CATEGORY: Record<string, string> = {
   pipeline_stuck: "Carousel analysis",
   pipeline_failing: "Carousel analysis",
   auto_hold: "Account rules",
+  cadence_change: "Smart Scheduler",
   robot_update: "Robot",
   phone_restart: "Robot",
 };
