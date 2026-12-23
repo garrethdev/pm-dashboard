@@ -20,6 +20,22 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-23 — "Phone needs a restart" in the bell now asks for Diagnose a phone first
+
+**Where it came from:** asked in chat, 2026-12-23. Since today's robot update the
+robot restarts a stuck phone by itself, so when this alert shows, that did not
+help (or the phone got stuck again), and we want to know why.
+
+**What changed:** the alert now tells Yurie to double-click "Diagnose a phone" on
+the Air's Desktop and send Czedrick the file it makes, and only then restart the
+phone and unlock it. In that order because a restart wipes the signs of why the
+phone got stuck. The words about Xcode's disk image are gone from the alert; the
+cable drops stay.
+
+**What to know:** the file is not part of a robot update; it was sent to Yurie on
+2026-12-23 and lands on the Air's Desktop the first time it is run. Checked with
+tests, not yet seen with a real alert.
+
 ## 2026-12-23 — A warmup counts as done from 8 minutes (5 on TikTok), and the bell says when the robot's AI is out of credit
 
 **Where it came from:** a decision in chat on 2026-12-23. The warmup robot's

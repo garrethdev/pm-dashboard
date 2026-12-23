@@ -142,7 +142,8 @@ describe("the bell item", () => {
     const { title, body } = phoneRestartText(phone);
     expect(title).toBe("Phone 1 needs a restart");
     expect(body).toContain("since Dec 15, 1:04 am ET, 2 stops");
-    expect(body).toContain("Restart the phone; if it still fails, restart the Air.");
+    expect(body).toContain("double-click Diagnose a phone and send Czedrick the file it makes. Then restart the phone and unlock it; if it still fails, restart the Air.");
+    expect(body.indexOf("Diagnose a phone")).toBeLessThan(body.indexOf("restart the phone"));
     expect(body).toContain("Cable drops in the 3 hours before and since: 1 on this phone alone (12:54 am ET), 1 with other phones at the same moment.");
     expect(phoneRestartText({ ...phone, cableDrops: [] }).body).toContain("No cable drops seen");
   });
