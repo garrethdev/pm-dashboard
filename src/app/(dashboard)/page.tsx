@@ -4,6 +4,7 @@ import { AutomationCard } from "@/components/dashboard/automation-card";
 import { FleetTopCard } from "@/components/dashboard/fleet-top-card";
 import { IncidentFeedLive } from "@/components/dashboard/incident-feed-live";
 import { InventoryCardForFleet } from "@/components/dashboard/inventory-card-fleet";
+import { PostingCardLive } from "@/components/dashboard/posting-card-live";
 import { ProxiesCardLive } from "@/components/dashboard/proxies-card-live";
 import { TiktokForYouCard } from "@/components/dashboard/tiktok-for-you-card";
 import { TodoTodayCard } from "@/components/dashboard/todo-today-card";
@@ -20,12 +21,12 @@ import { getFleet } from "@/lib/fleet-server";
  * 2026-09-18): Accounts, then a stack of GeeLark Wallet / Inventory /
  * Automation, with Proxies + Incident feed below.
  *
- * Physical is design ticket P1: To-do at the top of the right column with
- * Inventory under it, Proxies and Automation side by side below the hero, and
- * the incident feed beside Top posts at the bottom (Garreth, 2026-09-23). Automation stays on the Physical side because plenty
- * still runs by robot there (Garreth, 2026-09-22) — only the Posting Agent
- * drops out of it, since Yurie posts by hand. The Devices card left the
- * dashboard; the phones have their own page in the menu.
+ * Physical is design ticket P1: Posting over To-do in the right column, with
+ * Proxies and Inventory side by side below the hero, and the incident feed
+ * beside Top posts at the bottom. Posting came in on 2026-12-23 and took
+ * To-do's place at the top; Inventory moved down into Automation's place, and
+ * Automation left this dashboard (it keeps its own page in the menu). The
+ * Devices card left earlier; the phones have their own page too.
  */
 
 export default async function Home({
@@ -54,11 +55,11 @@ export default async function Home({
 /**
  * Physical — P1.
  *
- * The hero is two explicit rows on xl so the right column can be To-do today
- * over Devices + Inventory while Accounts spans both. Explicit placement is
- * also what lets the phone order differ: TO-DO TODAY COMES FIRST ON A PHONE,
- * above Accounts, because it is the reason the app was opened at all. On a
- * desktop the eye starts left, so Accounts keeps the lead there.
+ * The hero is two explicit rows on xl so the right column can be Posting (as
+ * tall as it needs) over To-do (the rest) while Accounts spans both. Explicit
+ * placement is also what lets the phone order differ: POSTING AND TO-DO COME
+ * FIRST ON A PHONE, above Accounts, because they are the reason the app was
+ * opened at all. On a desktop the eye starts left, so Accounts keeps the lead.
  */
 function PhysicalHome({
   todoState,
@@ -69,9 +70,16 @@ function PhysicalHome({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-12 gap-3 xl:h-[calc(100vh-6.5rem)] xl:min-h-[620px] xl:grid-rows-[minmax(0,5fr)_minmax(0,7fr)]">
-        {/* To-do today — first on a phone, top of the right column on a desktop. */}
-        <div className="relative order-1 col-span-12 min-h-0 xl:order-none xl:col-span-4 xl:col-start-9 xl:row-start-1 2xl:col-span-3 2xl:col-start-10">
+      <div className="grid grid-cols-12 gap-3 xl:h-[calc(100vh-6.5rem)] xl:min-h-[620px] xl:grid-rows-[auto_minmax(0,1fr)]">
+        {/* Posting: today and the week against the target (2026-12-23). */}
+        <div className="order-1 col-span-12 xl:order-none xl:col-span-4 xl:col-start-9 xl:row-start-1 2xl:col-span-3 2xl:col-start-10">
+          <Suspense fallback={<CardSkeleton title="Posting" lines={3} />}>
+            <PostingCardLive />
+          </Suspense>
+        </div>
+
+        {/* To-do, in the rest of the right column. */}
+        <div className="relative order-2 col-span-12 min-h-0 xl:order-none xl:col-span-4 xl:col-start-9 xl:row-start-2 2xl:col-span-3 2xl:col-start-10">
           <TodoTodayCard
             state={todoState}
             live={live}
@@ -80,32 +88,17 @@ function PhysicalHome({
         </div>
 
         {/* Accounts — spans both rows beside the right column. */}
-        <div className="relative order-2 col-span-12 min-h-0 xl:order-none xl:col-span-8 xl:col-start-1 xl:row-span-2 xl:row-start-1 2xl:col-span-9">
+        <div className="relative order-3 col-span-12 min-h-0 xl:order-none xl:col-span-8 xl:col-start-1 xl:row-span-2 xl:row-start-1 2xl:col-span-9">
           <Suspense
             fallback={<CardSkeleton title="Accounts" lines={12} className="xl:absolute xl:inset-0" />}
           >
             <AccountsCardLive className="xl:absolute xl:inset-0" />
           </Suspense>
         </div>
-
-        {/* Inventory under To-do. Automation moved down to the row below the
-            hero on 2026-09-22 (Garreth), beside Proxies and the incident feed:
-            it is something you check on, not something you work from. */}
-        <div className="order-3 col-span-12 flex min-h-0 flex-col gap-3 xl:order-none xl:col-span-4 xl:col-start-9 xl:row-start-2 2xl:col-span-3 2xl:col-start-10">
-          <div className="relative min-h-0 flex-1">
-            <Suspense
-              fallback={<CardSkeleton title="Inventory" lines={6} className="xl:absolute xl:inset-0" />}
-            >
-              <InventoryCardForFleet className="xl:absolute xl:inset-0 xl:overflow-auto" />
-            </Suspense>
-          </div>
-        </div>
       </div>
 
-      {/* Proxies and Automation, half each. The incident feed moved down beside
-          Top posts (Garreth, 2026-09-23). Physical keeps this row at every
-          width: with only To-do and Inventory beside Accounts, the hero has no
-          third column to fold them into. */}
+      {/* Proxies and Inventory, half each. The incident feed moved down beside
+          Top posts (Garreth, 2026-09-23). */}
       <div className="grid grid-cols-12 gap-3">
         <Suspense
           fallback={
@@ -116,9 +109,9 @@ function PhysicalHome({
         </Suspense>
 
         <Suspense
-          fallback={<CardSkeleton title="Automation" lines={6} className="col-span-12 xl:col-span-6" />}
+          fallback={<CardSkeleton title="Inventory" lines={6} className="col-span-12 xl:col-span-6" />}
         >
-          <AutomationCard className="col-span-12 xl:col-span-6" />
+          <InventoryCardForFleet className="col-span-12 xl:col-span-6" />
         </Suspense>
       </div>
 

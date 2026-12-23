@@ -20,6 +20,58 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-23 — Posting card on the Physical dashboard
+
+**Where it came from:** asked for in a session on 2026-12-23.
+
+**What changed, on the Physical dashboard only:**
+- **A Posting card sits above To-do.** One box shows how many posts went out
+  today, the other how many went out this week, Sunday to Saturday, each with a
+  bar against the target. A post ticked in To-do is counted straight away.
+- **Clicking a box opens the detail:** posts per content type, how many have no
+  link yet, how many were missed, and how many are still to go.
+- **The gear changes the weekly target.** It starts at 290. Only the week has a
+  target: today is measured against the posts planned for today.
+- **The week's bar turns red when we are heading for a miss**, with the number
+  it is heading for. That counts what is posted, what is still to go, and what
+  the accounts are allowed to post on the days not planned yet.
+- **Automation left this dashboard** and Inventory took its place. Automation
+  keeps its own page in the menu.
+
+**How it counts:** Facebook copies count as posts. A post counts on the day it
+went out, even when it was due earlier. Missed means it was marked failed, or
+its day ended with nobody posting it; if it goes out late, it stops being
+missed. Posts pulled on purpose are not counted. "No link" counts from the
+moment a post is ticked, while To-do still waits two days before asking, so this
+number is higher than the links To-do asks for.
+
+**The Smart Scheduler now works towards the weekly target (version 1.8.0):**
+- **It can raise how often a healthy account posts** when a week is heading
+  short, up to 3 a day, and puts the account back if it stops looking healthy.
+  Every change shows in the bell as a "Smart Scheduler" item. TikTok accounts
+  are never raised, and a setting a person changed is left alone.
+- **Winners and new content share the week.** About one post in three goes to a
+  new content type; proven winners, Story Wall first, get the rest. Before, new
+  types took every slot Story Wall left. Inventory counts what to make the same
+  way, and the "New" pill on What to make next no longer says a new type goes
+  ahead of everything.
+- **The weekly target replaces the old "40% more than last week" goal.**
+
+**Database:** all four changes are applied: `weekly_post_target`,
+`posting_week_outlook_and_winners`, `scheduler_adjust_cadence` and
+`inventory_balances_winners`. The scheduler and these went live before the
+dashboard screens above, which follow with this merge.
+
+**Verification:** the week's numbers matched a separate count in the live
+database (145 posted, 43 with no link, 0 missed, 29 still to go), and it was
+heading for 322. A new target was saved on the live setting, turned the bar red,
+and was put back to 290. Checked in Chrome on laptop and phone sizes; not in
+Safari. For the scheduler: the live code matches the tested file exactly, and a
+practice run in the live database gave no error and wanted no raises, because
+this week was heading for 327. Inventory's weekly total stayed at 172. **The
+first real run is December 26, 1:00 AM New York time, and no real raise has been
+seen yet.**
+
 ## 2026-12-22 — First-hour check fixed, and results for the comments we place
 
 **Where it came from:** a check of the Comment Strategy against a list of what
