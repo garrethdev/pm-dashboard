@@ -18,6 +18,10 @@ import { sbRest } from "@/lib/data/supabase";
  * recorder's own check failing, which marks every phone unplugged at once
  * (recorder/phones.ts answers an empty list when idevice_id fails). A phone
  * someone restarts by hand also shows as a drop.
+ *
+ * Since 2026-12-23 the robot restarts such a phone itself, once a window, so
+ * this mostly means that did not help. The bell therefore asks for "Diagnose a
+ * phone" (warmup-runner air/) before the restart by hand.
  */
 
 /** A stop this old no longer raises the bell: someone has dealt with it or
@@ -183,8 +187,10 @@ export function phoneRestartText(p: PhoneNeedingRestart): { title: string; body:
   return {
     title: `${p.name} needs a restart`,
     body:
-      `Xcode can't put its developer disk image on it, so the robot can't start it (since ${etWhen(p.since)} ET, ${stops}). ` +
-      `Restart the phone; if it still fails, restart the Air. ${drops}`,
+      `The robot can't start it (since ${etWhen(p.since)} ET, ${stops}). ` +
+      // Diagnosed first: a restart wipes the signs of why it got stuck.
+      `First, on the Air's Desktop, double-click Diagnose a phone and send Czedrick the file it makes. ` +
+      `Then restart the phone and unlock it; if it still fails, restart the Air. ${drops}`,
   };
 }
 
