@@ -8,7 +8,7 @@ import { ACCOUNT_ID_COL, type AccountId } from "@/lib/data/account-id";
 import { sbRest } from "@/lib/data/supabase";
 import { getDeviceForProfile } from "@/lib/data/devices";
 import { warmupItemsFor } from "@/lib/data/todo";
-import { getSessionsToday, progressToday } from "@/lib/data/warmup-sessions";
+import { getSessionsToday, progressToday, sessionTargetMinutes } from "@/lib/data/warmup-sessions";
 import { getAutomatedOverdue, getRunsOnDay } from "@/lib/data/warmup-runs";
 import { DAY_NAMES, getDaysOff, isDayOff, weekdayOf } from "@/lib/data/work-week";
 import { getRestedOnDay, RESTING_LABEL } from "@/lib/data/warmup-rest";
@@ -37,12 +37,14 @@ async function AccountDeviceLink({ profile }: { profile: string }) {
   // `geelark_profile` is what this page is addressed by; the two are one row.
   let accountId: AccountId | null = null;
   let automated = false;
+  let platform: string | null = null;
   try {
-    const rows = await sbRest<{ id: AccountId; warmup_mode: string | null }[]>(
-      `accounts?select=${ACCOUNT_ID_COL},warmup_mode&geelark_profile=eq.${encodeURIComponent(profile)}&limit=1`,
+    const rows = await sbRest<{ id: AccountId; warmup_mode: string | null; platform: string | null }[]>(
+      `accounts?select=${ACCOUNT_ID_COL},warmup_mode,platform&geelark_profile=eq.${encodeURIComponent(profile)}&limit=1`,
     );
     accountId = rows[0]?.id ?? null;
     automated = rows[0]?.warmup_mode === "script";
+    platform = rows[0]?.platform ?? null;
   } catch {
     accountId = null;
   }
@@ -53,7 +55,7 @@ async function AccountDeviceLink({ profile }: { profile: string }) {
   const resting = accountId !== null && automated && (await getRestedOnDay(0, now, [accountId])).has(accountId);
   if (resting) automated = false;
   const sessions = accountId ? await getSessionsToday({ accountId }, now).catch(() => []) : [];
-  const progress = accountId ? progressToday(sessions) : null;
+  const progress = accountId ? progressToday(sessions, sessionTargetMinutes(platform)) : null;
 
   // An Automated account has nothing for a person to log (PF-13 part 3): its
   // two warmups are shown to read, with the script's own state on each. None
@@ -66,7 +68,7 @@ async function AccountDeviceLink({ profile }: { profile: string }) {
           items: dayOff
             ? []
             : warmupItemsFor(
-                { id: accountId, warmup_mode: "script" },
+                { id: accountId, warmup_mode: "script", platform },
                 sessions,
                 await getRunsOnDay(0, now, { accountId }).catch(() => []),
                 day,

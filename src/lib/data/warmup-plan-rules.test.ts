@@ -38,13 +38,13 @@ describe("go-live date", () => {
 });
 
 describe("finished warmups", () => {
-  it("adds minutes up per day and session, and counts the ones that reach 15", () => {
+  it("adds minutes up per day and session, and counts the ones that reach 8", () => {
     const sessions = [
-      { startedAt: at("2026-12-16", 14), minutes: 10, sessionNo: 1 },
-      { startedAt: at("2026-12-16", 15), minutes: 6, sessionNo: 1 }, // 16 -> finished
-      { startedAt: at("2026-12-16", 20), minutes: 14, sessionNo: 2 }, // 14 -> not
+      { startedAt: at("2026-12-16", 14), minutes: 5, sessionNo: 1 },
+      { startedAt: at("2026-12-16", 15), minutes: 3, sessionNo: 1 }, // 8 -> finished
+      { startedAt: at("2026-12-16", 20), minutes: 7, sessionNo: 2 }, // 7 -> not
       { startedAt: at("2026-12-17", 14), minutes: 20, sessionNo: 1 }, // finished
-      { startedAt: at("2026-12-17", 20), minutes: 15, sessionNo: 2 }, // finished
+      { startedAt: at("2026-12-17", 20), minutes: 8, sessionNo: 2 }, // finished
     ];
     expect(finishedWarmups(sessions, "2026-12-16")).toBe(3);
   });
@@ -65,12 +65,12 @@ describe("finished warmups", () => {
 });
 
 describe("first finished warmup", () => {
-  it("is the earliest day with a session that reached 15 minutes", () => {
+  it("is the earliest day with a session that reached 8 minutes", () => {
     const sessions = [
-      { startedAt: at("2026-12-10", 14), minutes: 8, sessionNo: 1 }, // not finished
+      { startedAt: at("2026-12-10", 14), minutes: 7, sessionNo: 1 }, // not finished
       { startedAt: at("2026-12-12", 14), minutes: 16, sessionNo: 2 },
-      { startedAt: at("2026-12-11", 14), minutes: 9, sessionNo: 1 },
-      { startedAt: at("2026-12-11", 15), minutes: 9, sessionNo: 1 }, // 18 together
+      { startedAt: at("2026-12-11", 14), minutes: 4, sessionNo: 1 },
+      { startedAt: at("2026-12-11", 15), minutes: 4, sessionNo: 1 }, // 8 together
     ];
     expect(firstFinishedDay(sessions)).toBe("2026-12-11");
   });

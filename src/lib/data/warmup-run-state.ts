@@ -85,7 +85,7 @@ function etDate(d: Date): string {
  * How many New York working days an Automated account has gone without a
  * finished warmup, once that reaches the limit; otherwise null.
  *
- * Counted from the last FINISHED warmup (a session that reached 15 minutes,
+ * Counted from the last FINISHED warmup (a session that reached 8 minutes,
  * by hand, by the script, or by Geelark before the move). An account never
  * warmed at all is counted from the day it moved onto its phone, and one with
  * neither date says nothing: there is no day to count from.

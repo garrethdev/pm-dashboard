@@ -214,7 +214,7 @@ tick it, and say:
 - **Stopped** (red): a run is open but has been quiet for more than 3 minutes.
   The script died, or the Air lost power or its connection, without closing
   the run. The second line says when it was last heard from.
-- Nothing extra once the run is closed or the session reaches 15 minutes. The
+- Nothing extra once the run is closed or the session reaches 8 minutes (5 on TikTok). The
   minutes logged show as usual (Done, on the account's page).
 - **No warmup in N days** (red), on the account's page and the phone's page,
   once an Automated account has gone 3 New York days without a finished

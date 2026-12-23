@@ -70,6 +70,7 @@ const CATEGORY: Record<string, string> = {
   auto_hold: "Account rules",
   robot_update: "Robot",
   phone_restart: "Robot",
+  robot_ai_credit: "Robot",
 };
 
 export function categoryLabel(type: string): string {

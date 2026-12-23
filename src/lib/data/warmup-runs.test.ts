@@ -167,7 +167,7 @@ describe("warmupItemsFor", () => {
     deviceId: 3,
     startedAt: "2026-09-28T12:30:00Z",
     finishedAt: "2026-09-28T12:39:00Z",
-    minutes: 9,
+    minutes: 5,
     sessionNo: 1,
     mode: "script",
     note: "error: proxy",
@@ -182,28 +182,58 @@ describe("warmupItemsFor", () => {
       last_seen_at: "2026-09-28T13:59:30Z",
       ended_at: null,
     };
-    const [morning, evening] = warmupItemsFor({ id: "7", warmup_mode: "script" }, [scriptRow], [openRun], "2026-09-28", at);
-    expect(morning).toMatchObject({ automated: true, status: "todo", loggedMinutes: 9 });
+    const [morning, evening] = warmupItemsFor({ id: "7", warmup_mode: "script", platform: "instagram" }, [scriptRow], [openRun], "2026-09-28", at);
+    expect(morning).toMatchObject({ automated: true, status: "todo", loggedMinutes: 5 });
     expect(evening).toMatchObject({ automated: true, run: { state: "running", at: "09:50" } });
   });
 
   it("back to manual: no robot, and the script's minutes still count toward the session", () => {
-    const byHand: WarmupSession = { ...scriptRow, id: 2, minutes: 6, mode: "manual", finishedAt: null, loggedBy: "x" };
-    const [morning] = warmupItemsFor({ id: "7", warmup_mode: "manual" }, [scriptRow, byHand], [], "2026-09-28", at);
+    const byHand: WarmupSession = { ...scriptRow, id: 2, minutes: 3, mode: "manual", finishedAt: null, loggedBy: "x" };
+    const [morning] = warmupItemsFor({ id: "7", warmup_mode: "manual", platform: "instagram" }, [scriptRow, byHand], [], "2026-09-28", at);
     expect(morning!.automated).toBeUndefined();
-    expect(morning).toMatchObject({ status: "logged", loggedMinutes: 15 });
+    expect(morning).toMatchObject({ status: "logged", loggedMinutes: 8 });
+  });
+});
+
+describe("TikTok's own done line, 5 minutes (2026-12-23)", () => {
+  const at = new Date("2026-12-23T19:00:00Z");
+  const hand = (minutes: number): WarmupSession => ({
+    id: 1,
+    accountId: "7",
+    deviceId: 28,
+    startedAt: "2026-12-23T18:00:00Z",
+    finishedAt: null,
+    minutes,
+    sessionNo: 1,
+    mode: "manual",
+    note: null,
+    loggedBy: "x",
+  });
+  const first = (platform: string | null, minutes: number) =>
+    warmupItemsFor({ id: "7", warmup_mode: "manual", platform }, [hand(minutes)], [], "2026-12-23", at)[0]!;
+
+  it("a TikTok warmup is done at 5 minutes, not at 4", () => {
+    expect(first("tiktok", 5)).toMatchObject({ status: "logged", targetMinutes: 5 });
+    expect(first("tiktok", 4)).toMatchObject({ status: "todo", targetMinutes: 5 });
+  });
+
+  it("every other app still needs 8", () => {
+    for (const platform of ["instagram", "facebook", null]) {
+      expect(first(platform, 7)).toMatchObject({ status: "todo", targetMinutes: 8 });
+      expect(first(platform, 8)).toMatchObject({ status: "logged", targetMinutes: 8 });
+    }
   });
 });
 
 describe("automatedWord", () => {
-  const base: TodoItem = { id: "w", kind: "warmup", label: "Warmup, morning", due: "08:30", status: "todo", targetMinutes: 15, loggedMinutes: 0, automated: true };
+  const base: TodoItem = { id: "w", kind: "warmup", label: "Warmup, morning", due: "08:30", status: "todo", targetMinutes: 8, loggedMinutes: 0, automated: true };
 
   it("uses the four words", () => {
     expect(automatedWord({ ...base, status: "logged", doneAt: "09:14", loggedMinutes: 17 })).toEqual({ tone: "accent", label: "Done", detail: "09:14 · 17 min" });
     expect(automatedWord({ ...base, run: { state: "running", at: "09:14" } }).label).toBe("Running");
     expect(automatedWord({ ...base, run: { state: "stopped", at: "09:31" } })).toMatchObject({ tone: "danger", label: "Stopped" });
     expect(automatedWord(base)).toEqual({ tone: "gray", label: "Not yet", detail: null });
-    expect(automatedWord({ ...base, loggedMinutes: 6 }).detail).toBe("6 of 15 min");
+    expect(automatedWord({ ...base, loggedMinutes: 6 }).detail).toBe("6 of 8 min");
   });
 });
 

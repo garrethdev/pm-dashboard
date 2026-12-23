@@ -20,7 +20,7 @@
  * The reading and writing are in src/server/auto-holds.ts; everything here can
  * be tested without a database.
  */
-import { SESSION_TARGET_MINUTES, SESSIONS_PER_DAY } from "@/lib/data/warmup-sessions";
+import { SESSION_TARGET_MINUTES, SESSIONS_PER_DAY, sessionTargetMinutes } from "@/lib/data/warmup-sessions";
 import { isDayOff, workingDaysBetween } from "@/lib/data/work-week-rules";
 
 /**
@@ -168,7 +168,12 @@ export interface SessionLite {
  * warmups were finished by hand. Minutes add up per session across rows, the
  * same way the To-do list decides a warmup is done.
  */
-export function daysWarmupsDone(sessions: SessionLite[], startDay: string, perDay: number): number {
+export function daysWarmupsDone(
+  sessions: SessionLite[],
+  startDay: string,
+  perDay: number,
+  target: number = SESSION_TARGET_MINUTES,
+): number {
   const minutes = new Map<string, number>();
   for (const s of sessions) {
     if (s.mode !== "manual") continue;
@@ -183,7 +188,7 @@ export function daysWarmupsDone(sessions: SessionLite[], startDay: string, perDa
   for (const day of days) {
     let finished = 0;
     for (let n = 1; n <= SESSIONS_PER_DAY; n += 1) {
-      if ((minutes.get(`${day}#${n}`) ?? 0) >= SESSION_TARGET_MINUTES) finished += 1;
+      if ((minutes.get(`${day}#${n}`) ?? 0) >= target) finished += 1;
     }
     if (finished >= perDay) done += 1;
   }
@@ -207,6 +212,8 @@ export interface HeldAccountNow {
   isActive: boolean;
   postingPaused: boolean;
   warmupMode: "manual" | "script";
+  /** The account's app: TikTok has its own done line (sessionTargetMinutes). */
+  platform?: string | null;
 }
 
 /**
@@ -229,7 +236,7 @@ export function settleOpenHold(
   }
   if (hold.rule === "zero_views_again" || hold.daysNeeded === null) return null;
   const perDay = hold.rule === "robot_failing" ? ROBOT_FAILING_WARMUPS_PER_DAY : SESSIONS_PER_DAY;
-  return daysWarmupsDone(sessions, hold.startDay, perDay) >= hold.daysNeeded ? "restored" : null;
+  return daysWarmupsDone(sessions, hold.startDay, perDay, sessionTargetMinutes(account.platform)) >= hold.daysNeeded ? "restored" : null;
 }
 
 /** Whether a day is one the team works (for starting Rule 2). */

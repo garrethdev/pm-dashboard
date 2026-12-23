@@ -20,6 +20,43 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-23 — A warmup counts as done from 8 minutes (5 on TikTok), and the bell says when the robot's AI is out of credit
+
+**Where it came from:** a decision in chat on 2026-12-23. The warmup robot's
+warmups go from 15-20 minutes to 8-13, so the done line has to come down with
+them; at 15 no robot warmup would ever have finished.
+
+**What changed:** a warmup is done once its minutes reach 8, not 15, whether the
+robot or a person did it. That is one number used by the To-do list, the account
+page, the log form (which now suggests 8 minutes), the 7-day plan's count of
+finished warmups and the "robot failing" check, plus the same number in the
+database's warmup health view (migration `20261223060000_warmup_done_at_8`).
+
+**TikTok's line is 5 minutes.** The robot stops warming TikTok for now, so
+Yurie warms sophiaanderson621 and kathy.spd by hand, at least 5 minutes each.
+The line goes by the account's app, whoever did the warmup, so look at it again
+when the robot's TikTok warmups are turned back on. Both accounts must be set
+to Manual, or the "robot failing" check hands them over by itself after two
+working days.
+
+**New in the bell: "The robot's AI is out of credit".** The robot asks Claude,
+through OpenRouter, whether each video is on topic and how to get past a screen
+it does not know. When the credit runs out it carries on scrolling and still
+says it finished, but likes, saves and follows nothing. That happened on 16 and
+22 December and nothing said so. The alert is red, says since when and how many
+warmups, and goes by itself once the AI answers again.
+
+**What to know:** it also applies to warmups already logged. One that stopped
+at 8 to 14 minutes now counts as finished, including towards the 10 the 7-day
+plan needs.
+
+**Goes live before the robot update**, never after it.
+
+**How far it is checked:** by the tests, and the database change on a throwaway
+copy of the view, where it also refused to run twice. The credit alert's rule
+was read against the real reports of 22 December and picks out exactly the
+seven warmups whose AI was refused.
+
 ## 2026-12-22 — First-hour check fixed, and results for the comments we place
 
 **Where it came from:** a check of the Comment Strategy against a list of what

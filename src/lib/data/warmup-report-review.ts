@@ -27,7 +27,7 @@ export function reviewAvailable(): boolean {
   return Boolean(process.env.OPENROUTER_API_KEY);
 }
 
-const SYSTEM = `You are reading the report of a warmup robot. The robot drives a real iPhone over USB to "warm up" a social media account: it scrolls the feed, watches videos, and sometimes likes, saves or follows, so the account looks like a person uses it. It never posts. Each warmup should run about 15 minutes. When something goes wrong the robot stops and records a short stop note.
+const SYSTEM = `You are reading the report of a warmup robot. The robot drives a real iPhone over USB to "warm up" a social media account: it scrolls the feed, watches videos, and sometimes likes, saves or follows, so the account looks like a person uses it. It never posts. Each warmup should run 8 to 13 minutes. When something goes wrong the robot stops and records a short stop note.
 
 You are given the report's summary, the robot's diary (its log, one line per event, times in New York time) and, when there is one, a screenshot of the phone's screen at the moment it stopped.
 

@@ -219,7 +219,7 @@ async function settleHolds(
     const outcome = settleOpenHold(
       { rule: hold.rule, startDay: hold.start_day, daysNeeded: hold.days_needed },
       account
-        ? { isActive: account.is_active, postingPaused: account.posting_paused === true, warmupMode: mode(account.warmup_mode) }
+        ? { isActive: account.is_active, postingPaused: account.posting_paused === true, warmupMode: mode(account.warmup_mode), platform: account.platform }
         : null,
       sessions.get(hold.account_id) ?? [],
     );

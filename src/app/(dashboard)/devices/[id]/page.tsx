@@ -12,6 +12,7 @@ import {
   getRecentSessions,
   getSessionsToday,
   progressToday,
+  sessionTargetMinutes,
   type SessionProgress,
 } from "@/lib/data/warmup-sessions";
 import { etDateTime } from "@/lib/data/format";
@@ -126,7 +127,10 @@ export default async function DevicePage({
   // its minutes are being added to.
   const progress: Record<string, SessionProgress[]> = {};
   for (const a of device.accounts) {
-    progress[a.id] = progressToday(todaysSessions.filter((s) => s.accountId === a.id));
+    progress[a.id] = progressToday(
+      todaysSessions.filter((s) => s.accountId === a.id),
+      sessionTargetMinutes(a.platform),
+    );
   }
 
   // Automated accounts past three days with no finished warmup (PF-13).

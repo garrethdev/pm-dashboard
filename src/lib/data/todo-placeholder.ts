@@ -78,7 +78,7 @@ export type TodoItem = {
   postUrl?: string;
   /** Warmups only: the minutes that make the session done, and what is logged
    *  so far. A session logged short stays open and shows how far it got
-   *  (Garreth, 2026-09-19: a session is 15 to 20 minutes, done from 15). */
+   *  (done from 8 minutes since 2026-12-23, 5 on TikTok; it was 15). */
   targetMinutes?: number;
   loggedMinutes?: number;
   /** Posts only: false when the video has not rendered, so Download cannot work. */
@@ -238,7 +238,7 @@ export function todoDayLabel(day: TodoDay): string {
   return day > 0 ? `In ${day} days` : `${-day} days ago`;
 }
 
-const WARMUP_TARGET = 15;
+const WARMUP_TARGET = 8;
 
 /** An ordinary working morning: one phone part-done, one finished, one behind. */
 const WORK: TodoDevice[] = [

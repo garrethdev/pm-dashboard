@@ -17,6 +17,7 @@ import {
   phoneRestartText,
   type PhoneNeedingRestart,
 } from "@/lib/data/phone-restart";
+import { getAiCreditOut, type AiCreditOut } from "@/lib/data/robot-ai-credit";
 import type { Fleet } from "@/lib/fleet";
 import {
   categoryLabel,
@@ -529,6 +530,36 @@ async function phoneRestartNotifications(): Promise<NotificationItem[]> {
   return (await getPhonesNeedingRestart()).map(phoneRestartItem);
 }
 
+/**
+ * The robot's AI is out of credit (2026-12-23, robot-ai-credit.ts). Red: every
+ * warmup still says it finished, but likes, saves and follows nothing. Goes by
+ * itself with the first warmup whose AI answers again.
+ */
+export function robotAiCreditItem(c: AiCreditOut): NotificationItem {
+  const key = `robot_ai_credit:${c.sinceReportId}`;
+  return {
+    fleet: "physical",
+    id: key,
+    markKeys: [key],
+    type: "robot_ai_credit",
+    category: categoryLabel("robot_ai_credit"),
+    severity: "critical",
+    title: "The robot's AI is out of credit",
+    body:
+      `Since ${etWhen(c.since)} ET, ${plural(c.warmups, "warmup")}: the robot scrolls but likes, saves and follows nothing, ` +
+      "and cannot get past a screen it does not know. Add credit at openrouter.ai/settings/credits",
+    target: null,
+    href: "/warmups",
+    at: c.lastAt,
+    read: false,
+  };
+}
+
+async function robotAiCreditNotifications(): Promise<NotificationItem[]> {
+  const out = await getAiCreditOut();
+  return out ? [robotAiCreditItem(out)] : [];
+}
+
 /** "Profile 34" -> "34". Empty when the target is not a numbered profile. */
 function profileNum(target: string | null): string {
   return String(target ?? "").replace(/\D/g, "");
@@ -644,7 +675,7 @@ async function buildFeed(): Promise<NotificationItem[]> {
       .then((r) => r.data)
       .catch(() => [] as string[]),
   );
-  const [stored, warmup, todo, overdue, n8n, pipeline, robot, phones] = await Promise.all([
+  const [stored, warmup, todo, overdue, n8n, pipeline, robot, phones, credit] = await Promise.all([
     storedNotifications(physical).catch(() => [] as NotificationItem[]),
     warmupFailNotifications(physical).catch(() => [] as NotificationItem[]),
     todoNotifications().catch(() => [] as NotificationItem[]),
@@ -653,8 +684,9 @@ async function buildFeed(): Promise<NotificationItem[]> {
     pipelineNotifications().catch(() => [] as NotificationItem[]),
     robotUpdateNotifications().catch(() => [] as NotificationItem[]),
     phoneRestartNotifications().catch(() => [] as NotificationItem[]),
+    robotAiCreditNotifications().catch(() => [] as NotificationItem[]),
   ]);
-  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot, ...phones];
+  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot, ...phones, ...credit];
 }
 
 /**

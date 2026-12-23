@@ -112,13 +112,13 @@ function hand(day: string, sessionNo: number, minutes = 15, mode: "manual" | "sc
 }
 
 describe("days with both warmups done by hand", () => {
-  it("counts a day only when both warmups reach 15 minutes", () => {
-    const s = [hand("2026-11-25", 1), hand("2026-11-25", 2), hand("2026-11-26", 1), hand("2026-11-26", 2, 10)];
+  it("counts a day only when both warmups reach 8 minutes", () => {
+    const s = [hand("2026-11-25", 1), hand("2026-11-25", 2), hand("2026-11-26", 1), hand("2026-11-26", 2, 7)];
     expect(daysBothWarmupsDone(s, "2026-11-25")).toBe(1);
   });
 
   it("adds minutes up across rows of the same warmup", () => {
-    const s = [hand("2026-11-25", 1), hand("2026-11-25", 2, 10), hand("2026-11-25", 2, 6)];
+    const s = [hand("2026-11-25", 1), hand("2026-11-25", 2, 5), hand("2026-11-25", 2, 3)];
     expect(daysBothWarmupsDone(s, "2026-11-25")).toBe(1);
   });
 
@@ -143,6 +143,14 @@ describe("settling an open hold", () => {
     expect(settleOpenHold(hold, paused, twoDays)).toBe("restored");
   });
 
+  it("counts a TikTok hand warmup from 5 minutes, any other app's from 8 (2026-12-23)", () => {
+    const hold = { rule: "robot_failing" as const, startDay: "2026-11-25", daysNeeded: 1 };
+    const manual = { isActive: true, postingPaused: false, warmupMode: "manual" as const };
+    const five = [hand("2026-11-25", 1, 5)];
+    expect(settleOpenHold(hold, { ...manual, platform: "tiktok" }, five)).toBe("restored");
+    expect(settleOpenHold(hold, { ...manual, platform: "instagram" }, five)).toBeNull();
+  });
+
   it("puts a robot-failing hold back after 1 day", () => {
     const hold = { rule: "robot_failing" as const, startDay: "2026-11-25", daysNeeded: 1 };
     const manual = { isActive: true, postingPaused: false, warmupMode: "manual" as const };
@@ -156,7 +164,7 @@ describe("settling an open hold", () => {
     expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2)])).toBe("restored");
     expect(settleOpenHold(hold, manual, [hand("2026-11-26", 1)])).toBe("restored");
     // Not yet: too short, the robot's own, or before the hold started.
-    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2, 10)])).toBeNull();
+    expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2, 7)])).toBeNull();
     expect(settleOpenHold(hold, manual, [hand("2026-11-26", 2, 15, "script")])).toBeNull();
     expect(settleOpenHold(hold, manual, [hand("2026-11-24", 2)])).toBeNull();
   });

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { WarmupLogSheet } from "@/components/dashboard/warmup-log-sheet";
-import { SESSION_TARGET_MINUTES, type SessionProgress } from "@/lib/data/warmup-sessions";
+import type { SessionProgress } from "@/lib/data/warmup-sessions";
 
 /**
  * Today's two warmups for one account, and the form to log one (PF-04).
@@ -49,7 +49,7 @@ export function AccountWarmupToday({
                   : "tnum rounded-full border border-border px-2.5 py-1 text-xs font-medium text-text-muted"
               }
             >
-              {p.done ? `Warmup ${p.sessionNo}` : `${p.minutes}/${SESSION_TARGET_MINUTES} min`}
+              {p.done ? `Warmup ${p.sessionNo}` : `${p.minutes}/${p.target} min`}
             </span>
           ))}
         </span>
