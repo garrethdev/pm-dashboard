@@ -897,6 +897,12 @@ export async function loadContentLabels(): Promise<void> {
   }
 }
 
+/** The same names, for a reader outside this file (the Posting card). */
+export async function contentLabels(): Promise<ReadonlyMap<string, string>> {
+  await loadContentLabels();
+  return labels ?? new Map();
+}
+
 function labelFor(contentType: string): string {
   return labels?.get(contentType) ?? contentType;
 }

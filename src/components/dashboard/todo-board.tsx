@@ -106,6 +106,10 @@ function applyOverrides(devices: TodoDevice[], overrides: Record<string, Overrid
  * from `/api/todo`. Without it the board is one of the placeholder states, the
  * same as before PF-07, and every tick stays in this component.
  */
+/** Sent on the window when a tick or an undo has saved, so the Posting card
+ *  above the list counts it without a page refresh (2026-12-23). */
+export const TODO_SAVED_EVENT = "pm:todo-saved";
+
 export function useTodoBoard(
   state: TodoState,
   day: TodoDay,
@@ -226,6 +230,7 @@ export function useTodoBoard(
       if (live && request) {
         const why = await request();
         if (why) return why;
+        window.dispatchEvent(new Event(TODO_SAVED_EVENT));
         await reload(day);
         setTarget(null);
         return null;
@@ -242,6 +247,7 @@ export function useTodoBoard(
       if (live && request) {
         const why = await request();
         if (why) return why;
+        window.dispatchEvent(new Event(TODO_SAVED_EVENT));
         await reload(day);
         setTarget(null);
         return null;
