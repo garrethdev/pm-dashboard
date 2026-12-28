@@ -94,7 +94,7 @@ export function RetentionCard({ title, curve, dropOffSec, dropOffEst = false, re
 }
 
 /** A number worked out from the retention graph, not printed by the app, says so. */
-const est = (label: string, estimated: boolean | undefined) => (estimated ? `${label} (est.)` : label);
+export const est = (label: string, estimated: boolean | undefined) => (estimated ? `${label} (est.)` : label);
 
 /** The four watching tiles, as the Overview draws its own. */
 export function WatchingTiles({ w, idPrefix, estimated }: { w: Pick<Watching, "avgWatchSec" | "watchedFullPct" | "heldPct" | "dropOffSec" | "weekly">; idPrefix: string; estimated?: Estimated }) {

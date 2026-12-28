@@ -17,7 +17,7 @@ import { SAMPLE_FLEET_DEEP } from "@/lib/data/fleet-deep";
  * finished hydrating (the platform pills rendered but did nothing).
  */
 
-/** DA-10 design step: `?deep=demo` draws the fleet's Deep side on made-up numbers. */
+/** `?deep=demo` draws the fleet's Deep side on made-up numbers; the real ones are asked for when Deep is pressed (DA-10). */
 async function AnalyticsLive({ demoDeep }: { demoDeep: boolean }) {
   let data;
   let fleet;
@@ -33,7 +33,7 @@ async function AnalyticsLive({ demoDeep }: { demoDeep: boolean }) {
       </DashCard>
     );
   }
-  return <AnalyticsView initial={data} fleet={fleet} deep={demoDeep ? SAMPLE_FLEET_DEEP : null} />;
+  return <AnalyticsView initial={data} fleet={fleet} demoDeep={demoDeep ? SAMPLE_FLEET_DEEP : null} />;
 }
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ deep?: string }> }) {

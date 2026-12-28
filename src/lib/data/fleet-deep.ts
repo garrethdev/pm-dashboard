@@ -5,14 +5,16 @@
  * same place; grouped by character and content type, not by hook alone,
  * because hook types are only partly shared across lanes.
  *
- * DESIGN STEP. This file holds the shape the screen is drawn against and a
- * made-up sample, as every design in this project is drawn. The real loader
- * is the build step after the screen is approved and after DA-07's first
- * weeks have given it readings to rest on.
+ * This file holds the shape the screen is drawn against and the made-up sample
+ * behind `?deep=demo`. The real numbers come from fleet-deep-build.ts.
  *
  * Empty is not 0: a number nobody has yet is null and shows as a dash.
  */
-import type { Audience, CurvePoint, NamedPct, WeekValue } from "@/lib/data/account-deep";
+import type { Audience, CurvePoint, Estimated, NamedPct, WeekValue } from "@/lib/data/account-deep";
+import type { PlatformKey } from "@/lib/data/analytics";
+
+/** Fewer posts than this and a row is listed last and never coloured best or worst. */
+export const ENOUGH_POSTS = 3;
 
 /** How long people watch, for one slice of the fleet (the whole, or one content type). */
 export interface FleetWatchingRow {
@@ -50,7 +52,6 @@ export interface FleetHookRow {
   posts: number;
   medianViews: number | null;
   heldPct: number | null;
-  followsPer100: number | null;
 }
 
 export interface FleetHookGroup {
@@ -88,13 +89,20 @@ export interface FleetDeep {
   accountsRead: number;
   watching: FleetWatching | null;
   sources: { readPosts: number; items: NamedPct[] } | null;
+  /** Each account's own audience, averaged over the accounts that have one. */
   audience: Audience | null;
+  audienceAccounts: number;
+  /** Which watching numbers include posts whose app never prints them. */
+  estimated: Estimated;
   forYou: FleetForYou | null;
   hooksByContentType: FleetHookGroup[];
   sharedHooks: SharedHookRow[];
   best: FleetHookPost[];
   worst: FleetHookPost[];
 }
+
+/** All four platform pills at once, so switching between them is instant. */
+export type FleetDeepSlices = Record<PlatformKey, FleetDeep>;
 
 const WEEKS = ["Sep 29", "Oct 6", "Oct 13", "Oct 20"];
 const weekly = (values: (number | null)[]): WeekValue[] => values.map((value, i) => ({ week: WEEKS[i] ?? "", value }));
@@ -106,6 +114,8 @@ export const SAMPLE_FLEET_DEEP: FleetDeep = {
   taggedPosts: 287,
   readPosts: 164,
   accountsRead: 11,
+  audienceAccounts: 11,
+  estimated: { avgWatchSec: false, watchedFullPct: false, dropOffSec: false },
   watching: {
     readPosts: 164,
     avgWatchSec: 4.6,
@@ -173,10 +183,10 @@ export const SAMPLE_FLEET_DEEP: FleetDeep = {
       character: "Character 5",
       taggedPosts: 68,
       rows: [
-        { family: "surprising fact", posts: 24, medianViews: 212, heldPct: 63, followsPer100: 2.1 },
-        { family: "curiosity gap", posts: 21, medianViews: 141, heldPct: 56, followsPer100: 1.4 },
-        { family: "question", posts: 14, medianViews: 118, heldPct: 52, followsPer100: 1.1 },
-        { family: "talking to", posts: 9, medianViews: 64, heldPct: 44, followsPer100: 0.6 },
+        { family: "surprising fact", posts: 24, medianViews: 212, heldPct: 63 },
+        { family: "curiosity gap", posts: 21, medianViews: 141, heldPct: 56 },
+        { family: "question", posts: 14, medianViews: 118, heldPct: 52 },
+        { family: "talking to", posts: 9, medianViews: 64, heldPct: 44 },
       ],
     },
     {
@@ -184,9 +194,9 @@ export const SAMPLE_FLEET_DEEP: FleetDeep = {
       character: "Character 6",
       taggedPosts: 54,
       rows: [
-        { family: "declaration", posts: 23, medianViews: 97, heldPct: 57, followsPer100: 1.8 },
-        { family: "talking to the weight", posts: 19, medianViews: 71, heldPct: 49, followsPer100: 0.9 },
-        { family: "question", posts: 12, medianViews: 133, heldPct: 61, followsPer100: 2.3 },
+        { family: "declaration", posts: 23, medianViews: 97, heldPct: 57 },
+        { family: "talking to the weight", posts: 19, medianViews: 71, heldPct: 49 },
+        { family: "question", posts: 12, medianViews: 133, heldPct: 61 },
       ],
     },
     {
@@ -194,8 +204,8 @@ export const SAMPLE_FLEET_DEEP: FleetDeep = {
       character: "Character 6",
       taggedPosts: 41,
       rows: [
-        { family: "surprising fact", posts: 25, medianViews: 388, heldPct: 66, followsPer100: 2.7 },
-        { family: "contrarian", posts: 16, medianViews: 204, heldPct: 59, followsPer100: 1.9 },
+        { family: "surprising fact", posts: 25, medianViews: 388, heldPct: 66 },
+        { family: "contrarian", posts: 16, medianViews: 204, heldPct: 59 },
       ],
     },
     {
@@ -203,8 +213,8 @@ export const SAMPLE_FLEET_DEEP: FleetDeep = {
       character: "Character 4",
       taggedPosts: 29,
       rows: [
-        { family: "relatable", posts: 17, medianViews: 58, heldPct: 43, followsPer100: 0.7 },
-        { family: "personal story", posts: 12, medianViews: 81, heldPct: 46, followsPer100: 1.0 },
+        { family: "relatable", posts: 17, medianViews: 58, heldPct: 43 },
+        { family: "personal story", posts: 12, medianViews: 81, heldPct: 46 },
       ],
     },
   ],
