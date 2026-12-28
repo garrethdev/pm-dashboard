@@ -90,7 +90,7 @@ const per100Line = (count: (p: AccountPostRow) => number | null) => (p: AccountP
  * most that fit at desktop width without sideways scrolling, so the reading's
  * words (where the views came from, the crosspost's Facebook views) go under
  * the caption, as the type goes under the date, and TikTok's total play time
- * is left out (it is views times watch time). Instagram's ten already fill a
+ * is left out (it is views times watch time). Instagram's nine already fill a
  * 1440px screen.
  */
 const COLUMNS: Record<AnalyticsPlatform, Column[]> = {
@@ -109,7 +109,6 @@ const COLUMNS: Record<AnalyticsPlatform, Column[]> = {
     }),
     col("avgWatchSec", "Watch", { format: (v) => `${v}s` }),
     col("follows", "Follows"),
-    col("profileVisits", "Visits"),
   ],
   tiktok: [
     ...BASE,

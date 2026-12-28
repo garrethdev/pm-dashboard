@@ -1,5 +1,5 @@
 import { accountAnalyticsTag } from "@/lib/data/account-analytics";
-import { MIN_VIEWS_TO_JUDGE, lowEarlySkips, per100Reached, type AccountDeep, type Audience, type AudienceGapReason, type CarouselRow, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type NamedPct, type Watching, type WeekValue } from "@/lib/data/account-deep";
+import { MIN_VIEWS_TO_JUDGE, lowEarlySkips, per100Reached, type AccountDeep, type Audience, type AudienceGapReason, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type NamedPct, type Watching, type WeekValue } from "@/lib/data/account-deep";
 import { ACCOUNT_ANALYTICS_TAG, TTL, cachedFetcher, type Cached } from "@/lib/data/cache";
 import { sbRestAll } from "@/lib/data/supabase";
 import { type AnalyticsPlatform, perfTable } from "@/lib/platform";
@@ -328,30 +328,6 @@ function bestAndWorst(rows: Joined[]): { best: HookPost[]; worst: HookPost[] } {
   return { best: best.map(toPost), worst: worst.map(toPost) };
 }
 
-function carouselsByFamily(rows: Joined[]): CarouselRow[] {
-  const groups = new Map<string, Joined[]>();
-  for (const r of rows) {
-    if (r.post.format !== "carousel" && r.post.format !== "photo") continue;
-    const family = r.tag?.hookFamily ?? r.tag?.hookType ?? null;
-    if (!family) continue;
-    const key = familyLabel(family);
-    groups.set(key, [...(groups.get(key) ?? []), r]);
-  }
-  return [...groups.entries()]
-    .map(([type, g]): CarouselRow => {
-      const reach = g.map((r) => r.post.reach ?? r.reading?.viewers ?? null);
-      return {
-        type,
-        posts: g.length,
-        medianReach: median(reach),
-        savesPer100: per100(g.map((r) => r.post.saves), reach),
-        sharesPer100: per100(g.map((r) => r.post.shares), reach),
-        followsPer100: per100(g.map((r) => r.post.follows ?? r.reading?.newFollowers ?? null), reach),
-      };
-    })
-    .sort((a, b) => (b.medianReach ?? -1) - (a.medianReach ?? -1));
-}
-
 /**
  * Instagram's post list (Garreth, 2026-11-20): early skips, people reached,
  * likes and shares per 100 reached, one row per post that has a reach. Order:
@@ -528,7 +504,6 @@ export function buildDeep(
     hooks: hooksByFamily(rows),
     best,
     worst,
-    carousels: carouselsByFamily(rows),
     instagramPosts: instagramPosts(listPosts === posts ? rows : join(listPosts, tags, [], platform), platform),
   };
 }
@@ -677,10 +652,10 @@ async function fetchAccountDeep(account: string, platform: AnalyticsPlatform): P
  * Same tags as the Analytics and All posts tabs, so Refresh expires all three
  * together. v3 (2026-11-20): the payload gained instagramPosts, 3 months of them.
  * v4 (2026-11-26): audienceGap, and the whole account's audience.
- * v5 (2026-12-28): estimated, and the numbers it marks.
+ * v5 (2026-12-28): estimated, and the numbers it marks. v6 (same day): no carousels.
  */
 export function getAccountDeep(account: string, platform: AnalyticsPlatform): Promise<Cached<AccountDeep>> {
-  return cachedFetcher(`account-deep-v5:${account}:${platform}`, TTL.supabase, () => fetchAccountDeep(account, platform), {
+  return cachedFetcher(`account-deep-v6:${account}:${platform}`, TTL.supabase, () => fetchAccountDeep(account, platform), {
     tags: [ACCOUNT_ANALYTICS_TAG, accountAnalyticsTag(account)],
   })();
 }

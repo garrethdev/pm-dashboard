@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bucketKey, totalReach, weightedSkipRate } from "./account-analytics";
+import { bucketKey, totalReach, weightedSkipRate, withReadFollows } from "./account-analytics";
 
 const row = (views: number | null, skip_rate: number | string | null, reach: number | null = null) => ({
   post_id: "p",
@@ -49,5 +49,13 @@ describe("bucketKey", () => {
     // Sunday Dec 6, 9:30pm New York (Monday Dec 7 in UTC) belongs to the week of Nov 30.
     expect(bucketKey("2026-12-07T02:30:00Z", "week")).toBe("2026-11-30");
     expect(bucketKey("2026-12-07T15:00:00Z", "week")).toBe("2026-12-07");
+  });
+});
+
+describe("withReadFollows", () => {
+  it("fills a Reel's follows from its newest reading, keeps the API's own, and leaves an unread post empty", () => {
+    const rows = [{ post_url: "a", follows: null }, { post_url: "b", follows: 4 }, { post_url: "c", follows: null }];
+    const readings = [{ post_url: "a", new_followers: 11 }, { post_url: "a", new_followers: 2 }, { post_url: "b", new_followers: 9 }, { post_url: null, new_followers: 5 }];
+    expect(withReadFollows(rows, readings).map((r) => r.follows)).toEqual([11, 4, null]);
   });
 });

@@ -839,15 +839,20 @@ export function AnalyticsView({ initial, fleet, deep = null }: { initial: Analyt
             onChange={(v) => setRange(v as RangeKey)}
             options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
           />
-          <FilterPills
-            inline
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: "overview", label: "Overview" },
-              { value: "deep", label: "Deep" },
-            ]}
-          />
+          {/* Only with something to show: the fleet's Deep side was never
+              joined to real numbers (Garreth, 2026-12-28), so only
+              ?deep=demo has it. */}
+          {deep && (
+            <FilterPills
+              inline
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: "overview", label: "Overview" },
+                { value: "deep", label: "Deep" },
+              ]}
+            />
+          )}
         </div>
       </div>
 

@@ -23,7 +23,7 @@ export const pmAccount = defineTool({
   name: "pm_account",
   title: "One account",
   description:
-    'One account in depth, found by "Profile 20", "20" or its @handle. view=row: its Accounts-page row with every field. view=detail: followers, view totals, allowed content types, the task log and the queued tasks. view=posts: every post with its views. view=analytics: views over a range with its best posts. view=deep: the deep analysis (hooks, carousels, watch curve, audience). view=forensics: the ban forensics report. view=warmup_reports: the warmup robot\'s reports.',
+    'One account in depth, found by "Profile 20", "20" or its @handle. view=row: its Accounts-page row with every field. view=detail: followers, view totals, allowed content types, the task log and the queued tasks. view=posts: every post with its views. view=analytics: views over a range with its best posts. view=deep: the deep analysis (hooks, watch curve, audience). view=forensics: the ban forensics report. view=warmup_reports: the warmup robot\'s reports.',
   pages: ["/accounts/[profile]", "/accounts/[profile]/forensics"],
   input: {
     account: z.string().min(1).describe('"Profile 20", "20", or the handle with or without @.'),

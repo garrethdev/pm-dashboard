@@ -56,6 +56,9 @@ describe("withReading", () => {
     const r = withReading(ig, { ...reading, avg_watch_s: 5, viewers: 114 });
     expect(r.avgWatchSec).toBe(5.7);
     expect(r.reach).toBe(113);
+    // A Reel's follows: the API has none, so the reading's; a carousel keeps the API's.
+    expect(withReading(ig, { ...reading, new_followers: 11 }).follows).toBe(11);
+    expect(withReading({ ...ig, follows: 4 }, { ...reading, new_followers: 11 }).follows).toBe(4);
   });
   it("leaves a post without a reading untouched, and a hidden list empty", () => {
     expect(withReading(row, undefined)).toBe(row);
