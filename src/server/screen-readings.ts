@@ -25,6 +25,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { parseFacebookLink } from "./facebook-analytics";
 
 export const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
 export type Platform = "tiktok" | "instagram" | "facebook";
@@ -636,7 +637,8 @@ export function captionKey(caption: string | null | undefined): string {
 }
 
 export interface PostCandidate {
-  post_id: string;
+  /** Null for a post known only from our own Posted list (pickDelivery). */
+  post_id: string | null;
   post_url: string | null;
   posted_at: string;
   caption_snippet: string | null;
@@ -787,6 +789,97 @@ export async function recentPosts(platform: Platform, name: string): Promise<Pos
   return (await res.json()) as PostCandidate[];
 }
 
+/** One Facebook post our own Posted list has: its link, and when it was marked done. */
+export interface PostedDelivery {
+  post_url: string | null;
+  done_at: string;
+}
+
+/** A post put up by hand is marked done within this long after it went up. */
+const MARKED_DONE_WITHIN_MS = 20 * 60_000;
+
+/** The reel's number in a Facebook link, however it was pasted. */
+function reelIdOf(url: string | null): string | null {
+  const ref = parseFacebookLink(url);
+  return ref?.kind === "video" ? ref.id : null;
+}
+
+/**
+ * The posts on our Posted list the performance table does not have. The daily
+ * fetch reads Facebook's own list of an account's reels, which leaves some out
+ * (24 December: 20 of 41 readings had no post to match). A link given to two
+ * posts at different times is wrong for one of them, so both keep no link.
+ */
+export function missingFromPool(pool: PostCandidate[], deliveries: PostedDelivery[]): PostedDelivery[] {
+  const known = new Set(pool.map((p) => reelIdOf(p.post_url)).filter(Boolean));
+  const uses = new Map<string, number>();
+  for (const d of deliveries) {
+    const id = reelIdOf(d.post_url);
+    if (id) uses.set(id, (uses.get(id) ?? 0) + 1);
+  }
+  return deliveries.flatMap((d) => {
+    const id = reelIdOf(d.post_url);
+    if (id && known.has(id)) return [];
+    return [{ done_at: d.done_at, post_url: id && uses.get(id) === 1 ? `https://www.facebook.com/reel/${id}` : null }];
+  });
+}
+
+/**
+ * The post on our Posted list a Facebook screen shows, by its time alone, in
+ * the phone's known time zone: marked done in that very minute (Facebook's own
+ * scheduler posted it), else marked done within MARKED_DONE_WITHIN_MS after.
+ * Only a single such post counts, and only one with a reel's link. It carries
+ * no post id: the daily re-link fills that in if the fetch ever finds it.
+ */
+export function pickDelivery(missing: PostedDelivery[], postedAtText: string | null | undefined, zoneHours: number | null | undefined, now = Date.now()): PostCandidate | null {
+  const shown = screenClock(postedAtText, now);
+  if (shown === null || zoneHours === null || zoneHours === undefined) return null;
+  const at = shown + zoneHours * HOUR_MS;
+  const after = (d: PostedDelivery) => Date.parse(d.done_at) - at;
+  const within = (ms: number) => missing.filter((d) => after(d) >= 0 && after(d) < ms);
+  const exact = within(60_000);
+  const hits = exact.length > 0 ? exact : within(MARKED_DONE_WITHIN_MS);
+  if (hits.length !== 1 || !hits[0].post_url) return null;
+  return { post_id: null, post_url: hits[0].post_url, posted_at: new Date(at).toISOString(), caption_snippet: null, format: "video" };
+}
+
+/** A Facebook account's posts marked Posted in the last 45 days (`accountKey`: its number). */
+async function postedDeliveries(accountKey: string): Promise<PostedDelivery[]> {
+  const key = serviceKey();
+  const get = async <T>(path: string): Promise<T[]> => {
+    const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`supabase HTTP ${res.status} reading ${path.split("?")[0]}`);
+    return (await res.json()) as T[];
+  };
+  const accounts = await get<{ id: string }>(`accounts?select=id::text&platform=eq.facebook&username=eq.${encodeURIComponent(accountKey)}`);
+  if (accounts.length !== 1) return [];
+  const since = new Date(Date.now() - 45 * 86_400_000).toISOString();
+  return get<PostedDelivery>(
+    `post_deliveries?select=post_url,done_at&account_id=eq.${accounts[0].id}&status=eq.posted&done_at=gte.${encodeURIComponent(since)}&order=done_at.desc&limit=300`,
+  );
+}
+
+/** What one account's readings are matched against. */
+interface MatchPool {
+  posts: PostCandidate[];
+  missing: PostedDelivery[];
+  zone: number | null;
+}
+
+/** `accountKey` is the page's number on Facebook, the handle elsewhere; `texts` the times its screens showed. */
+async function matchPool(platform: Platform, accountKey: string, texts: (string | null | undefined)[]): Promise<MatchPool> {
+  const posts = await recentPosts(platform, accountKey);
+  const missing = platform === "facebook" ? missingFromPool(posts, await postedDeliveries(accountKey)) : [];
+  // The zone from the fetched posts; too few of them, from our own list too.
+  const ours = missing.map((d) => ({ post_id: null, post_url: d.post_url, posted_at: d.done_at, caption_snippet: null, format: null }));
+  const zone = phoneZoneHours(posts, texts) ?? (ours.length > 0 ? phoneZoneHours([...posts, ...ours], texts) : null);
+  return { posts, missing, zone };
+}
+
+function matchIn(pool: MatchPool, caption: string | null, postedAtText: string | null | undefined): PostCandidate | null {
+  return pickPost(pool.posts, caption, postedAtText, pool.zone) ?? pickDelivery(pool.missing, postedAtText, pool.zone);
+}
+
 /** What a Facebook twin post's own table says, for splitting a crosspost. */
 export interface TwinNumbers {
   views: number | null;
@@ -862,10 +955,10 @@ export async function facebookTwin(igHandle: string, contentId: string | null | 
  * button (fourth short test, 2026-11-02: "Open get more bottomsheet menu";
  * second, 2026-10-29: "See post"; sixth, 2026-11-03: "Compare post
  * insights"; seventh, 2026-11-04: "FBBloksScreenQueryView", the name of a
- * screen inside Facebook's own code). A Facebook post's caption is its
+ * screen inside Facebook's own code; 24 December: "More options"). A Facebook post's caption is its
  * Instagram twin's, which the matched post carries.
  */
-const NOT_A_CAPTION = /^(open get more bottomsheet menu|see post|see more|more|compare post insights|fb[a-z]*view|facebook)$/i;
+const NOT_A_CAPTION = /^(more options|open get more bottomsheet menu|see post|see more|more|compare post insights|fb[a-z]*view|facebook)$/i;
 export function captionOrNull(caption: string | null | undefined): string | null {
   const c = caption?.trim();
   return c && !NOT_A_CAPTION.test(c) ? c : null;
@@ -997,8 +1090,7 @@ export async function runReadings(req: RunRequest, opts: { dry?: boolean; model?
   const dry = opts.dry ?? false;
   const started = Date.now();
   const report: RunReport = { dry, read: 0, stored: 0, problems: 0, unread: 0, already: 0, failed: 0, aiCalls: 0, costUsd: 0, posts: [] };
-  const pools = new Map<string, PostCandidate[]>();
-  const zones = new Map<string, number | null>();
+  const pools = new Map<string, MatchPool>();
   const keys = new Map<string, string>();
 
   const sentAt = new Date();
@@ -1027,12 +1119,11 @@ export async function runReadings(req: RunRequest, opts: { dry?: boolean; model?
       if (!post.post_url) {
         const poolKey = `${post.platform}:${post.account}`;
         if (!pools.has(poolKey)) {
-          const pool = await recentPosts(post.platform, post.account);
-          pools.set(poolKey, pool);
           const shown = req.posts.filter((p) => p.platform === post.platform && p.account === post.account).map((p) => p.posted_at_text);
-          zones.set(poolKey, phoneZoneHours(pool, shown));
+          const accountKey = post.platform === "facebook" ? await facebookAccountKey(post.account) : post.account;
+          pools.set(poolKey, await matchPool(post.platform, accountKey, shown));
         }
-        match = pickPost(pools.get(poolKey) ?? [], caption, post.posted_at_text, zones.get(poolKey));
+        match = matchIn(pools.get(poolKey)!, caption, post.posted_at_text);
         entry.matched = match?.post_url ?? null;
       }
       // A Facebook reading is filed under the page's number, as its posts
@@ -1132,7 +1223,8 @@ function withoutNoMatch(notes: string | null): string | null {
  * robot reads posts within hours of posting, before the platforms' own
  * fetches have them (sixth short test, 2026-11-03: 4 of 6 readings matched
  * nothing), and a reading that matched nothing stayed that way. Here:
- * - `match`, when the reading had no post, links it;
+ * - `match`, when the reading had no post, links it (a post known only from
+ *   our Posted list gives its link now, and its id once it is fetched);
  * - an Instagram reel crossposted to Facebook whose numbers were left empty
  *   (no Facebook twin then) is split again from what the screen said (`raw`)
  *   once `twin` is known, as splitCrosspost does on the day;
@@ -1145,13 +1237,15 @@ export function relinkPatch(r: StoredReading, accountKey: string, match: PostCan
   if (accountKey !== r.account) patch.account = accountKey;
   let caption = captionOrNull(r.caption_snippet);
   if (!r.post_id && match) {
-    patch.post_id = match.post_id;
-    patch.post_url = match.post_url;
-    patch.posted_at = match.posted_at;
+    if (match.post_id) patch.post_id = match.post_id;
+    if (match.post_url !== r.post_url) patch.post_url = match.post_url;
+    if (r.posted_at === null || Date.parse(match.posted_at) !== Date.parse(r.posted_at)) patch.posted_at = match.posted_at;
     if (!r.format && match.format) patch.format = match.format;
     caption = caption ?? captionOrNull(match.caption_snippet);
     patch.notes = withoutNoMatch(r.notes);
   }
+  // A button's name on a reading already linked: its post's caption instead.
+  if (caption === null && r.caption_snippet !== null) caption = captionOrNull(match?.caption_snippet);
   if (caption !== r.caption_snippet) patch.caption_snippet = caption;
   const raw = isDict(r.raw) ? r.raw : null;
   if (r.platform === "instagram" && raw?.crossposted_to_facebook === true && r.views === null && twin) {
@@ -1208,19 +1302,18 @@ export async function relinkReadings(opts: { dry?: boolean } = {}): Promise<Reli
   for (const rows of groups.values()) {
     const { platform, account } = rows[0];
     const accountKey = platform === "facebook" ? await facebookAccountKey(account) : account;
-    const pool = await recentPosts(platform, accountKey);
     const texts = rows.map((r) => (isDict(r.raw) && typeof r.raw.posted_at_text === "string" ? r.raw.posted_at_text : null));
-    const zone = phoneZoneHours(pool, texts);
+    const pool = await matchPool(platform, accountKey, texts);
     for (const [i, r] of rows.entries()) {
       const match = r.post_id
-        ? (pool.find((p) => p.post_id === r.post_id) ?? null)
-        : pickPost(pool, captionOrNull(r.caption_snippet), texts[i], zone);
+        ? (pool.posts.find((p) => p.post_id === r.post_id) ?? null)
+        : matchIn(pool, captionOrNull(r.caption_snippet), texts[i]);
       const needsTwin = platform === "instagram" && r.views === null && isDict(r.raw) && r.raw.crossposted_to_facebook === true;
       const twin = needsTwin ? await facebookTwin(account, match?.carousel_id) : null;
-      const patch = relinkPatch(r, accountKey, r.post_id ? null : match, twin);
+      const patch = relinkPatch(r, accountKey, match, twin);
       if (!patch) continue;
       report.changed += 1;
-      if (patch.post_id) report.linked += 1;
+      if (patch.post_url) report.linked += 1;
       if (patch.views !== undefined) report.split += 1;
       report.rows.push({ id: r.id, platform, account: accountKey, matched: patch.post_url ?? null, patch });
       if (dry) continue;

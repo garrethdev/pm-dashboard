@@ -20,6 +20,27 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — Facebook readings find their post even when the daily fetch missed it
+
+**Where it came from:** asked in chat, 2026-12-28: why is the Friday reading of
+watch time and retention failing? Part of it was here: 20 of the 41
+Facebook posts read on 24 December had no post on the dashboard to go with.
+
+**What changed:**
+- The daily fetch of Facebook numbers leaves some of our posts out, so a reading
+  of such a post had nothing to match. The dashboard now also looks at our own
+  Posted list, by the time shown on the screen. It links only when exactly one
+  post fits, and never on a guess.
+- "More options", a Facebook button, is no longer shown as a post's caption. The
+  post's real caption takes its place where we have it; otherwise it is empty.
+- Older readings are fixed by the daily re-link (15:30 UTC).
+
+**What to know:** a trial run on the live data, which changed nothing, would link
+11 more readings and clean up 43 in all. Those 11 will not show on the account
+page until the daily fetch finds the post itself, because that page lists only
+fetched posts. That gap is in `BACKLOG.md`. The robot's half of the fix is in the
+robot update of the same day.
+
 ## 2026-12-23 — "Phone needs a restart" in the bell now asks for Diagnose a phone first
 
 **Where it came from:** asked in chat, 2026-12-23. Since today's robot update the

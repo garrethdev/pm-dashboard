@@ -312,6 +312,16 @@ reading data frozen at Sept 12. The new agent (`iW82SsE2IcVucaZY`) should be on
 whatever watch list this item produces: the check that matters is "new rows in
 `story_bank` in the last 4 days", not "the workflow ran".
 
+## The daily Facebook fetch misses some of our posts (found 2026-12-28)
+
+From 25 November to 25 December, 48 of the 310 Facebook posts we have a link for
+are not in `fb_post_performance`, most of them on Charlotte Williams (13, 4 of
+them share links this count cannot check) and Imani Vaughn (11). The fetch reads
+ScrapeCreators' list of an account's reels, and the list leaves some out. Those
+posts have no views on the dashboard and do not show on the account page, even
+when the robot has read their watch time. A possible fix: look up each missing
+post by its own link, which costs ScrapeCreators credits, so ask first.
+
 ## Comment reply videos follow-ups (CS-10, 2026-12-21)
 
 - **Lanes not made from the story bank cannot link a reply video.** Rules

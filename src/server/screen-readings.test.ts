@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captionKey, captionOrNull, costOf, relinkPatch, curveOrNull, failedSummary, splitCrosspost, intOrNull, namedPctOrNull, numOrNull, parseRunRequest, parseScreenLinks, phoneZoneHours, pickPost, pickPostByTime, problemKey, promptFor, screenClock, rateSignalsOrNull, screensKey, storagePath, toRow } from "./screen-readings";
+import { captionKey, captionOrNull, costOf, relinkPatch, curveOrNull, failedSummary, splitCrosspost, intOrNull, missingFromPool, namedPctOrNull, numOrNull, parseRunRequest, parseScreenLinks, phoneZoneHours, pickDelivery, pickPost, pickPostByTime, problemKey, promptFor, screenClock, rateSignalsOrNull, screensKey, storagePath, toRow } from "./screen-readings";
 
 const group = { platform: "instagram" as const, account: "trina_triumphs", postUrl: "https://www.instagram.com/p/x/", format: "carousel" };
 
@@ -384,5 +384,51 @@ describe("captionOrNull: Facebook's buttons", () => {
     expect(captionOrNull("Facebook")).toBeNull();
     expect(captionOrNull(" facebook ")).toBeNull();
     expect(captionOrNull("Why I left Facebook")).toBe("Why I left Facebook");
+  });
+});
+
+describe("Facebook posts the daily fetch missed (24 December)", () => {
+  // Imani Vaughn's phone shows Phoenix time (UTC-7).
+  const now = Date.parse("2026-12-24T17:53:00Z");
+  const reel = (id: string) => `https://www.facebook.com/reel/${id}`;
+  const fetched = { post_id: "122122032441296536", post_url: reel("1830820198213830"), posted_at: "2026-12-24T04:00:12Z", caption_snippet: null, format: "video" };
+  const deliveries = [
+    { post_url: reel("1830820198213830"), done_at: "2026-12-24T04:00:04Z" },
+    { post_url: reel("1933231254508984"), done_at: "2026-12-24T02:30:04Z" },
+    { post_url: `${reel("4201639186808006")}/?s=fb_shorts_profile&stack_idx=0`, done_at: "2026-12-20T18:29:35Z" },
+  ];
+  const missing = missingFromPool([fetched], deliveries);
+
+  it("only the posts the performance table lacks, with a plain link", () => {
+    expect(missing.map((d) => d.post_url)).toEqual([reel("1933231254508984"), reel("4201639186808006")]);
+  });
+  it("matches one marked done in the very minute, or by hand a few minutes later", () => {
+    expect(pickDelivery(missing, "Dec 23, 7:30 PM", 7, now)).toMatchObject({ post_id: null, post_url: reel("1933231254508984"), posted_at: "2026-12-24T02:30:00.000Z" });
+    expect(pickDelivery(missing, "Dec 20, 11:22 AM", 7, now)?.post_url).toBe(reel("4201639186808006"));
+  });
+  it("matches nothing without the phone's time zone, too long after, or before the post went up", () => {
+    expect(pickDelivery(missing, "Dec 23, 7:30 PM", null, now)).toBeNull();
+    expect(pickDelivery(missing, "Dec 20, 11:00 AM", 7, now)).toBeNull();
+    expect(pickDelivery(missing, "Dec 20, 11:35 AM", 7, now)).toBeNull();
+  });
+  it("matches nothing when two posts fit, one of them with no link, or a link was given to two posts", () => {
+    expect(pickDelivery([...missing, { post_url: null, done_at: "2026-12-24T02:30:09Z" }], "Dec 23, 7:30 PM", 7, now)).toBeNull();
+    const twice = missingFromPool([], [{ post_url: reel("12"), done_at: "2026-12-21T14:30:04Z" }, { post_url: reel("12"), done_at: "2026-12-22T21:16:04Z" }]);
+    expect(pickDelivery(twice, "Dec 21, 7:30 AM", 7, now)).toBeNull();
+  });
+
+  const stored = { id: 220, platform: "facebook" as const, account: "61588896089516", post_id: null, post_url: null, posted_at: null, format: null, caption_snippet: "More options", views: 5, notes: "no matching post in the performance table", raw: {} };
+  it("links the reading, once; a second look changes nothing until the fetch has the post", () => {
+    const match = pickDelivery(missing, "Dec 23, 7:30 PM", 7, now)!;
+    const patch = relinkPatch(stored, stored.account, match, null);
+    expect(patch).toEqual({ post_url: match.post_url, posted_at: match.posted_at, format: "video", caption_snippet: null, notes: null });
+    const linked = { ...stored, ...patch, posted_at: "2026-12-24T02:30:00+00:00" };
+    expect(relinkPatch(linked, stored.account, match, null)).toBeNull();
+    const found = { ...match, post_id: "999", posted_at: "2026-12-24T02:30:12Z" };
+    expect(relinkPatch(linked, stored.account, found, null)).toEqual({ post_id: "999", posted_at: found.posted_at });
+  });
+  it("puts the post's caption where 'More options' was on a reading already linked", () => {
+    const post = { ...fetched, caption_snippet: "we walked the rest of the way without talking" };
+    expect(relinkPatch({ ...stored, post_id: fetched.post_id, post_url: fetched.post_url, posted_at: fetched.posted_at, notes: null }, stored.account, post, null)).toEqual({ caption_snippet: post.caption_snippet });
   });
 });
