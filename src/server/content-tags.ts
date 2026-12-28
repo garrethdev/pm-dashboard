@@ -17,8 +17,9 @@
  * story about what was mostly luck (research, 2026-10-09).
  *
  * Runs on Fridays only (vercel.json; Garreth, 2026-10-20) on whatever has
- * posted and has no tags yet, newest first. A piece is tagged once; its row
- * says which fields the AI filled.
+ * posted and has no tags yet, newest first, then on pieces an earlier run
+ * could not get an answer for. A piece is tagged once; its row says which
+ * fields the AI filled.
  */
 import { execFile } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
@@ -214,6 +215,28 @@ async function todo(limit: number): Promise<Todo[]> {
   return (await res.json()) as Todo[];
 }
 
+/**
+ * Pieces saved without labels because the AI refused or sent nothing readable,
+ * newest first: asked again when a run has room, so one bad run is not for good.
+ */
+async function redo(limit: number): Promise<Todo[]> {
+  if (limit <= 0) return [];
+  const failed = (await (
+    await db(`content_tags?select=content_type,content_id&model=is.null&hook_type=is.null&problem=like.*${encodeURIComponent("the AI")}*&order=tagged_at.desc&limit=${limit}`)
+  ).json()) as { content_type: string; content_id: string }[];
+  const wanted = new Set(failed.map((f) => `${f.content_type}|${f.content_id}`));
+  const out = new Map<string, Todo>();
+  for (let i = 0; i < failed.length; i += 50) {
+    const ids = failed.slice(i, i + 50).map((f) => `"${f.content_id.replace(/"/g, "")}"`).join(",");
+    const rows = (await (await db(`unified_posts?select=content_type,content_id,media_url,media_urls&content_id=in.(${encodeURIComponent(ids)})`)).json()) as Todo[];
+    for (const row of rows) {
+      const key = `${row.content_type}|${row.content_id}`;
+      if (wanted.has(key) && !out.has(key)) out.set(key, row);
+    }
+  }
+  return [...out.values()];
+}
+
 async function lanes(): Promise<Map<string, Lane>> {
   const res = await db("content_type_registry?select=content_type,source_table,source_id_column,media_shape,character");
   return new Map(((await res.json()) as Lane[]).map((l) => [l.content_type, l]));
@@ -285,6 +308,16 @@ export class AiHiccup extends Error {
   }
 }
 
+/**
+ * A refused request. A 403 is either this picture or the key's own spending
+ * limit; the limit refuses every piece, so it stops the run. On 2026-11-20
+ * a whole run was refused and about 100 pieces were saved as done, unlabelled.
+ */
+export function refusal(status: number, body: string): Error {
+  if (status === 403 && /limit/i.test(body)) return new AiUnavailable("The AI key has reached its spending limit");
+  return new Error(`the AI refused this picture (HTTP ${status}${body ? `: ${body.replace(/\s+/g, " ").slice(0, 160)}` : ""})`);
+}
+
 /** Waits before the second, third and fourth try. */
 const RETRY_WAITS_MS = [2_000, 6_000, 15_000];
 
@@ -345,7 +378,7 @@ async function askAboutPicture(picture: Buffer, prompt: string): Promise<Record<
   if (res.status === 402) throw new AiUnavailable("The AI account is out of credit");
   if (res.status === 401) throw new AiUnavailable("The AI refused the dashboard's key (HTTP 401)");
   if (res.status === 408 || res.status === 429 || res.status >= 500) throw new AiHiccup(`The AI could not be reached (HTTP ${res.status})`, true);
-  if (!res.ok) throw new Error(`the AI refused this picture (HTTP ${res.status})`);
+  if (!res.ok) throw refusal(res.status, text);
   let json: { choices?: { finish_reason?: string; message?: { content?: string | null } }[] } = {};
   try {
     json = JSON.parse(text) as typeof json;
@@ -470,7 +503,8 @@ export async function runContentTags(limit = DEFAULT_LIMIT, dry = false): Promis
   const started = Date.now();
   const report: RunReport = { startedAt: new Date(started).toISOString(), dry, asked: 0, tagged: 0, aiCalls: 0, withProblems: [], stopped: null };
   if (dry) report.rows = [];
-  const [items, laneMap] = await Promise.all([todo(limit), lanes()]);
+  const [fresh, laneMap] = await Promise.all([todo(limit), lanes()]);
+  const items = [...fresh, ...(await redo(limit - fresh.length))];
   report.asked = items.length;
 
   let next = 0;
