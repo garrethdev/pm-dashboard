@@ -20,6 +20,23 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — The two story and render cards on the Resources page describe what is live
+
+**Where it came from:** Garreth, 2026-12-28, asked for the Resources page and the
+two documents behind it to be brought up to date.
+
+**What changed:** the card descriptions for the Carousel Render Blueprint and the
+Story Research Agent and Writer Architecture. The blueprint covers every carousel
+lane, not only Jealousy, and the architecture page now covers story labels and
+which formats track the story they used. File: `src/lib/resources/index.ts`.
+
+**Changed outside this repo:** both documents were checked against the live n8n
+workflows, the database and `content-render-scripts`, and corrected. The main
+fixes were the text look (Inter with a black outline since 2026-11-26), the story
+agent's Monday schedule and which writers are switched on.
+
+---
+
 ## 2026-12-28 — The Facebook robot finds the reels its list leaves out, so their links fill in by themselves
 
 **Where it came from:** Garreth, 2026-12-28, asked whether the links were being
