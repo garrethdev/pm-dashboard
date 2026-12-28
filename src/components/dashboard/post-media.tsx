@@ -229,6 +229,33 @@ export function usePostMedia(post: TodoPost | undefined) {
 export type PostMedia = ReturnType<typeof usePostMedia>;
 
 /**
+ * The video's first frame, loaded only while its post is near the screen. A
+ * full day is over a hundred videos, and Safari stops drawing the page (all
+ * white or all black) when every one of them is open at once.
+ */
+function NearbyVideo({ url }: { url: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const watch = new IntersectionObserver((seen) => setNear(seen[seen.length - 1].isIntersecting), {
+      rootMargin: "400px 0px",
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <span ref={box} className="pointer-events-none block size-full">
+      {near && (
+        // `#t=0.1` makes Safari draw the first frame instead of a black box.
+        <video src={`${url}#t=0.1`} preload="metadata" muted playsInline className="size-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+/**
  * The post's picture: the video's first frame (or the first slide), and the
  * thing to tap to go and post it.
  */
@@ -244,14 +271,7 @@ export function PostMediaCard({ media, url }: { media: PostMedia; url: string })
       )}
     >
       {isVideo(url) ? (
-        // `#t=0.1` makes Safari draw the first frame instead of a black box.
-        <video
-          src={`${url}#t=0.1`}
-          preload="metadata"
-          muted
-          playsInline
-          className="pointer-events-none size-full object-cover"
-        />
+        <NearbyVideo url={url} />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- a remote file of unknown size, shown as it is
         <img src={url} alt="" loading="lazy" className="pointer-events-none size-full object-cover" />

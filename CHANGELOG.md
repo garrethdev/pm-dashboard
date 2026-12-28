@@ -20,6 +20,27 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — To-do no longer goes blank on a phone
+
+**Where it came from:** Yurie saw only a white screen on the dashboard. She had
+reported a black screen on her phone on December 16, which was probably the same
+problem.
+
+**The likely cause:** To-do opened every post's video at once. That was 49 videos
+on December 16 and 121 on December 28, and Safari stopped drawing the page. The
+dashboard itself was up the whole time.
+
+**What changed:** each video now loads only when its post is close to the screen,
+and is let go again once it is scrolled well past. The pictures, the buttons and
+the posting steps look and work the same.
+
+**How it was checked:** on a Mac, using Safari's engine at iPhone size with the
+live data. Before, the page was still not drawn after 9 seconds, twice out of
+twice. After, it drew in under a fifth of a second, with at most 4 videos open at
+once while scrolling. Not yet confirmed on Yurie's own phone.
+
+---
+
 ## 2026-12-28 — An "i" beside every "(est.)" says how the number was worked out
 
 **Where it came from:** Garreth, 2026-12-28.
