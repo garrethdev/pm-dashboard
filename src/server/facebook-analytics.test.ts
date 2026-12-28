@@ -170,4 +170,28 @@ describe("posts the reels list leaves out (2026-12-28)", () => {
     expect(todo).toHaveLength(1);
     expect(nearestDelivery(todo[0].deliveries, single.creation_time)?.id).toBe(9);
   });
+
+  describe("found on the Videos tab, with no link on our list", () => {
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    const videos = [
+      { video_id: "22", created_at: at("2026-12-24T04:00:00Z") }, // in the reels list
+      { video_id: "33", created_at: at("2026-12-25T04:00:00Z") }, // stored already
+      { video_id: "55", created_at: at("2026-12-25T04:00:00Z") }, // new
+      { video_id: "66", created_at: at("2026-12-10T04:00:00Z") }, // too old
+      { video_id: null, created_at: at("2026-12-25T04:00:00Z") },
+      { video_id: "77", created_at: null },
+    ];
+    const ask = (deliveries: Delivery[], refresh: boolean) => postsToLookUp(deliveries, stored, new Set(["22"]), { now, days: 7, refresh }, videos);
+
+    it("asks for the new one only, tied to no Posted row, and on a full run the stored one again", () => {
+      expect(ask([], false)).toEqual([{ url: reel("55"), deliveries: [], matched: false }]);
+      expect(ask([], true).map((t) => t.url)).toEqual([reel("33"), reel("55")]);
+      expect(nearestDelivery([], single.creation_time)).toBeNull();
+    });
+    it("does not ask twice for one whose link is on our list too, and keeps its Posted row", () => {
+      const todo = ask([posted(10, reel("55"), "2026-12-25T04:00:00Z")], false);
+      expect(todo).toHaveLength(1);
+      expect(todo[0].deliveries.map((d) => d.id)).toEqual([10]);
+    });
+  });
 });

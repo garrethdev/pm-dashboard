@@ -20,6 +20,37 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — The Facebook robot finds the reels its list leaves out, so their links fill in by themselves
+
+**Where it came from:** Garreth, 2026-12-28, asked whether the links were being
+fetched properly, and then for Yurie not to have to paste them. On posts handed
+out since December 8, 70 Facebook links had been pasted by hand and 38 were
+still missing.
+
+**The cause:** the list of reels we get for each Facebook account leaves some
+out for good. The robot never saw those posts, so it could not attach their
+links. The fix earlier the same day reads such posts one by one, but it needs
+the link first.
+
+**What changed:** each day the robot also reads the account's Videos tab, which
+does show them. Any post from the last 7 days that the usual list left out is
+read, saved with its numbers, and given its link by the same caption matching as
+every other post. It costs about one more ScrapeCreators credit per account per
+day, plus one for each post read this way.
+
+**Still by hand:** a post that went up twice, went up without its caption, or
+never went live.
+
+**Fixed in the data the same day:** 36 of the 38 missing Facebook links were
+filled in, four Instagram posts that had a Facebook link pasted on them now
+have their own, and one Facebook post that carried another video's link was corrected.
+
+**How it was checked:** replayed on the live data, the new code picks out all 36
+of those posts. New automatic tests cover it. It has not had a real daily run
+yet.
+
+---
+
 ## 2026-12-28 — To-do no longer goes blank on a phone
 
 **Where it came from:** Yurie saw only a white screen on the dashboard. She had
