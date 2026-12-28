@@ -99,6 +99,16 @@ export interface WeekValue {
   value: number | null;
 }
 
+/**
+ * Which watching numbers this app never prints, so they are worked out from
+ * the retention graph and shown as "est." (Garreth, 2026-12-28).
+ */
+export interface Estimated {
+  avgWatchSec: boolean;
+  watchedFullPct: boolean;
+  dropOffSec: boolean;
+}
+
 /** How long people watch, from the screen readings (DA-08). */
 export interface Watching {
   /** Posts with a reading this period; what every number here rests on. */
@@ -158,6 +168,7 @@ export interface AccountDeep {
   taggedPosts: number;
   readPosts: number;
   totalPosts: number;
+  estimated: Estimated;
   watching: Watching | null;
   /** Where the views came from, summed over the period's readings. */
   sources: { readPosts: number; items: NamedPct[] } | null;
@@ -184,6 +195,7 @@ export const SAMPLE_DEEP: AccountDeep = {
   taggedPosts: 24,
   readPosts: 11,
   totalPosts: 26,
+  estimated: { avgWatchSec: false, watchedFullPct: false, dropOffSec: false },
   watching: {
     readPosts: 11,
     avgWatchSec: 5.1,

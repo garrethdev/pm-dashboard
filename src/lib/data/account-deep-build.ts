@@ -1,5 +1,5 @@
 import { accountAnalyticsTag } from "@/lib/data/account-analytics";
-import { MIN_VIEWS_TO_JUDGE, lowEarlySkips, per100Reached, type AccountDeep, type Audience, type AudienceGapReason, type CarouselRow, type CurvePoint, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type NamedPct, type Watching, type WeekValue } from "@/lib/data/account-deep";
+import { MIN_VIEWS_TO_JUDGE, lowEarlySkips, per100Reached, type AccountDeep, type Audience, type AudienceGapReason, type CarouselRow, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type NamedPct, type Watching, type WeekValue } from "@/lib/data/account-deep";
 import { ACCOUNT_ANALYTICS_TAG, TTL, cachedFetcher, type Cached } from "@/lib/data/cache";
 import { sbRestAll } from "@/lib/data/supabase";
 import { type AnalyticsPlatform, perfTable } from "@/lib/platform";
@@ -119,6 +119,65 @@ export function curveAt(curve: CurvePoint[] | null, s: number): number | null {
 }
 
 /**
+ * What each app never prints on a post's own screen, so it is worked out from
+ * the retention graph instead (Garreth, 2026-12-28). TikTok prints all three;
+ * Instagram prints the average watch time only; Facebook none.
+ */
+export const ESTIMATED: Record<AnalyticsPlatform, Estimated> = {
+  tiktok: { avgWatchSec: false, watchedFullPct: false, dropOffSec: false },
+  instagram: { avgWatchSec: false, watchedFullPct: true, dropOffSec: true },
+  facebook: { avgWatchSec: true, watchedFullPct: true, dropOffSec: true },
+};
+
+/** Graph points further apart than this say too little about the second people left. */
+const DROP_MAX_GAP_S = 2.5;
+
+/**
+ * The three numbers read off one retention graph (about eight points a post).
+ * Checked against the 21 TikTok and 81 Instagram readings of 24 December that
+ * have both: watched to the end is about 2 points off; the second most stop
+ * at was right on 6 of 7, the miss a graph with points 8.6 s apart; the
+ * average watch time runs low (TikTok a quarter, Instagram a twentieth, in
+ * the middle), because a graph does not count replays.
+ */
+export function estimateFromCurve(curve: CurvePoint[] | null): { avgWatchS: number | null; watchedFullPct: number | null; dropOffS: number | null } {
+  const pts = [...(curve ?? [])].sort((a, b) => a.s - b.s);
+  const last = pts[pts.length - 1];
+  if (pts.length < 2 || !last || last.s <= pts[0]!.s) return { avgWatchS: null, watchedFullPct: null, dropOffS: null };
+  let area = 0;
+  let steepest = 0;
+  let dropOffS: number | null = null;
+  let tooFarApart = false;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const gap = b.s - a.s;
+    if (gap <= 0) continue;
+    area += (gap * (a.pct + b.pct)) / 200;
+    if (gap > DROP_MAX_GAP_S) tooFarApart = true;
+    const fall = (a.pct - b.pct) / gap;
+    if (fall > steepest + 1e-9) {
+      steepest = fall;
+      dropOffS = Math.max(1, Math.round(b.s));
+    }
+  }
+  return { avgWatchS: round1(area), watchedFullPct: round1(last.pct), dropOffS: tooFarApart ? null : dropOffS };
+}
+
+/** The reading with what its app never prints filled in from the graph. */
+function withEstimates(r: DeepReading, platform: AnalyticsPlatform): DeepReading {
+  const e = ESTIMATED[platform];
+  if (!e.avgWatchSec && !e.watchedFullPct && !e.dropOffSec) return r;
+  const est = estimateFromCurve(r.retentionCurve);
+  return {
+    ...r,
+    avgWatchS: e.avgWatchSec ? est.avgWatchS : r.avgWatchS,
+    watchedFullPct: e.watchedFullPct ? est.watchedFullPct : r.watchedFullPct,
+    dropOffS: e.dropOffSec ? est.dropOffS : r.dropOffS,
+  };
+}
+
+/**
  * One curve from many: at each second, the average of the curves that reach
  * that far. Runs to the median length of the curves, so a single long video
  * does not drag the tail out alone; at most 60 seconds, thinned to about two
@@ -190,7 +249,7 @@ function join(posts: DeepPost[], tags: DeepTag[], readings: DeepReading[], platf
   const tagById = new Map(tags.map((t) => [t.contentId, t]));
   const readingByUrl = new Map<string, DeepReading>();
   for (const r of [...readings].sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt))) {
-    if (r.postUrl && !readingByUrl.has(r.postUrl)) readingByUrl.set(r.postUrl, r);
+    if (r.postUrl && !readingByUrl.has(r.postUrl)) readingByUrl.set(r.postUrl, withEstimates(r, platform));
   }
   return posts.map((post) => {
     const tag = post.contentId ? (tagById.get(post.contentId) ?? null) : null;
@@ -460,6 +519,7 @@ export function buildDeep(
     taggedPosts: rows.filter((r) => r.tag !== null).length,
     readPosts: read.length,
     totalPosts: posts.length,
+    estimated: ESTIMATED[platform],
     watching: watching(rows),
     sources: sourceReadings.length ? { readPosts: sourceReadings.length, items: averageNamed(sourceReadings.map((r) => r.trafficSources), 6) } : null,
     audience: audienceAll,
@@ -617,9 +677,10 @@ async function fetchAccountDeep(account: string, platform: AnalyticsPlatform): P
  * Same tags as the Analytics and All posts tabs, so Refresh expires all three
  * together. v3 (2026-11-20): the payload gained instagramPosts, 3 months of them.
  * v4 (2026-11-26): audienceGap, and the whole account's audience.
+ * v5 (2026-12-28): estimated, and the numbers it marks.
  */
 export function getAccountDeep(account: string, platform: AnalyticsPlatform): Promise<Cached<AccountDeep>> {
-  return cachedFetcher(`account-deep-v4:${account}:${platform}`, TTL.supabase, () => fetchAccountDeep(account, platform), {
+  return cachedFetcher(`account-deep-v5:${account}:${platform}`, TTL.supabase, () => fetchAccountDeep(account, platform), {
     tags: [ACCOUNT_ANALYTICS_TAG, accountAnalyticsTag(account)],
   })();
 }

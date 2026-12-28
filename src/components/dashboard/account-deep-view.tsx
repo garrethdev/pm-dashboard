@@ -8,7 +8,7 @@ import { DashCard } from "@/components/ui/card";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChartBar } from "@/components/ui/icons";
-import { LOW_EARLY_SKIPS, type AccountDeep, type CarouselRow, type CurvePoint, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type Watching, type WeekValue } from "@/lib/data/account-deep";
+import { LOW_EARLY_SKIPS, type AccountDeep, type CarouselRow, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type Watching, type WeekValue } from "@/lib/data/account-deep";
 import { formatEtDate } from "@/lib/data/format";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ export function trend(weekly: WeekValue[]): { spark: number[]; delta: number | n
 }
 
 /** The retention curve card: % still watching against seconds, the drop-off second marked. */
-export function RetentionCard({ title, curve, dropOffSec, readPosts, gradientId }: { title: string; curve: CurvePoint[]; dropOffSec: number | null; readPosts: number; gradientId: string }) {
+export function RetentionCard({ title, curve, dropOffSec, dropOffEst = false, readPosts, gradientId }: { title: string; curve: CurvePoint[]; dropOffSec: number | null; dropOffEst?: boolean; readPosts: number; gradientId: string }) {
   return (
     <DashCard sunken title={title} className="min-w-0 xl:col-span-3" toolbar={<span className="text-xs text-text-muted tnum">{basis(readPosts)}</span>}>
       {curve.length < 2 ? (
@@ -82,7 +82,7 @@ export function RetentionCard({ title, curve, dropOffSec, readPosts, gradientId 
                 }}
               />
               {dropOffSec !== null && (
-                <ReferenceLine x={dropOffSec} stroke="var(--danger)" strokeDasharray="3 3" label={{ value: "most stop", position: "insideBottomRight", fill: "var(--text-muted)", fontSize: 11, dy: -6 }} />
+                <ReferenceLine x={dropOffSec} stroke="var(--danger)" strokeDasharray="3 3" label={{ value: est("most stop", dropOffEst), position: "insideBottomRight", fill: "var(--text-muted)", fontSize: 11, dy: -6 }} />
               )}
               <Area type="monotone" dataKey="pct" stroke="var(--accent)" strokeWidth={2} fill={`url(#${gradientId})`} />
             </AreaChart>
@@ -93,27 +93,30 @@ export function RetentionCard({ title, curve, dropOffSec, readPosts, gradientId 
   );
 }
 
+/** A number worked out from the retention graph, not printed by the app, says so. */
+const est = (label: string, estimated: boolean | undefined) => (estimated ? `${label} (est.)` : label);
+
 /** The four watching tiles, as the Overview draws its own. */
-export function WatchingTiles({ w, idPrefix }: { w: Pick<Watching, "avgWatchSec" | "watchedFullPct" | "heldPct" | "dropOffSec" | "weekly">; idPrefix: string }) {
+export function WatchingTiles({ w, idPrefix, estimated }: { w: Pick<Watching, "avgWatchSec" | "watchedFullPct" | "heldPct" | "dropOffSec" | "weekly">; idPrefix: string; estimated?: Estimated }) {
   const watch = trend(w.weekly.avgWatchSec);
   const full = trend(w.weekly.watchedFullPct);
   const held = trend(w.weekly.heldPct);
   const drop = trend(w.weekly.dropOffSec);
   return (
     <div className="grid min-w-0 grid-cols-2 gap-3 xl:col-span-2">
-      <MetricTile id={`${idPrefix}-watch`} label="Avg. watch time" value={w.avgWatchSec === null ? "—" : `${w.avgWatchSec}s`} delta={watch.delta} spark={watch.spark} />
-      <MetricTile id={`${idPrefix}-full`} label="Watched to the end" value={w.watchedFullPct === null ? "—" : `${w.watchedFullPct}%`} delta={full.delta} spark={full.spark} />
+      <MetricTile id={`${idPrefix}-watch`} label={est("Avg. watch time", estimated?.avgWatchSec)} value={w.avgWatchSec === null ? "—" : `${w.avgWatchSec}s`} delta={watch.delta} spark={watch.spark} />
+      <MetricTile id={`${idPrefix}-full`} label={est("Watched to the end", estimated?.watchedFullPct)} value={w.watchedFullPct === null ? "—" : `${w.watchedFullPct}%`} delta={full.delta} spark={full.spark} />
       <MetricTile id={`${idPrefix}-held`} label="Held past 3s" value={w.heldPct === null ? "—" : `${w.heldPct}%`} delta={held.delta} spark={held.spark} />
-      <MetricTile id={`${idPrefix}-drop`} label="Most stop at" value={w.dropOffSec === null ? "—" : `${w.dropOffSec}s`} delta={drop.delta} spark={drop.spark} />
+      <MetricTile id={`${idPrefix}-drop`} label={est("Most stop at", estimated?.dropOffSec)} value={w.dropOffSec === null ? "—" : `${w.dropOffSec}s`} delta={drop.delta} spark={drop.spark} />
     </div>
   );
 }
 
-function WatchingSection({ w }: { w: Watching }) {
+function WatchingSection({ w, estimated }: { w: Watching; estimated: Estimated }) {
   return (
     <div className="grid gap-3 xl:grid-cols-5">
-      <WatchingTiles w={w} idPrefix="deep" />
-      <RetentionCard title="How long people watch" curve={w.curve} dropOffSec={w.dropOffSec} readPosts={w.readPosts} gradientId="deepCurve" />
+      <WatchingTiles w={w} idPrefix="deep" estimated={estimated} />
+      <RetentionCard title="How long people watch" curve={w.curve} dropOffSec={w.dropOffSec} dropOffEst={estimated.dropOffSec} readPosts={w.readPosts} gradientId="deepCurve" />
     </div>
   );
 }
@@ -149,10 +152,10 @@ function ForYouSection({ f }: { f: ForYou }) {
 
 // --- The comparisons by hook type ----------------------------------------------------
 
-function HooksTable({ rows }: { rows: HookTypeRow[] }) {
+function HooksTable({ rows, estimated }: { rows: HookTypeRow[]; estimated: Estimated }) {
   const ex = extremes(rows, (r) => r.hookRate);
   return (
-    <Table head={["Hook", "Posts", "Median views", "Held past 3s", "Most stop at", "Follows /100 reached"]}>
+    <Table head={["Hook", "Posts", "Median views", "Held past 3s", est("Most stop at", estimated.dropOffSec), "Follows /100 reached"]}>
       {rows.map((r) => (
         <tr key={r.type} className="border-t border-border">
           <td className="py-2.5">{r.type}</td>
@@ -311,7 +314,7 @@ export function AccountDeepView({ deep, aside }: { deep: AccountDeep | null; asi
         {aside && <div className="ml-auto">{aside}</div>}
       </div>
 
-      {deep.watching && <WatchingSection w={deep.watching} />}
+      {deep.watching && <WatchingSection w={deep.watching} estimated={deep.estimated} />}
 
       <div className="grid gap-3 lg:grid-cols-2">
         <DashCard className="min-w-0" title="Where views come from" toolbar={deep.sources ? <span className="text-xs text-text-muted tnum">{basis(deep.sources.readPosts)}</span> : undefined}>
@@ -343,7 +346,7 @@ export function AccountDeepView({ deep, aside }: { deep: AccountDeep | null; asi
           <span className="text-xs text-text-muted tnum">{nf(deep.taggedPosts)} tagged posts this month</span>
         </div>
         <DashCard sunken title="By hook type">
-          <HooksTable rows={deep.hooks} />
+          <HooksTable rows={deep.hooks} estimated={deep.estimated} />
         </DashCard>
         <div className="grid gap-3 md:grid-cols-2">
           <DashCard sunken className="min-w-0" title="Best hooks">

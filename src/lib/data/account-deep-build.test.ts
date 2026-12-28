@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audienceGap, averageCurve, averageNamed, buildDeep, curveAt, familyLabel, mean, median, weekOf, withWholeAudience, type DeepPost, type DeepReading, type DeepTag, type WholeAudience } from "./account-deep-build";
+import { audienceGap, averageCurve, averageNamed, buildDeep, curveAt, ESTIMATED, estimateFromCurve, familyLabel, mean, median, weekOf, withWholeAudience, type DeepPost, type DeepReading, type DeepTag, type WholeAudience } from "./account-deep-build";
 import type { Audience } from "./account-deep";
 
 const blankPost: Omit<DeepPost, "postId" | "postUrl"> = {
@@ -78,7 +78,9 @@ describe("buildDeep", () => {
     expect(q.posts).toBe(2);
     expect(q.medianViews).toBe(100);
     expect(q.hookRate).toBe(60);
-    expect(q.dropOffSec).toBe(1.5);
+    // Instagram prints no second, and these graphs' points are too far apart to tell.
+    expect(q.dropOffSec).toBeNull();
+    expect(buildDeep(posts, tags, readings, "tiktok").hooks.find((h) => h.type === "question")!.dropOffSec).toBe(1.5);
     expect(q.followsPer100).toBe(1.3);
     expect(deep.hooks.find((h) => h.type === "declaration")!.hookRate).toBe(30);
   });
@@ -89,6 +91,27 @@ describe("buildDeep", () => {
     expect(w.heldPct).toBe(60);
     expect(w.curve[0]).toEqual({ s: 0, pct: 100 });
     expect(w.weekly.avgWatchSec.map((x) => x.value)).toEqual([3, 5]);
+  });
+  it("works out what the app never prints from the graph, and says which (Garreth, 2026-12-28)", () => {
+    const curve = [{ s: 0, pct: 100 }, { s: 1, pct: 90 }, { s: 2, pct: 50 }, { s: 3, pct: 40 }, { s: 4, pct: 30 }];
+    const one = (platform: "tiktok" | "instagram" | "facebook", extra: Partial<DeepReading> = {}) => buildDeep([P("a")], [], [R("a", { retentionCurve: curve, ...extra })], platform);
+    const fb = one("facebook");
+    expect(fb.estimated).toEqual({ avgWatchSec: true, watchedFullPct: true, dropOffSec: true });
+    expect(fb.watching).toMatchObject({ avgWatchSec: 2.5, watchedFullPct: 30, dropOffSec: 2 });
+    expect(fb.watching!.weekly.watchedFullPct.map((w) => w.value)).toEqual([30]);
+    // Instagram prints the average watch time: its own number stays, and a missing one is not guessed.
+    expect(one("instagram", { avgWatchS: 9 }).watching).toMatchObject({ avgWatchSec: 9, watchedFullPct: 30, dropOffSec: 2 });
+    expect(one("instagram").watching!.avgWatchSec).toBeNull();
+    // TikTok prints all three: nothing is worked out.
+    expect(one("tiktok").watching).toMatchObject({ avgWatchSec: null, watchedFullPct: null, dropOffSec: null });
+    expect(ESTIMATED.tiktok).toEqual({ avgWatchSec: false, watchedFullPct: false, dropOffSec: false });
+  });
+  it("estimateFromCurve: no graph is no number, nobody leaving has no second, and points far apart give no second", () => {
+    const none = { avgWatchS: null, watchedFullPct: null, dropOffS: null };
+    expect(estimateFromCurve(null)).toEqual(none);
+    expect(estimateFromCurve([{ s: 0, pct: 100 }])).toEqual(none);
+    expect(estimateFromCurve([{ s: 0, pct: 100 }, { s: 2, pct: 100 }])).toEqual({ avgWatchS: 2, watchedFullPct: 100, dropOffS: null });
+    expect(estimateFromCurve([{ s: 0, pct: 100 }, { s: 8.6, pct: 30 }, { s: 17, pct: 10 }])).toMatchObject({ watchedFullPct: 10, dropOffS: null });
   });
   it("ranks the best and worst hooks and judges carousels per 100 reached", () => {
     const deep = buildDeep(posts, tags, readings, "instagram");
