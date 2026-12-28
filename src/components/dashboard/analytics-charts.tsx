@@ -35,7 +35,7 @@ import { Dropdown } from "@/components/ui/dropdown";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { TopPostsCard } from "@/components/dashboard/top-posts-card";
 import { AllPostsCard } from "@/components/dashboard/all-posts-card";
-import { FleetDeepView } from "@/components/dashboard/fleet-deep-view";
+import { FleetDeepSide } from "@/components/dashboard/fleet-deep-side";
 import type { FleetDeep } from "@/lib/data/fleet-deep";
 import { AnalyticsSkeleton } from "@/components/dashboard/analytics-skeleton";
 import { PlatformIcon } from "@/components/ui/platform-icon";
@@ -671,7 +671,7 @@ function AccountPerformance({ rows }: { rows: AccountPerfRow[] }) {
 /** The slice the server rendered into `initial`. */
 const SERVER_KEY = "7d|all";
 
-export function AnalyticsView({ initial, fleet, deep = null }: { initial: AnalyticsData; fleet?: Fleet; deep?: FleetDeep | null }) {
+export function AnalyticsView({ initial, fleet, demoDeep = null }: { initial: AnalyticsData; fleet?: Fleet; /** `?deep=demo`: made-up numbers for the Deep side. */ demoDeep?: FleetDeep | null }) {
   const [picked, setPlatform] = useState<PlatformKey>("all");
   // DA-10: the same Overview / Deep switch as the account page, at the right
   // end of the first row, after the range pills.
@@ -830,33 +830,33 @@ export function AnalyticsView({ initial, fleet, deep = null }: { initial: Analyt
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
-          {/* Not real-time: both perf tables are filled by scheduled ingests. */}
-          <span className={cn("text-xs whitespace-nowrap text-text-muted", loading && "animate-pulse")}>
-            {loading ? "updating…" : `as of ${formatEtDate(data.lastIngest)}`}
-          </span>
-          <FilterPills
-            value={range}
-            onChange={(v) => setRange(v as RangeKey)}
-            options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
-          />
-          {/* Only with something to show: the fleet's Deep side was never
-              joined to real numbers (Garreth, 2026-12-28), so only
-              ?deep=demo has it. */}
-          {deep && (
-            <FilterPills
-              inline
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: "overview", label: "Overview" },
-                { value: "deep", label: "Deep" },
-              ]}
-            />
+          {/* The Deep side is always the last 30 days and says its own date. */}
+          {mode === "overview" && (
+            <>
+              {/* Not real-time: both perf tables are filled by scheduled ingests. */}
+              <span className={cn("text-xs whitespace-nowrap text-text-muted", loading && "animate-pulse")}>
+                {loading ? "updating…" : `as of ${formatEtDate(data.lastIngest)}`}
+              </span>
+              <FilterPills
+                value={range}
+                onChange={(v) => setRange(v as RangeKey)}
+                options={RANGES.map((r) => ({ value: r.key, label: r.label }))}
+              />
+            </>
           )}
+          <FilterPills
+            inline
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "overview", label: "Overview" },
+              { value: "deep", label: "Deep" },
+            ]}
+          />
         </div>
       </div>
 
-      {mode === "deep" && <FleetDeepView deep={deep} />}
+      {mode === "deep" && <FleetDeepSide key={fleet} platform={platform} demo={demoDeep} />}
 
       {/* The Overview stays mounted while Deep shows, so switching back is
           instant and the charts keep their measurements. */}

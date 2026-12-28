@@ -1,17 +1,18 @@
 "use client";
 
-import { RetentionCard, WatchingTiles } from "@/components/dashboard/account-deep-view";
-import { AudienceSection, Bars, Table, Td, basis, extremes, nf, num, pct, per100, secs, tone } from "@/components/dashboard/deep-bits";
+import { RetentionCard, WatchingTiles, est } from "@/components/dashboard/account-deep-view";
+import { AudienceSection, Bars, Table, Td, basis, extremes, nf, num, pct, secs, tone } from "@/components/dashboard/deep-bits";
 import { DashCard } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChartBar } from "@/components/ui/icons";
-import type { FleetDeep, FleetHookGroup, FleetHookPost, FleetWatchingRow, SharedHookRow } from "@/lib/data/fleet-deep";
+import { ENOUGH_POSTS, type FleetDeep, type FleetHookGroup, type FleetHookPost, type FleetWatchingRow, type SharedHookRow } from "@/lib/data/fleet-deep";
+import type { Estimated } from "@/lib/data/account-deep";
 import { formatEtDate } from "@/lib/data/format";
 import { cn } from "@/lib/utils";
 
 /**
- * DA-10, the Deep side of the main Analytics page (design step, drawn
- * against made-up numbers; src/lib/data/fleet-deep.ts). The account page's
+ * DA-10, the Deep side of the main Analytics page (numbers:
+ * src/lib/data/fleet-deep-build.ts). The account page's
  * Deep side, across the fleet: the watching numbers for the whole fleet and
  * then by content type; where the views came from and who watches; TikTok's
  * For You verdicts by account; and Hook Analysis grouped within each content
@@ -19,14 +20,28 @@ import { cn } from "@/lib/utils";
  * because the writers' hook types are each lane's own.
  */
 
-function WatchingByType({ rows }: { rows: FleetWatchingRow[] }) {
-  const ex = extremes(rows, (r) => r.heldPct);
+/** One character makes a column of the same word, so it is drawn only from two up. */
+const severalCharacters = (rows: { character: string }[]) => new Set(rows.map((r) => r.character)).size > 1;
+
+function WatchingByType({ rows, estimated }: { rows: FleetWatchingRow[]; estimated: Estimated }) {
+  const ex = extremes(rows.filter((r) => r.readPosts >= ENOUGH_POSTS), (r) => r.heldPct);
+  const characters = severalCharacters(rows);
   return (
-    <Table head={["Content type", "Character", "Posts read", "Avg. watch", "Held past 3s", "Watched to end", "Most stop at"]}>
+    <Table
+      head={[
+        "Content type",
+        ...(characters ? ["Character"] : []),
+        "Posts read",
+        est("Avg. watch", estimated.avgWatchSec),
+        "Held past 3s",
+        est("Watched to end", estimated.watchedFullPct),
+        est("Most stop at", estimated.dropOffSec),
+      ]}
+    >
       {rows.map((r) => (
         <tr key={r.contentType} className="border-t border-border">
           <td className="py-2.5">{r.contentType}</td>
-          <Td className="text-text-muted">{r.character}</Td>
+          {characters && <Td className="text-text-muted">{r.character}</Td>}
           <Td>{nf(r.readPosts)}</Td>
           <Td>{num(r.avgWatchSec, secs)}</Td>
           <Td className={tone(r, ex)}>{num(r.heldPct, pct)}</Td>
@@ -59,14 +74,16 @@ function ForYouByAccount({ f }: { f: NonNullable<FleetDeep["forYou"]> }) {
 }
 
 function HooksByType({ groups }: { groups: FleetHookGroup[] }) {
+  const characters = severalCharacters(groups);
   return (
-    <Table head={["Hook", "Posts", "Median views", "Held past 3s", "Follows /100 reached"]}>
+    <Table head={["Hook", "Posts", "Median views", "Held past 3s"]}>
       {groups.map((g) => {
-        const ex = extremes(g.rows, (r) => r.heldPct);
+        const ex = extremes(g.rows.filter((r) => r.posts >= ENOUGH_POSTS), (r) => r.heldPct);
         return [
           <tr key={`${g.contentType}-head`} className="border-t border-border">
-            <td colSpan={5} className="pt-3 pb-1 text-xs text-text-muted">
-              <span className="font-medium text-text-primary">{g.contentType}</span> · {g.character} · {nf(g.taggedPosts)} tagged
+            <td colSpan={4} className="pt-3 pb-1 text-xs text-text-muted">
+              <span className="font-medium text-text-primary">{g.contentType}</span>
+              {characters && ` · ${g.character}`} · {nf(g.taggedPosts)} tagged
             </td>
           </tr>,
           ...g.rows.map((r) => (
@@ -75,7 +92,6 @@ function HooksByType({ groups }: { groups: FleetHookGroup[] }) {
               <Td className="py-1.5">{nf(r.posts)}</Td>
               <Td className="py-1.5">{num(r.medianViews)}</Td>
               <Td className={cn("py-1.5", tone(r, ex))}>{num(r.heldPct, pct)}</Td>
-              <Td className="py-1.5">{num(r.followsPer100, per100)}</Td>
             </tr>
           )),
         ];
@@ -85,7 +101,7 @@ function HooksByType({ groups }: { groups: FleetHookGroup[] }) {
 }
 
 function SharedHooks({ rows }: { rows: SharedHookRow[] }) {
-  const ex = extremes(rows, (r) => r.heldPct);
+  const ex = extremes(rows.filter((r) => r.posts >= ENOUGH_POSTS), (r) => r.heldPct);
   return (
     <Table head={["Hook family", "Posts", "Content types", "Median views", "Held past 3s"]}>
       {rows.map((r) => (
@@ -130,20 +146,20 @@ export function FleetDeepView({ deep }: { deep: FleetDeep | null }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted tnum">
-        <span>as of {formatEtDate(deep.asOf)}</span>
+        <span>Last 30 days · as of {formatEtDate(deep.asOf)}</span>
         <span>
-          {nf(deep.taggedPosts)} of {nf(deep.totalPosts)} posts tagged · {nf(deep.readPosts)} read from the phones, {nf(deep.accountsRead)} accounts
+          {nf(deep.taggedPosts)} of {nf(deep.totalPosts)} posts tagged · {nf(deep.readPosts)} read from the phones, {nf(deep.accountsRead)} {deep.accountsRead === 1 ? "account" : "accounts"}
         </span>
       </div>
 
       {deep.watching && (
         <>
           <div className="grid gap-3 xl:grid-cols-5">
-            <WatchingTiles w={deep.watching} idPrefix="fleet" />
-            <RetentionCard title="How long people watch, whole fleet" curve={deep.watching.curve} dropOffSec={deep.watching.dropOffSec} readPosts={deep.watching.readPosts} gradientId="fleetCurve" />
+            <WatchingTiles w={deep.watching} idPrefix="fleet" estimated={deep.estimated} />
+            <RetentionCard title="How long people watch, whole fleet" curve={deep.watching.curve} dropOffSec={deep.watching.dropOffSec} dropOffEst={deep.estimated.dropOffSec} readPosts={deep.watching.readPosts} gradientId="fleetCurve" />
           </div>
           <DashCard title="Watching by content type" toolbar={<span className="text-xs text-text-muted tnum">{basis(deep.watching.readPosts)}</span>}>
-            <WatchingByType rows={deep.watching.byContentType} />
+            <WatchingByType rows={deep.watching.byContentType} estimated={deep.estimated} />
           </DashCard>
         </>
       )}
@@ -152,7 +168,7 @@ export function FleetDeepView({ deep }: { deep: FleetDeep | null }) {
         <DashCard className="min-w-0" title="Where views come from" toolbar={deep.sources ? <span className="text-xs text-text-muted tnum">{basis(deep.sources.readPosts)}</span> : undefined}>
           {deep.sources && deep.sources.items.length ? <Bars items={deep.sources.items} max={100} /> : <p className="text-sm text-text-muted">Not read yet</p>}
         </DashCard>
-        <DashCard className="min-w-0" title="Who watches" toolbar={deep.audience ? <span className="text-xs text-text-muted tnum">{basis(deep.audience.readPosts)}</span> : undefined}>
+        <DashCard className="min-w-0" title="Who watches" toolbar={deep.audience ? <span className="text-xs text-text-muted tnum">{nf(deep.audienceAccounts)} {deep.audienceAccounts === 1 ? "account" : "accounts"}</span> : undefined}>
           {deep.audience ? <AudienceSection a={deep.audience} /> : <p className="text-sm text-text-muted">Not read yet</p>}
         </DashCard>
       </div>

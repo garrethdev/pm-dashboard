@@ -20,6 +20,37 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — The Deep button is back on the main Analytics page, with real numbers
+
+**Where it came from:** Garreth, 2026-12-28: keep the Deep button on the main
+page and fill it with what we already collect from the accounts, shown as one
+fleet. It had been taken off earlier the same day because it only ever opened an
+empty page (ticket DA-10).
+
+**What it shows,** for the last 30 days, with All, TikTok, Instagram and Facebook
+at the top working on it too:
+- how long people watch, for the whole fleet and by content type;
+- where views come from, and who watches (each account counts once);
+- how many TikTok videos were held out of the For You feed, by account;
+- which hooks hold people, within each content type and across the fleet, and the
+  five best and five worst hooks with the account each is on.
+
+**Good to know:**
+- Numbers marked "(est.)" include posts whose app does not show them, worked out
+  from the watch graph, as on the account pages.
+- A row resting on fewer than 3 posts goes to the bottom of its list and is never
+  coloured best or worst.
+- Two columns from the drawing are left out: follows per 100 reached (blank or
+  almost 0 everywhere) and the character (there is only one now; it returns by
+  itself if there are two).
+- The date buttons are hidden on Deep, because it is always the last 30 days.
+
+**How it was checked:** opened on a local copy against the live data, desktop and
+phone size, on all four platform buttons: 745 posts, 100 of them read by the
+robot, on 10 accounts. New automatic tests cover the sums.
+
+---
+
 ## 2026-12-28 — Empty analytics boxes removed, Instagram follows and Facebook gender shown
 
 **Where it came from:** Garreth, 2026-12-28: remove the boxes we cannot get

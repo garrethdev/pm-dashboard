@@ -679,7 +679,14 @@ dashes helps nobody. Open it once the first weeks of readings exist.
 made-up numbers, approved, then built on the DA-09 loader widened to the
 fleet.
 
-**Status: design APPROVED by Garreth, 2026-10-23.** The switch is live on the
+**Status: BUILT, 2026-12-28.** Real numbers: `src/lib/data/fleet-deep-build.ts`
+(tested), read from `/api/analytics/deep` when Deep is first pressed. Changed
+from the drawing: no "follows per 100 reached" column (blank or almost 0
+everywhere), the character column only when there are two or more, the range
+pills hidden on Deep, and rows under 3 posts last and uncoloured. The rest of
+this section is the design step's record.
+
+**Design APPROVED by Garreth, 2026-10-23.** The switch is live on the
 main Analytics page; its Deep side shows the empty state until the loader
 is built after DA-07's first weeks, and the sample behind `?deep=demo`
 stays until then. Open the main

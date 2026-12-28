@@ -237,15 +237,15 @@ export function weekOf(iso: string): string {
 // The build (pure; tested in account-deep-build.test.ts)
 // ---------------------------------------------------------------------------
 
-interface Joined {
-  post: DeepPost;
+export interface Joined<P extends DeepPost = DeepPost> {
+  post: P;
   tag: DeepTag | null;
   reading: DeepReading | null;
   /** % still watching past 3 s: the reading's curve, else Instagram's own skip rate. */
   held: number | null;
 }
 
-function join(posts: DeepPost[], tags: DeepTag[], readings: DeepReading[], platform: AnalyticsPlatform): Joined[] {
+export function join<P extends DeepPost>(posts: P[], tags: DeepTag[], readings: DeepReading[], platform: AnalyticsPlatform): Joined<P>[] {
   const tagById = new Map(tags.map((t) => [t.contentId, t]));
   const readingByUrl = new Map<string, DeepReading>();
   for (const r of [...readings].sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt))) {
@@ -380,7 +380,7 @@ function weekly(rows: Joined[], value: (r: Joined) => number | null): WeekValue[
     .map(([week, e]) => ({ week, value: mean(e.values) }));
 }
 
-function watching(rows: Joined[]): Watching | null {
+export function watching(rows: Joined[]): Watching | null {
   const read = rows.filter((r) => r.reading !== null);
   if (!read.length) return null;
   const curves = read.map((r) => r.reading?.retentionCurve ?? null).filter((c): c is CurvePoint[] => !!c && c.length >= 2);
@@ -400,7 +400,7 @@ function watching(rows: Joined[]): Watching | null {
   };
 }
 
-function audience(rows: Joined[]): Audience | null {
+export function audience(rows: Joined[]): Audience | null {
   const read = rows.map((r) => r.reading).filter((r): r is DeepReading => r !== null);
   const have = read.filter((r) => r.followersPct !== null || r.newViewersPct !== null || r.audienceAge || r.audienceCountry || r.audienceGender);
   if (!have.length) return null;
@@ -512,7 +512,7 @@ export function buildDeep(
 // The fetch
 // ---------------------------------------------------------------------------
 
-interface RawPost {
+export interface RawPost {
   post_id: string;
   post_url: string | null;
   posted_at: string;
@@ -529,14 +529,14 @@ interface RawPost {
   follows?: number | null;
 }
 
-interface RawTag {
+export interface RawTag {
   content_id: string;
   hook_text: string | null;
   hook_family: string | null;
   hook_type: string | null;
 }
 
-interface RawReading {
+export interface RawReading {
   post_url: string | null;
   read_at: string;
   viewers: number | null;
@@ -554,7 +554,7 @@ interface RawReading {
   fyp_restricted: boolean | null;
 }
 
-interface RawWholeAudience {
+export interface RawWholeAudience {
   id: number;
   source: "instagram_api" | "robot";
   read_at: string;
@@ -565,6 +565,27 @@ interface RawWholeAudience {
   country: Record<string, number> | null;
   gap: string | null;
 }
+
+/** The columns of post_screen_readings the Deep sides use. */
+export const READING_COLUMNS =
+  "post_url,read_at,viewers,new_followers,avg_watch_s,watched_full_pct,drop_off_s,retention_curve,followers_pct,new_viewers_pct,traffic_sources,audience_age,audience_country,audience_gender,fyp_restricted";
+
+/** The columns of a platform's performance table the Deep sides use; only Instagram's has the last three. */
+export const postColumns = (platform: AnalyticsPlatform) =>
+  "post_id,post_url,posted_at,format,caption_snippet,carousel_id,views,likes,comments,shares,saves" + (platform === "instagram" ? ",reach,skip_rate,follows" : "");
+
+/** The hook tags of these pieces of content, a hundred at a time. */
+export async function fetchTags(contentIds: (string | null)[]): Promise<DeepTag[]> {
+  const ids = [...new Set(contentIds.filter((id): id is string => !!id))];
+  const out: RawTag[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const list = ids.slice(i, i + 100).map((id) => `"${id.replace(/"/g, "")}"`).join(",");
+    out.push(...(await sbRestAll<RawTag>(`content_tags?select=content_id,hook_text,hook_family,hook_type&content_id=in.(${encodeURIComponent(list)})`)));
+  }
+  return out.map((t) => ({ contentId: t.content_id, hookText: t.hook_text, hookFamily: t.hook_family, hookType: t.hook_type }));
+}
+
+export const toWholeAudience = (w: RawWholeAudience): WholeAudience => ({ source: w.source, readAt: w.read_at, timeframe: w.timeframe, people: w.people, gender: w.gender, age: w.age, country: w.country, gap: w.gap });
 
 const num = (v: number | string | null | undefined) => (v === null || v === undefined ? null : Number(v));
 
@@ -612,14 +633,12 @@ async function fetchAccountDeep(account: string, platform: AnalyticsPlatform): P
   const days = platform === "instagram" ? POST_LIST_DAYS : DEEP_DAYS;
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const recentFrom = Date.now() - DEEP_DAYS * 86_400_000;
-  const cols = "post_id,post_url,posted_at,format,caption_snippet,carousel_id,views,likes,comments,shares,saves" + (platform === "instagram" ? ",reach,skip_rate,follows" : "");
   const [rawPosts, rawReadings, rawWhole] = await Promise.all([
     sbRestAll<RawPost>(
-      `${perfTable(platform)}?select=${cols}&account=eq.${encodeURIComponent(account)}&posted_at=gte.${encodeURIComponent(since)}&order=posted_at.desc`,
+      `${perfTable(platform)}?select=${postColumns(platform)}&account=eq.${encodeURIComponent(account)}&posted_at=gte.${encodeURIComponent(since)}&order=posted_at.desc`,
     ),
     sbRestAll<RawReading>(
-      "post_screen_readings?select=post_url,read_at,viewers,new_followers,avg_watch_s,watched_full_pct,drop_off_s,retention_curve,followers_pct,new_viewers_pct,traffic_sources,audience_age,audience_country,audience_gender,fyp_restricted" +
-        `&account=eq.${encodeURIComponent(account)}&platform=eq.${platform}&post_url=not.is.null&order=read_at.desc`,
+      `post_screen_readings?select=${READING_COLUMNS}&account=eq.${encodeURIComponent(account)}&platform=eq.${platform}&post_url=not.is.null&order=read_at.desc`,
     ),
     sbRestAll<RawWholeAudience>(
       "audience_readings?select=id,source,read_at,timeframe,people,gender,age,country,gap" +
@@ -627,22 +646,17 @@ async function fetchAccountDeep(account: string, platform: AnalyticsPlatform): P
       { maxRows: 500 },
     ),
   ]);
-  const ids = [...new Set(rawPosts.map((p) => p.carousel_id).filter((id): id is string => !!id))];
-  const rawTags: RawTag[] = [];
-  for (let i = 0; i < ids.length; i += 100) {
-    const list = ids.slice(i, i + 100).map((id) => `"${id.replace(/"/g, "")}"`).join(",");
-    rawTags.push(...(await sbRestAll<RawTag>(`content_tags?select=content_id,hook_text,hook_family,hook_type&content_id=in.(${encodeURIComponent(list)})`)));
-  }
+  const tags = await fetchTags(rawPosts.map((p) => p.carousel_id));
   const all = rawPosts.map(toDeepPost);
   return buildDeep(
     all.filter((p) => Date.parse(p.postedAt) >= recentFrom),
-    rawTags.map((t) => ({ contentId: t.content_id, hookText: t.hook_text, hookFamily: t.hook_family, hookType: t.hook_type })),
+    tags,
     rawReadings.map(toDeepReading),
     platform,
     new Date(),
     all,
     {
-      whole: rawWhole.map((w) => ({ source: w.source, readAt: w.read_at, timeframe: w.timeframe, people: w.people, gender: w.gender, age: w.age, country: w.country, gap: w.gap })),
+      whole: rawWhole.map(toWholeAudience),
       everRead: rawReadings.length > 0,
     },
   );
