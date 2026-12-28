@@ -22,9 +22,9 @@ export const basis = (n: number) => `${nf(n)} ${n === 1 ? "post" : "posts"} read
 
 /** What each estimated number is and how it is worked out, in the words the "i" beside it shows (Garreth, 2026-12-28). */
 const HOW_ESTIMATED = {
-  avgWatch: "Facebook does not show this, so for its posts we work it out from the watch graph. It runs a little low, because replays are not counted.",
-  watchedFull: "Instagram and Facebook do not show this, so for their posts we use the end of the watch graph: the share of people still watching at the last second.",
-  dropOff: "Instagram and Facebook do not show this, so for their posts we use the second where the watch graph falls the most.",
+  avgWatch: "Worked out from the watch graph. It runs a little low, because replays are not counted.",
+  watchedFull: "The end of the watch graph: the share of people still watching at the last second.",
+  dropOff: "The second where the watch graph falls the most.",
 };
 export type EstimatedNumber = keyof typeof HOW_ESTIMATED;
 export const howEstimated = (n: EstimatedNumber) => HOW_ESTIMATED[n];
