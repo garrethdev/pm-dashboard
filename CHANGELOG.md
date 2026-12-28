@@ -35,6 +35,11 @@ one: the job left no record of why it stopped.
   again up to three times, waiting a little longer each time. It still stops at
   once if the AI account is out of credit.
 - When it does stop early, the reason is now written in the server's log.
+- **Pieces it failed on are tried again.** On November 20 the AI refused every
+  request, most likely because its key had hit the spending limit that day. About
+  100 pieces were saved as done with no label and would never have been looked at
+  again. The job now stops at a spending limit, and each run redoes pieces an
+  earlier run got no answer for.
 
 **How it was checked:** new automatic tests cover the asking again. The missing
 labels were caught up the same day with one extra run of the live job, before this

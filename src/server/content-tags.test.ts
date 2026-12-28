@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AiHiccup, AiUnavailable, askWithRetries, firstMedia, hookFamilyOf, hookTextOf, hookTypeOf, isVideo, parseDuration, promptFor, readAiReply } from "./content-tags";
+import { AiHiccup, AiUnavailable, askWithRetries, firstMedia, hookFamilyOf, hookTextOf, hookTypeOf, isVideo, parseDuration, promptFor, readAiReply, refusal } from "./content-tags";
 
 describe("hookTextOf", () => {
   it("reads each lane's own name for the hook words", () => {
@@ -137,5 +137,14 @@ describe("askWithRetries", () => {
     const late = failing(9, new AiHiccup("busy", true));
     await expect(askWithRetries(late.ask, Date.now(), async () => {})).rejects.toBeInstanceOf(AiUnavailable);
     expect(late.asked()).toBe(1);
+  });
+});
+
+describe("refusal", () => {
+  it("stops the run at the key's spending limit, but drops only the piece for a refused picture", () => {
+    expect(refusal(403, '{"error":{"message":"Key limit exceeded (total limit)"}}')).toBeInstanceOf(AiUnavailable);
+    const one = refusal(403, '{"error":{"message":"flagged by moderation"}}');
+    expect(one).not.toBeInstanceOf(AiUnavailable);
+    expect(one.message).toContain("the AI refused this picture (HTTP 403: ");
   });
 });
