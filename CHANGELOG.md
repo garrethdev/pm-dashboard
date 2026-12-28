@@ -20,6 +20,28 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — The weekly hook labelling no longer gives up after one hiccup
+
+**Where it came from:** found while building the Deep page: the Friday job that
+labels each post's hook stopped on December 25 after 26 pieces, leaving 165
+without a label. Garreth asked to fix it and catch up.
+
+**The cause:** the job stopped for the whole week the first time the AI service
+did not answer. That is the likely reason for December 25, but not a confirmed
+one: the job left no record of why it stopped.
+
+**What changed:**
+- When the AI is busy, cut off, or sends back nothing readable, the job now asks
+  again up to three times, waiting a little longer each time. It still stops at
+  once if the AI account is out of credit.
+- When it does stop early, the reason is now written in the server's log.
+
+**How it was checked:** new automatic tests cover the asking again. The missing
+labels were caught up the same day with one extra run of the live job, before this
+change went in; the new retries have not met a real AI outage yet.
+
+---
+
 ## 2026-12-28 — The Deep button is back on the main Analytics page, with real numbers
 
 **Where it came from:** Garreth, 2026-12-28: keep the Deep button on the main

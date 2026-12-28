@@ -17,6 +17,8 @@ export async function GET(req: Request) {
   const dry = params.get("dry") === "1";
   try {
     const report = await runContentTags(limit, dry);
+    // Nobody reads the answer of a scheduled run: say in the log why it stopped early.
+    if (report.stopped) console.error(`[content-tags] stopped early after ${report.tagged} of ${report.asked}: ${report.stopped}`);
     return NextResponse.json(report, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("[content-tags] run failed", err);

@@ -276,12 +276,44 @@ function videoPicture(url: string): Promise<{ picture: Buffer; seconds: number |
 // ---------------------------------------------------------------------------
 
 /** The AI service itself failed (out of credit, busy, down): stop the run. */
-class AiUnavailable extends Error {}
+export class AiUnavailable extends Error {}
+/** The AI was busy, cut off, or answered with nothing readable: worth asking again. */
+export class AiHiccup extends Error {
+  /** `down`: the service, not this one picture, so giving up stops the run. */
+  constructor(message: string, readonly down: boolean) {
+    super(message);
+  }
+}
+
+/** Waits before the second, third and fourth try. */
+const RETRY_WAITS_MS = [2_000, 6_000, 15_000];
+
+/**
+ * Ask, and ask again after a hiccup. One busy moment used to end the whole
+ * week's run: on 2026-12-25 it stopped after 26 pieces and left 165 without
+ * labels. No new try starts after `deadline`.
+ */
+export async function askWithRetries<T>(ask: () => Promise<T>, deadline: number, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))): Promise<T> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return await ask();
+    } catch (err) {
+      if (!(err instanceof AiHiccup)) throw err;
+      const pause = RETRY_WAITS_MS[tries];
+      if (pause === undefined || Date.now() + pause > deadline) {
+        if (err.down) throw new AiUnavailable(err.message);
+        throw err;
+      }
+      await wait(pause);
+    }
+  }
+}
 
 async function askAboutPicture(picture: Buffer, prompt: string): Promise<Record<string, unknown>> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) throw new AiUnavailable("The AI is not connected: OPENROUTER_API_KEY is not set");
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+  // The answer's text is read here too: a connection can drop halfway through it.
+  const { res, text } = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${key}`,
@@ -304,16 +336,26 @@ async function askAboutPicture(picture: Buffer, prompt: string): Promise<Record<
         },
       ],
     }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (res.status === 401 || res.status === 402 || res.status === 429 || res.status >= 500) {
-    throw new AiUnavailable(res.status === 402 ? "The AI account is out of credit" : `The AI could not be reached (HTTP ${res.status})`);
-  }
+    signal: AbortSignal.timeout(30_000),
+  })
+    .then(async (res) => ({ res, text: await res.text() }))
+    .catch((err: unknown) => {
+      throw new AiHiccup(`The AI could not be reached (${err instanceof Error ? err.message : String(err)})`, true);
+    });
+  if (res.status === 402) throw new AiUnavailable("The AI account is out of credit");
+  if (res.status === 401) throw new AiUnavailable("The AI refused the dashboard's key (HTTP 401)");
+  if (res.status === 408 || res.status === 429 || res.status >= 500) throw new AiHiccup(`The AI could not be reached (HTTP ${res.status})`, true);
   if (!res.ok) throw new Error(`the AI refused this picture (HTTP ${res.status})`);
-  const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const content = json.choices?.[0]?.message?.content ?? "";
+  let json: { choices?: { finish_reason?: string; message?: { content?: string | null } }[] } = {};
+  try {
+    json = JSON.parse(text) as typeof json;
+  } catch {
+    // Read as an empty reply below.
+  }
+  const choice = json.choices?.[0];
+  const content = choice?.message?.content ?? "";
   // The start of an unreadable reply goes into `problem`, so the cause shows.
-  const unreadable = new Error(`the AI's reply could not be read: ${content.slice(0, 160) || "(empty)"}`);
+  const unreadable = new AiHiccup(`the AI's reply could not be read: ${content.slice(0, 160) || `(empty${choice?.finish_reason ? `, ${choice.finish_reason}` : ""})`}`, false);
   const start = content.indexOf("{");
   const end = content.lastIndexOf("}");
   if (start < 0 || end <= start) throw unreadable;
@@ -329,7 +371,7 @@ async function askAboutPicture(picture: Buffer, prompt: string): Promise<Record<
 // ---------------------------------------------------------------------------
 
 /** What one piece's row would be, before or after the AI. */
-async function tagPiece(item: Todo, lane: Lane | undefined, dry: boolean): Promise<Record<string, unknown>> {
+async function tagPiece(item: Todo, lane: Lane | undefined, dry: boolean, deadline: number): Promise<Record<string, unknown>> {
   const row: Record<string, unknown> = {
     content_type: item.content_type,
     content_id: item.content_id,
@@ -391,7 +433,7 @@ async function tagPiece(item: Todo, lane: Lane | undefined, dry: boolean): Promi
   }
 
   try {
-    const ai = readAiReply(await askAboutPicture(picture, promptFor(writerHook, !writerType)));
+    const ai = readAiReply(await askWithRetries(() => askAboutPicture(picture, promptFor(writerHook, !writerType)), deadline));
     row.model = MODEL;
     row.face = ai.face;
     if (ai.face === null) problems.push("the AI did not say whether there is a face");
@@ -440,7 +482,7 @@ export async function runContentTags(limit = DEFAULT_LIMIT, dry = false): Promis
       }
       const item = items[next++];
       try {
-        const row = await tagPiece(item, laneMap.get(item.content_type), dry);
+        const row = await tagPiece(item, laneMap.get(item.content_type), dry, started + TIME_BUDGET_MS);
         if (row.model) report.aiCalls += 1;
         if (row.problem) report.withProblems.push({ content_type: item.content_type, content_id: item.content_id, problem: String(row.problem) });
         if (dry) report.rows!.push(row);

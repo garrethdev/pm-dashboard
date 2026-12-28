@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstMedia, hookFamilyOf, hookTextOf, hookTypeOf, isVideo, parseDuration, promptFor, readAiReply } from "./content-tags";
+import { AiHiccup, AiUnavailable, askWithRetries, firstMedia, hookFamilyOf, hookTextOf, hookTypeOf, isVideo, parseDuration, promptFor, readAiReply } from "./content-tags";
 
 describe("hookTextOf", () => {
   it("reads each lane's own name for the hook words", () => {
@@ -109,5 +109,33 @@ describe("promptFor", () => {
   });
   it("offers 'relatable' for 'when you…' hooks", () => {
     expect(promptFor("When you avoid every photo taken of you.", true)).toContain("relatable:");
+  });
+});
+
+describe("askWithRetries", () => {
+  const later = () => Date.now() + 60_000;
+  const failing = (times: number, err: Error) => {
+    let asked = 0;
+    return { ask: async () => { asked += 1; if (asked <= times) throw err; return "answer"; }, asked: () => asked };
+  };
+  it("asks again after a hiccup, waiting longer each time", async () => {
+    const waits: number[] = [];
+    const f = failing(2, new AiHiccup("busy", true));
+    expect(await askWithRetries(f.ask, later(), async (ms) => void waits.push(ms))).toBe("answer");
+    expect(waits).toEqual([2000, 6000]);
+  });
+  it("stops the run when the service stays down, but only drops the piece when its reply stays unreadable", async () => {
+    const down = failing(9, new AiHiccup("busy", true));
+    await expect(askWithRetries(down.ask, later(), async () => {})).rejects.toBeInstanceOf(AiUnavailable);
+    expect(down.asked()).toBe(4);
+    await expect(askWithRetries(failing(9, new AiHiccup("empty", false)).ask, later(), async () => {})).rejects.not.toBeInstanceOf(AiUnavailable);
+  });
+  it("does not ask again when out of credit, or when time is up", async () => {
+    const broke = failing(9, new AiUnavailable("out of credit"));
+    await expect(askWithRetries(broke.ask, later(), async () => {})).rejects.toThrow("out of credit");
+    expect(broke.asked()).toBe(1);
+    const late = failing(9, new AiHiccup("busy", true));
+    await expect(askWithRetries(late.ask, Date.now(), async () => {})).rejects.toBeInstanceOf(AiUnavailable);
+    expect(late.asked()).toBe(1);
   });
 });
