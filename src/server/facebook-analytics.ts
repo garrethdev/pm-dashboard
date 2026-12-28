@@ -20,8 +20,12 @@
  *
  * The reels list leaves some reels out for good (checked 2026-12-28: 48 of a
  * month's 310 posts, live on Facebook, on no page of the list). Those are read
- * one by one from the link on our own Posted list (postsToLookUp), one credit
- * each.
+ * one by one (postsToLookUp), one credit each. They are found two ways: from
+ * the link on our own Posted list, and from the profile's Videos tab, which
+ * does show them (2026-12-28: 36 of the 38 posts still waiting for a link).
+ * The tab gives no post id, hence the single read. Storing the post is what
+ * gives it its link: the database matches it by caption (autolink_hand_posts),
+ * so nobody has to paste one.
  *
  * Photo posts (carousels and single photos) are in the posts list only, and
  * Facebook shows no view count on them to anyone but the owner, so their row
@@ -243,17 +247,24 @@ export interface StoredPost {
   delivery_id: number | null;
 }
 
+/** One video from the profile's Videos tab. */
+export interface ScVideo {
+  video_id?: string | null;
+  /** Unix seconds. */
+  created_at?: number | null;
+}
+
 export interface Lookup {
   url: string;
-  /** The Posted rows that carry this link; more than one when it was pasted twice. */
+  /** The Posted rows that carry this link; more than one when it was pasted twice, none when only the Videos tab has it. */
   deliveries: Delivery[];
   /** The table has this post and knows which Posted row it is. */
   matched: boolean;
 }
 
 /**
- * Which posts to read one by one: those on our Posted list that this run's
- * reels list (`seen`, video ids) did not have. One the table lacks is read
+ * Which posts to read one by one: those on our Posted list or the Videos tab
+ * that this run's reels list (`seen`, video ids) did not have. One the table lacks is read
  * when it was posted within `days`; one it has is read again only with
  * `refresh` (full runs) and in its first LOOKUP_DAYS, while its views move.
  */
@@ -262,7 +273,12 @@ export function postsToLookUp(
   stored: StoredPost[],
   seen: Set<string>,
   opts: { now: number; days: number; refresh: boolean },
+  videos: ScVideo[] = [],
 ): Lookup[] {
+  const wanted = (have: StoredPost | undefined, at: number) => {
+    const ageDays = (opts.now - at) / 86_400_000;
+    return have ? opts.refresh && ageDays <= LOOKUP_DAYS : ageDays <= opts.days;
+  };
   const byVideo = new Map(stored.filter((s) => s.video_id).map((s) => [s.video_id!, s]));
   const byDelivery = new Map(stored.filter((s) => s.delivery_id !== null).map((s) => [s.delivery_id!, s]));
   const out = new Map<string, Lookup>();
@@ -272,12 +288,18 @@ export function postsToLookUp(
     const have = ref.kind === "video" ? byVideo.get(ref.id) : byDelivery.get(d.id);
     const video = ref.kind === "video" ? ref.id : have?.video_id;
     if (video && seen.has(video)) continue;
-    const ageDays = (opts.now - Date.parse(d.done_at)) / 86_400_000;
-    if (have ? !opts.refresh || ageDays > LOOKUP_DAYS : ageDays > opts.days) continue;
+    if (!wanted(have, Date.parse(d.done_at))) continue;
     const url = video ? `https://www.facebook.com/reel/${video}` : d.post_url!;
     const same = out.get(url);
     if (same) same.deliveries.push(d);
     else out.set(url, { url, deliveries: [d], matched: have?.delivery_id != null });
+  }
+  for (const v of videos) {
+    if (!v.video_id || !v.created_at || seen.has(v.video_id)) continue;
+    const have = byVideo.get(v.video_id);
+    const url = `https://www.facebook.com/reel/${v.video_id}`;
+    if (out.has(url) || !wanted(have, v.created_at * 1000)) continue;
+    out.set(url, { url, deliveries: [], matched: have?.delivery_id != null });
   }
   return [...out.values()];
 }
@@ -396,6 +418,19 @@ async function readPosts(profileUrl: string, credits: Credits, maxPages: number)
     cursor = body.cursor;
   }
   return out;
+}
+
+/**
+ * The newest page of the Videos tab (27, over a week of posts). It only finds
+ * posts the reels list left out, so a failure costs those and not the account.
+ */
+async function readVideos(profileUrl: string, credits: Credits): Promise<ScVideo[]> {
+  try {
+    return (await sc<{ videos?: ScVideo[] }>("profile/videos", { url: profileUrl }, credits)).videos ?? [];
+  } catch (err) {
+    console.warn("[facebook-analytics] Videos tab not read", profileUrl, err instanceof Error ? err.message : err);
+    return [];
+  }
 }
 
 /**
@@ -540,6 +575,7 @@ async function readMissing(
   account: string,
   mine: Delivery[],
   seen: Set<string>,
+  videos: ScVideo[],
   credits: Credits,
   now: string,
   opts: { days: number; refresh: boolean; until: number },
@@ -549,7 +585,7 @@ async function readMissing(
   const stored = (await (
     await db(`fb_post_performance?select=video_id,delivery_id&account=eq.${encodeURIComponent(account)}&posted_at=gte.${since}&limit=1000`)
   ).json()) as StoredPost[];
-  const todo = postsToLookUp(mine, stored, seen, { now: Date.now(), days: opts.days, refresh: opts.refresh }).slice(0, LOOKUPS_PER_ACCOUNT);
+  const todo = postsToLookUp(mine, stored, seen, { now: Date.now(), days: opts.days, refresh: opts.refresh }, videos).slice(0, LOOKUPS_PER_ACCOUNT);
   const one = async (t: Lookup) => {
     report.lookedUp += 1;
     // A post taken down, or one bad answer, is not the run's problem.
@@ -577,7 +613,7 @@ async function readAccount(
   credits: Credits,
   now: string,
   limits: Limits,
-): Promise<{ report: AccountReport; seen: Set<string> }> {
+): Promise<{ report: AccountReport; seen: Set<string>; videos: ScVideo[] }> {
   const report: AccountReport = {
     account: a.username,
     profile: a.geelark_profile,
@@ -591,9 +627,12 @@ async function readAccount(
     unmatchedLinks: [],
   };
   const profileUrl = platformProfileUrl("facebook", a.username);
-  if (!profileUrl) return { report, seen: new Set() };
+  if (!profileUrl) return { report, seen: new Set(), videos: [] };
 
-  const reels = await readReels(profileUrl, credits, limits.reels);
+  const [reels, videos] = await Promise.all([
+    readReels(profileUrl, credits, limits.reels),
+    readVideos(profileUrl, credits),
+  ]);
   const rows = reels.map((r) => reelToRow(a.username, r, now)).filter((r): r is ReelRow => r !== null);
   // The same reel can come back on two pages if one was posted mid-read.
   const byPost = new Map(rows.map((r) => [r.post_id, r]));
@@ -667,7 +706,7 @@ async function readAccount(
     );
     report.matched += 1;
   }
-  return { report, seen };
+  return { report, seen, videos };
 }
 
 /** `lookupDays`: how far back a post the table lacks is still looked up (a catch-up run asks for more than LOOKUP_DAYS). */
@@ -678,14 +717,14 @@ export async function runFacebookIngest(mode: RunMode = modeFor(new Date()), loo
   const credits: Credits = { used: 0, remaining: null };
   const { accounts, deliveries } = await accountsToRead();
   const reports: AccountReport[] = [];
-  const listed: { account: FbAccount; report: AccountReport; seen: Set<string> }[] = [];
+  const listed: { account: FbAccount; report: AccountReport; seen: Set<string>; videos: ScVideo[] }[] = [];
   // One account at a time: a handful of slow calls is fine once a day, and a
   // burst is what starved PostgREST when the TikTok ingest fired 35 at once.
   for (const a of accounts) {
     try {
-      const { report, seen } = await readAccount(a, deliveries, credits, startedAt, limits);
+      const { report, seen, videos } = await readAccount(a, deliveries, credits, startedAt, limits);
       reports.push(report);
-      listed.push({ account: a, report, seen });
+      listed.push({ account: a, report, seen, videos });
     } catch (err) {
       reports.push({
         account: a.username,
@@ -704,9 +743,9 @@ export async function runFacebookIngest(mode: RunMode = modeFor(new Date()), loo
   }
   // After every account's lists, so a slow day costs the extra posts (the next
   // run asks for them again) and never an account's usual numbers.
-  for (const { account, report, seen } of listed) {
+  for (const { account, report, seen, videos } of listed) {
     try {
-      await readMissing(account.username, deliveries.filter((d) => d.account_id === account.id), seen, credits, startedAt, lookups, report);
+      await readMissing(account.username, deliveries.filter((d) => d.account_id === account.id), seen, videos, credits, startedAt, lookups, report);
     } catch (err) {
       report.error = err instanceof Error ? err.message : String(err);
     }
