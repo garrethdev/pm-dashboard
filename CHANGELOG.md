@@ -26,8 +26,8 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 **What changed:** on the Deep pages, the main one and each account's, every number
 marked "(est.)" now has a small "i". Point at it, or tap it on a phone, and it says
-in a sentence or two which app does not show the number and how we work it out from
-the watch graph.
+in a sentence how we get the number from the watch graph. (The first version also
+named the apps that do not show it; Garreth asked for the how only, the same day.)
 
 **How it was checked:** opened on a local copy with the live data: all seven on the
 main Deep page open by mouse and by tap, and none is cut off at the screen's edge.
