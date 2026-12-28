@@ -20,6 +20,31 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — Facebook posts that were missing from the dashboard are back
+
+**Where it came from:** asked in chat, 2026-12-28: why are some Facebook posts
+missing? The service we get Facebook numbers from (ScrapeCreators) gives a list
+of each account's reels, and that list leaves some out, though they are live on
+Facebook.
+
+**What changed:**
+- After the usual daily read, any post on our Posted list from the last 7 days
+  that the list left out is read by its own link. On Sundays, Mondays, Wednesdays
+  and Fridays such posts are read again until they are a week old, so their views
+  keep moving.
+- "Repost number is 4", Instagram's name for its repost button, is no longer
+  shown as a post's caption.
+- A link that opens another account's post is refused. A link pasted on two posts
+  goes to the one nearest its real posting time.
+- This also fills in Instagram: for a post shared to both apps, Instagram shows
+  one combined count, and we can only take Facebook's part off when we have the
+  Facebook post.
+
+**Confirmed live:** a catch-up run on 2026-12-28 went back 35 days, looked up 45
+posts and found all 45, for 61 credits in total. The re-link after it gave 18 more
+Friday readings their post and filled in 6 Instagram view counts. The first
+scheduled run with this in it is still to come. Each look-up costs 1 credit.
+
 ## 2026-12-28 — Facebook readings find their post even when the daily fetch missed it
 
 **Where it came from:** asked in chat, 2026-12-28: why is the Friday reading of
@@ -38,7 +63,7 @@ Facebook posts read on 24 December had no post on the dashboard to go with.
 **What to know:** a trial run on the live data, which changed nothing, would link
 11 more readings and clean up 43 in all. Those 11 will not show on the account
 page until the daily fetch finds the post itself, because that page lists only
-fetched posts. That gap is in `BACKLOG.md`. The robot's half of the fix is in the
+fetched posts (fixed the same day, entry above). The robot's half of the fix is in the
 robot update of the same day.
 
 ## 2026-12-23 — "Phone needs a restart" in the bell now asks for Diagnose a phone first

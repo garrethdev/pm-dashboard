@@ -382,6 +382,8 @@ describe("captionOrNull: Facebook's buttons", () => {
 
   it("drops the app's own name, 'Facebook' (first full run, 2026-11-05), but keeps a caption that mentions it", () => {
     expect(captionOrNull("Facebook")).toBeNull();
+    // Instagram's name for the repost count (24 December).
+    expect(captionOrNull("Repost number is 4")).toBeNull();
     expect(captionOrNull(" facebook ")).toBeNull();
     expect(captionOrNull("Why I left Facebook")).toBe("Why I left Facebook");
   });

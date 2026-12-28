@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modeFor, parseFacebookLink, photoToRow, reelToRow, weekOf } from "./facebook-analytics";
+import { type Delivery, modeFor, nearestDelivery, parseFacebookLink, photoToRow, postsToLookUp, reelToRow, singleToRow, weekOf } from "./facebook-analytics";
 
 describe("parseFacebookLink", () => {
   it("reads a share link as something to follow", () => {
@@ -121,5 +121,53 @@ describe("photoToRow", () => {
     expect(photoToRow("x", reel, now)).toBeNull();
     expect(photoToRow("x", { ...carousel, images: undefined }, now)).toBeNull();
     expect(photoToRow("x", { ...carousel, id: undefined }, now)).toBeNull();
+  });
+});
+
+describe("posts the reels list leaves out (2026-12-28)", () => {
+  const now = Date.parse("2026-12-28T13:45:00Z");
+  const reel = (id: string) => `https://www.facebook.com/reel/${id}`;
+  const posted = (id: number, post_url: string | null, done_at: string): Delivery => ({ id, account_id: "174", post_url, source_id: `C-${id}`, done_at });
+  const single = {
+    post_id: "122144170317466645", url: reel("1217015814316987"), creation_time: "2026-12-23T02:30:19.000Z",
+    view_count: 1680, like_count: 3, comment_count: 0, share_count: 0, description: "i wanted to stand beside my brother", author: { id: "61593999362554" },
+  };
+
+  it("singleToRow keeps the numbers, and refuses another account's post or one that is not a reel", () => {
+    expect(singleToRow("61593999362554", single, "2026-12-28T13:45:00Z")).toMatchObject({
+      post_id: single.post_id, video_id: "1217015814316987", post_url: single.url, views: 1680, likes: 3, shares: 0, total_engagement: 3, format: "video", posted_at: single.creation_time,
+    });
+    expect(singleToRow("61594062960876", single, "x")).toBeNull();
+    expect(singleToRow("61593999362554", { ...single, author: null }, "x")).toBeNull();
+    expect(singleToRow("61593999362554", { ...single, url: "https://www.facebook.com/permalink.php?story_fbid=12&id=1" }, "x")).toBeNull();
+  });
+
+  const list = [
+    posted(1, reel("11"), "2026-12-24T02:30:00Z"),
+    posted(2, reel("22"), "2026-12-24T04:00:00Z"),
+    posted(3, reel("33"), "2026-12-25T04:00:00Z"),
+    posted(4, reel("44"), "2026-12-01T04:00:00Z"),
+    posted(5, null, "2026-12-25T04:00:00Z"),
+    posted(6, "https://www.instagram.com/reel/abc/", "2026-12-25T04:00:00Z"),
+    posted(7, "https://www.facebook.com/share/r/1ABC/", "2026-12-25T04:00:00Z"),
+  ];
+  const stored = [{ video_id: "22", delivery_id: 2 }, { video_id: "33", delivery_id: 3 }];
+  const urls = (opts: { days: number; refresh: boolean }, rows = stored) => postsToLookUp(list, rows, new Set(["22"]), { now, ...opts }).map((t) => t.url);
+
+  it("a light run asks only for new posts the table lacks", () => {
+    expect(urls({ days: 7, refresh: false })).toEqual([reel("11"), "https://www.facebook.com/share/r/1ABC/"]);
+  });
+  it("a full run also reads again a new post the list dropped; a catch-up run goes further back", () => {
+    expect(urls({ days: 7, refresh: true })).toEqual([reel("11"), reel("33"), "https://www.facebook.com/share/r/1ABC/"]);
+    expect(urls({ days: 35, refresh: false })).toContain(reel("44"));
+  });
+  it("a share link already matched counts as had", () => {
+    expect(urls({ days: 7, refresh: false }, [...stored, { video_id: "77", delivery_id: 7 }])).toEqual([reel("11")]);
+  });
+  it("a link pasted on two posts is asked for once, and goes to the one nearest its real time", () => {
+    const twice = [posted(8, reel("88"), "2026-12-21T14:30:04Z"), posted(9, `${reel("88")}/?s=x`, "2026-12-22T21:16:04Z")];
+    const todo = postsToLookUp(twice, [], new Set(), { now, days: 7, refresh: false });
+    expect(todo).toHaveLength(1);
+    expect(nearestDelivery(todo[0].deliveries, single.creation_time)?.id).toBe(9);
   });
 });

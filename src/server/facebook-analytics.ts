@@ -18,6 +18,11 @@
  * read back far enough to cover health's 28-day window; the posts list only
  * for the newest few, and older reels keep the likes they last had.
  *
+ * The reels list leaves some reels out for good (checked 2026-12-28: 48 of a
+ * month's 310 posts, live on Facebook, on no page of the list). Those are read
+ * one by one from the link on our own Posted list (postsToLookUp), one credit
+ * each.
+ *
  * Photo posts (carousels and single photos) are in the posts list only, and
  * Facebook shows no view count on them to anyone but the owner, so their row
  * has likes and comments and views left empty (Czedrick, 2026-10-09: most
@@ -52,6 +57,13 @@ export function modeFor(at: Date): RunMode {
 type Limits = (typeof PAGE_LIMITS)[RunMode];
 /** Posted rows older than this are not worth matching again. */
 const MATCH_LOOKBACK_DAYS = 35;
+/** A post the reels list left out is read by its own link while it is this new. */
+export const LOOKUP_DAYS = 7;
+/** Single-post reads per account per run, at most, and how many at a time. */
+const LOOKUPS_PER_ACCOUNT = 40;
+const LOOKUPS_AT_ONCE = 3;
+/** No new single-post read starts later than this into a run (the route is stopped at 300 s). */
+const LOOKUP_BUDGET_MS = 230_000;
 
 // ---------------------------------------------------------------------------
 // Pure parts (tested in facebook-analytics.test.ts)
@@ -178,6 +190,102 @@ export function reelToRow(account: string, r: ScReel, now: string): ReelRow | nu
     },
     ingested_at: now,
   };
+}
+
+/** One post read by its own link (ScrapeCreators /post). */
+export interface ScSinglePost {
+  post_id?: string;
+  url?: string | null;
+  creation_time?: string | null;
+  description?: string | null;
+  view_count?: number | null;
+  like_count?: number | null;
+  comment_count?: number | null;
+  share_count?: number | null;
+  author?: { id?: string | null } | null;
+}
+
+export interface SingleRow extends ReelRow {
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  total_engagement: number | null;
+}
+
+/**
+ * A reel read by its own link, as a row. Null when it is not a reel, or is
+ * another account's: a link pasted on the wrong post must not put someone
+ * else's numbers on this account.
+ */
+export function singleToRow(account: string, p: ScSinglePost, now: string): SingleRow | null {
+  const ref = parseFacebookLink(p.url);
+  if (ref?.kind !== "video" || p.author?.id !== account) return null;
+  const row = reelToRow(
+    account,
+    { post_id: p.post_id, video_id: ref.id, creation_time: p.creation_time ?? undefined, view_count: p.view_count, description: p.description },
+    now,
+  );
+  if (!row) return null;
+  const likes = p.like_count ?? null;
+  const comments = p.comment_count ?? null;
+  return {
+    ...row,
+    likes,
+    comments,
+    shares: p.share_count ?? null,
+    total_engagement: likes === null && comments === null ? null : (likes ?? 0) + (comments ?? 0),
+  };
+}
+
+/** A post the table already has, as much of it as the look-ups need. */
+export interface StoredPost {
+  video_id: string | null;
+  delivery_id: number | null;
+}
+
+export interface Lookup {
+  url: string;
+  /** The Posted rows that carry this link; more than one when it was pasted twice. */
+  deliveries: Delivery[];
+  /** The table has this post and knows which Posted row it is. */
+  matched: boolean;
+}
+
+/**
+ * Which posts to read one by one: those on our Posted list that this run's
+ * reels list (`seen`, video ids) did not have. One the table lacks is read
+ * when it was posted within `days`; one it has is read again only with
+ * `refresh` (full runs) and in its first LOOKUP_DAYS, while its views move.
+ */
+export function postsToLookUp(
+  deliveries: Delivery[],
+  stored: StoredPost[],
+  seen: Set<string>,
+  opts: { now: number; days: number; refresh: boolean },
+): Lookup[] {
+  const byVideo = new Map(stored.filter((s) => s.video_id).map((s) => [s.video_id!, s]));
+  const byDelivery = new Map(stored.filter((s) => s.delivery_id !== null).map((s) => [s.delivery_id!, s]));
+  const out = new Map<string, Lookup>();
+  for (const d of deliveries) {
+    const ref = parseFacebookLink(d.post_url);
+    if (!d.done_at || (ref?.kind !== "video" && ref?.kind !== "share")) continue;
+    const have = ref.kind === "video" ? byVideo.get(ref.id) : byDelivery.get(d.id);
+    const video = ref.kind === "video" ? ref.id : have?.video_id;
+    if (video && seen.has(video)) continue;
+    const ageDays = (opts.now - Date.parse(d.done_at)) / 86_400_000;
+    if (have ? !opts.refresh || ageDays > LOOKUP_DAYS : ageDays > opts.days) continue;
+    const url = video ? `https://www.facebook.com/reel/${video}` : d.post_url!;
+    const same = out.get(url);
+    if (same) same.deliveries.push(d);
+    else out.set(url, { url, deliveries: [d], matched: have?.delivery_id != null });
+  }
+  return [...out.values()];
+}
+
+/** Of the Posted rows with this link, the one marked done nearest to when it really went up. */
+export function nearestDelivery(deliveries: Delivery[], postedAt: string | null): Delivery | null {
+  const gap = (d: Delivery) => Math.abs(Date.parse(d.done_at ?? "") - Date.parse(postedAt ?? ""));
+  return [...deliveries].sort((a, b) => gap(a) - gap(b))[0] ?? null;
 }
 
 export interface PhotoRow extends ReelRow {
@@ -354,7 +462,7 @@ interface FbAccount {
   posting_paused: boolean | null;
 }
 
-interface Delivery {
+export interface Delivery {
   id: number;
   account_id: string;
   post_url: string | null;
@@ -374,6 +482,9 @@ export interface AccountReport {
   photoPosts: number;
   engagementRead: number;
   matched: number;
+  /** Posts the lists left out, read by their own link: asked for, and got. */
+  lookedUp: number;
+  lookedUpFound: number;
   unmatchedLinks: string[];
   error?: string;
 }
@@ -424,13 +535,49 @@ async function alreadyMatched(deliveryIds: number[]): Promise<Set<number>> {
   return new Set(rows.map((r) => r.delivery_id));
 }
 
+/** Reads the posts the reels list left out, each by its own link, and stores them with their Posted row. */
+async function readMissing(
+  account: string,
+  mine: Delivery[],
+  seen: Set<string>,
+  credits: Credits,
+  now: string,
+  opts: { days: number; refresh: boolean; until: number },
+  report: AccountReport,
+): Promise<void> {
+  const since = new Date(Date.now() - (MATCH_LOOKBACK_DAYS + 5) * 86_400_000).toISOString();
+  const stored = (await (
+    await db(`fb_post_performance?select=video_id,delivery_id&account=eq.${encodeURIComponent(account)}&posted_at=gte.${since}&limit=1000`)
+  ).json()) as StoredPost[];
+  const todo = postsToLookUp(mine, stored, seen, { now: Date.now(), days: opts.days, refresh: opts.refresh }).slice(0, LOOKUPS_PER_ACCOUNT);
+  const one = async (t: Lookup) => {
+    report.lookedUp += 1;
+    // A post taken down, or one bad answer, is not the run's problem.
+    const post = await sc<ScSinglePost>("post", { url: t.url }, credits).catch((err) => {
+      console.warn("[facebook-analytics] single post not read", t.url, err instanceof Error ? err.message : err);
+      return null;
+    });
+    const row = post && singleToRow(account, post, now);
+    if (!row) return;
+    const d = t.matched ? null : nearestDelivery(t.deliveries, row.posted_at);
+    await upsert([{ ...row, ...(d ? { delivery_id: d.id, carousel_id: d.source_id } : {}) }]);
+    report.lookedUpFound += 1;
+    if (d) report.matched += 1;
+    const links = new Set(t.deliveries.map((x) => x.post_url));
+    report.unmatchedLinks = report.unmatchedLinks.filter((link) => !links.has(link));
+  };
+  for (let i = 0; i < todo.length && Date.now() < opts.until; i += LOOKUPS_AT_ONCE) {
+    await Promise.all(todo.slice(i, i + LOOKUPS_AT_ONCE).map(one));
+  }
+}
+
 async function readAccount(
   a: FbAccount,
   deliveries: Delivery[],
   credits: Credits,
   now: string,
   limits: Limits,
-): Promise<AccountReport> {
+): Promise<{ report: AccountReport; seen: Set<string> }> {
   const report: AccountReport = {
     account: a.username,
     profile: a.geelark_profile,
@@ -439,10 +586,12 @@ async function readAccount(
     photoPosts: 0,
     engagementRead: 0,
     matched: 0,
+    lookedUp: 0,
+    lookedUpFound: 0,
     unmatchedLinks: [],
   };
   const profileUrl = platformProfileUrl("facebook", a.username);
-  if (!profileUrl) return report;
+  if (!profileUrl) return { report, seen: new Set() };
 
   const reels = await readReels(profileUrl, credits, limits.reels);
   const rows = reels.map((r) => reelToRow(a.username, r, now)).filter((r): r is ReelRow => r !== null);
@@ -482,6 +631,7 @@ async function readAccount(
 
   // Match what Yurie marked Posted to the reel or photo post it became.
   const mine = deliveries.filter((d) => d.account_id === a.id);
+  const seen = new Set([...byPost.values()].flatMap((r) => (r.video_id ? [r.video_id] : [])));
   const done = await alreadyMatched(mine.map((d) => d.id));
   const all = new Map<string, ReelRow>([...byPost, ...photos]);
   const byVideo = new Map([...byPost.values()].filter((r) => r.video_id).map((r) => [r.video_id!, r]));
@@ -517,20 +667,25 @@ async function readAccount(
     );
     report.matched += 1;
   }
-  return report;
+  return { report, seen };
 }
 
-export async function runFacebookIngest(mode: RunMode = modeFor(new Date())): Promise<RunReport> {
+/** `lookupDays`: how far back a post the table lacks is still looked up (a catch-up run asks for more than LOOKUP_DAYS). */
+export async function runFacebookIngest(mode: RunMode = modeFor(new Date()), lookupDays = LOOKUP_DAYS): Promise<RunReport> {
   const startedAt = new Date().toISOString();
   const limits = PAGE_LIMITS[mode];
+  const lookups = { days: lookupDays, refresh: mode === "full", until: Date.now() + LOOKUP_BUDGET_MS };
   const credits: Credits = { used: 0, remaining: null };
   const { accounts, deliveries } = await accountsToRead();
   const reports: AccountReport[] = [];
+  const listed: { account: FbAccount; report: AccountReport; seen: Set<string> }[] = [];
   // One account at a time: a handful of slow calls is fine once a day, and a
   // burst is what starved PostgREST when the TikTok ingest fired 35 at once.
   for (const a of accounts) {
     try {
-      reports.push(await readAccount(a, deliveries, credits, startedAt, limits));
+      const { report, seen } = await readAccount(a, deliveries, credits, startedAt, limits);
+      reports.push(report);
+      listed.push({ account: a, report, seen });
     } catch (err) {
       reports.push({
         account: a.username,
@@ -540,9 +695,20 @@ export async function runFacebookIngest(mode: RunMode = modeFor(new Date())): Pr
         photoPosts: 0,
         engagementRead: 0,
         matched: 0,
+        lookedUp: 0,
+        lookedUpFound: 0,
         unmatchedLinks: [],
         error: err instanceof Error ? err.message : String(err),
       });
+    }
+  }
+  // After every account's lists, so a slow day costs the extra posts (the next
+  // run asks for them again) and never an account's usual numbers.
+  for (const { account, report, seen } of listed) {
+    try {
+      await readMissing(account.username, deliveries.filter((d) => d.account_id === account.id), seen, credits, startedAt, lookups, report);
+    } catch (err) {
+      report.error = err instanceof Error ? err.message : String(err);
     }
   }
   return { startedAt, mode, accounts: reports, creditsUsed: credits.used, creditsRemaining: credits.remaining };
