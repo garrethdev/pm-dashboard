@@ -20,6 +20,33 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — Empty analytics boxes removed, Instagram follows and Facebook gender shown
+
+**Where it came from:** Garreth, 2026-12-28: remove the boxes we cannot get
+numbers for. Every box was checked against the live numbers first, and he
+approved the list.
+
+**Removed:**
+- **The Carousels table** on an account's Deep page. It showed on one TikTok
+  account only, with every number blank.
+- **The Visits column** in Instagram's All posts list, and **the Profile visits
+  box** on its Overview. Instagram gave this for none of our 394 Reels of the
+  last 30 days.
+- **The Deep button on the main Analytics page.** It was drawn but never joined to
+  real numbers, so it always opened an empty page. The drawing is kept, at
+  `/analytics?deep=demo`.
+
+**Now shown:**
+- **Instagram follows.** Instagram does not pass these on for Reels, but the robot
+  reads them off the post's own screen. The All posts list and the Follows box now
+  use them. The box says how many posts it covers when some were not read, and
+  shows no change against the period before unless every post in both was read.
+- **Women and men on Facebook and TikTok.** The bar was hidden whenever the app
+  added a third group ("Unknown", "Other").
+
+**Checked:** on the live numbers and by the tests. Not looked at in the signed-in
+app.
+
 ## 2026-12-28 — Watch time boxes filled on Facebook and Instagram, marked "est."
 
 **Where it came from:** Garreth, 2026-12-28, on an account's Deep page: why are

@@ -8,7 +8,7 @@ import { DashCard } from "@/components/ui/card";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChartBar } from "@/components/ui/icons";
-import { LOW_EARLY_SKIPS, type AccountDeep, type CarouselRow, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type Watching, type WeekValue } from "@/lib/data/account-deep";
+import { LOW_EARLY_SKIPS, type AccountDeep, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type Watching, type WeekValue } from "@/lib/data/account-deep";
 import { formatEtDate } from "@/lib/data/format";
 import { cn } from "@/lib/utils";
 
@@ -192,24 +192,6 @@ function HookList({ posts }: { posts: HookPost[] }) {
   );
 }
 
-function CarouselsTable({ rows }: { rows: CarouselRow[] }) {
-  const ex = extremes(rows, (r) => r.savesPer100);
-  return (
-    <Table head={["Hook", "Posts", "Reach (median)", "Saves /100", "Shares /100", "Follows /100"]}>
-      {rows.map((r) => (
-        <tr key={r.type} className="border-t border-border">
-          <td className="py-2.5">{r.type}</td>
-          <Td>{nf(r.posts)}</Td>
-          <Td>{num(r.medianReach)}</Td>
-          <Td className={tone(r, ex)}>{num(r.savesPer100, per100)}</Td>
-          <Td>{num(r.sharesPer100, per100)}</Td>
-          <Td>{num(r.followsPer100, per100)}</Td>
-        </tr>
-      ))}
-    </Table>
-  );
-}
-
 // --- Instagram's posts (Garreth, 2026-11-20) -----------------------------------------
 
 function postType(format: string | null): string {
@@ -356,11 +338,6 @@ export function AccountDeepView({ deep, aside }: { deep: AccountDeep | null; asi
             <HookList posts={deep.worst} />
           </DashCard>
         </div>
-        {deep.carousels.length > 0 && (
-          <DashCard sunken title="Carousels">
-            <CarouselsTable rows={deep.carousels} />
-          </DashCard>
-        )}
       </section>
     </div>
   );

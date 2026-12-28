@@ -159,6 +159,8 @@ export function withReading(row: AccountPostRow, r: RawReading | undefined): Acc
     fullPct: num(r.watched_full_pct),
     totalWatchSec: num(r.total_watch_s),
     newFollowers: num(r.new_followers),
+    // Instagram's API gives follows on carousels and photos only; a Reel's come from its own screen.
+    follows: row.follows ?? num(r.new_followers),
     topSourceName: top ? top[0] : null,
     topSourcePct: top ? top[1] : null,
     fbViews: num(r.views_facebook),
@@ -195,7 +197,7 @@ async function fetchAccountPosts(account: string, platform: AnalyticsPlatform): 
 /** Same tags as the Analytics tab, so Refresh expires both together. */
 export function getAccountPosts(account: string, platform: AnalyticsPlatform): Promise<Cached<AccountPostRow[]>> {
   return cachedFetcher(
-    `account-posts-v2:${account}:${platform}`,
+    `account-posts-v3:${account}:${platform}`,
     TTL.supabase,
     () => fetchAccountPosts(account, platform),
     { tags: [ACCOUNT_ANALYTICS_TAG, accountAnalyticsTag(account)] },

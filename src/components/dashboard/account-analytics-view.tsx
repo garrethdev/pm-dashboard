@@ -169,21 +169,16 @@ export function AccountAnalyticsView({
                 delta={data.deltas.reach}
                 spark={present(data.series.map((p) => p.reach))}
               />
-              {/* Carousels and photos only; "—" when the range has none. */}
-              <MetricTile
-                id="follows"
-                label="Follows"
-                value={s.follows === null ? "—" : nf(s.follows)}
-                delta={data.deltas.follows}
-                spark={present(data.series.map((p) => p.follows))}
-              />
-              <MetricTile
-                id="visits"
-                label="Profile visits"
-                value={s.profileVisits === null ? "—" : nf(s.profileVisits)}
-                delta={data.deltas.profileVisits}
-                spark={present(data.series.map((p) => p.profileVisits))}
-              />
+              {/* A Reel's come from the robot's reading, so the box says how many posts it covers. */}
+              <div className="col-span-2 grid">
+                <MetricTile
+                  id="follows"
+                  label={s.follows !== null && s.followsPosts < s.posts ? `Follows (${nf(s.followsPosts)} of ${nf(s.posts)} posts read)` : "Follows"}
+                  value={s.follows === null ? "—" : nf(s.follows)}
+                  delta={data.deltas.follows}
+                  spark={present(data.series.map((p) => p.follows))}
+                />
+              </div>
             </>
           )}
         </div>

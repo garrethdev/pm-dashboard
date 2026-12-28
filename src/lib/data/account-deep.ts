@@ -78,15 +78,6 @@ export interface HookPost {
   hookRate: number | null;
 }
 
-export interface CarouselRow {
-  type: string;
-  posts: number;
-  medianReach: number | null;
-  savesPer100: number | null;
-  sharesPer100: number | null;
-  followsPer100: number | null;
-}
-
 /** A point on the account's average retention curve: % still watching at second s. */
 export interface CurvePoint {
   s: number;
@@ -180,8 +171,6 @@ export interface AccountDeep {
   hooks: HookTypeRow[];
   best: HookPost[];
   worst: HookPost[];
-  /** Carousels and photos only; empty on an account that posts none. */
-  carousels: CarouselRow[];
   /** Instagram accounts only: each post of the last 3 months that has a reach, best early skips first; the card filters by range. Empty elsewhere. */
   instagramPosts: InstagramPostRow[];
 }
@@ -263,12 +252,6 @@ export const SAMPLE_DEEP: AccountDeep = {
     { postUrl: "https://www.instagram.com/p/sample4/", hookText: "Hear me out, I'm going to lose this weight", type: "talking to the weight", postedAt: "2026-10-18T19:05:00Z", views: 53, hookRate: 31 },
     { postUrl: "https://www.instagram.com/p/sample5/", hookText: "When you avoid every photo taken of you", type: "relatable", postedAt: "2026-10-11T16:30:00Z", views: 41, hookRate: 34 },
     { postUrl: "https://www.instagram.com/p/sample6/", hookText: "I said it out loud this time", type: "declaration", postedAt: "2026-10-04T15:55:00Z", views: 67, hookRate: 38 },
-  ],
-  carousels: [
-    { type: "question", posts: 5, medianReach: 92, savesPer100: 4.3, sharesPer100: 1.1, followsPer100: 2.2 },
-    { type: "surprising fact", posts: 4, medianReach: 140, savesPer100: 6.4, sharesPer100: 2.1, followsPer100: 2.9 },
-    { type: "declaration", posts: 4, medianReach: 61, savesPer100: 1.6, sharesPer100: 0.0, followsPer100: 0.8 },
-    { type: "talking to the weight", posts: 3, medianReach: 18, savesPer100: 0.0, sharesPer100: null, followsPer100: null },
   ],
   instagramPosts: [
     { postUrl: "https://www.instagram.com/p/sample1/", postedAt: "2026-10-18T19:05:00Z", text: "Nobody told me the 3pm crash was a sleep problem", format: "video", views: 341, earlySkips: 14.2, reach: 298, likesPer100: 6.4, sharesPer100: 1.3, low: true },

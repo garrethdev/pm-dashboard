@@ -104,13 +104,24 @@ export const AUDIENCE_GAP_TEXT: Record<AudienceGapReason, string> = {
   small_posts: "Posts too small to show an audience",
 };
 
+/**
+ * Women against men. Facebook adds "Unknown" and TikTok "Other" as a third
+ * group, which used to hide the bar altogether; they are left out of it, and
+ * the percentages stay the app's own.
+ */
+export function womenAndMen(gender: NamedPct[]): [NamedPct, NamedPct] | null {
+  const two = gender.filter((g) => /^(women|men|female|male)$/i.test(g.name));
+  return two.length === 2 ? [two[0]!, two[1]!] : null;
+}
+
 export function AudienceSection({ a }: { a: Audience }) {
   const followers = a.followersPct === null ? null : { name: "Followers", pct: a.followersPct };
+  const gender = womenAndMen(a.gender);
   return (
     <div className="flex flex-col gap-5">
       {followers && <SplitBar left={followers} right={{ name: "Non-followers", pct: Math.round((100 - followers.pct) * 10) / 10 }} />}
       {a.newViewersPct !== null && <SplitBar left={{ name: "New viewers", pct: a.newViewersPct }} right={{ name: "Returning", pct: Math.round((100 - a.newViewersPct) * 10) / 10 }} />}
-      {a.gender.length === 2 && <SplitBar left={a.gender[0]!} right={a.gender[1]!} />}
+      {gender && <SplitBar left={gender[0]} right={gender[1]} />}
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <span className="text-xs text-text-muted">Age</span>

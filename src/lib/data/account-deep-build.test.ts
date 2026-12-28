@@ -113,12 +113,11 @@ describe("buildDeep", () => {
     expect(estimateFromCurve([{ s: 0, pct: 100 }, { s: 2, pct: 100 }])).toEqual({ avgWatchS: 2, watchedFullPct: 100, dropOffS: null });
     expect(estimateFromCurve([{ s: 0, pct: 100 }, { s: 8.6, pct: 30 }, { s: 17, pct: 10 }])).toMatchObject({ watchedFullPct: 10, dropOffS: null });
   });
-  it("ranks the best and worst hooks and judges carousels per 100 reached", () => {
+  it("ranks the best and worst hooks, and averages the sources and the audience", () => {
     const deep = buildDeep(posts, tags, readings, "instagram");
     expect(deep.best[0]!.hookText).toBe("words of A");
     // C has 30 views, under the floor: only A and B are ranked.
     expect(deep.worst[0]!.hookText).toBe("words of B");
-    expect(deep.carousels).toEqual([{ type: "declaration", posts: 1, medianReach: 20, savesPer100: 10, sharesPer100: 5, followsPer100: null }]);
     expect(deep.sources).toEqual({ readPosts: 2, items: [{ name: "Reels tab", pct: 60 }, { name: "Explore", pct: 15 }, { name: "Feed", pct: 25 }].sort((a, b) => b.pct - a.pct) });
     expect(deep.audience?.gender).toEqual([{ name: "Women", pct: 60 }, { name: "Men", pct: 40 }]);
     expect(deep.forYou).toBeNull();
@@ -130,7 +129,7 @@ describe("buildDeep", () => {
   });
   it("gives nulls and empty lists, never zeros, for an account with nothing", () => {
     const deep = buildDeep([P("z")], [], [], "tiktok");
-    expect(deep).toMatchObject({ taggedPosts: 0, readPosts: 0, watching: null, sources: null, audience: null, forYou: null, hooks: [], best: [], worst: [], carousels: [] });
+    expect(deep).toMatchObject({ taggedPosts: 0, readPosts: 0, watching: null, sources: null, audience: null, forYou: null, hooks: [], best: [], worst: [] });
   });
   it("counts TikTok's For You verdicts from the readings", () => {
     const deep = buildDeep([P("t1", { views: 10 }), P("t2", { views: 50 })], [], [R("t1", { fypRestricted: true }), R("t2", { fypRestricted: false })], "tiktok");

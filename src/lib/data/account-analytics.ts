@@ -84,9 +84,12 @@ export interface AccountAnalytics {
     skipRate: number | null;
     /** People reached, summed over posts. Null off Instagram. */
     reach: number | null;
-    /** Follows and profile visits won by posts, summed. Instagram carousels and
-     *  photos only, so null on an account whose posts in range are all Reels. */
+    /** Follows won by posts, summed over the `followsPosts` posts that have
+     *  them: Instagram's API gives them on carousels and photos, the robot's
+     *  screen reading on Reels. */
     follows: number | null;
+    followsPosts: number;
+    /** Instagram carousels and photos only; not shown since 2026-12-28. */
     profileVisits: number | null;
   };
   /** % change vs the equally-long window before this range; null for All time. */
@@ -150,6 +153,16 @@ function sumGiven(rows: RawRow[], key: "reach" | "follows" | "profile_visits"): 
   return has.length ? has.reduce((a, r) => a + n(r[key]), 0) : null;
 }
 
+/**
+ * A Reel's follows, which Instagram's API never gives, from the newest screen
+ * reading of the post (Garreth, 2026-12-28). `readings` newest first.
+ */
+export function withReadFollows<R extends { post_url: string; follows?: number | null }>(rows: R[], readings: { post_url: string | null; new_followers: number | null }[]): R[] {
+  const byUrl = new Map<string, number>();
+  for (const r of readings) if (r.post_url && r.new_followers !== null && !byUrl.has(r.post_url)) byUrl.set(r.post_url, r.new_followers);
+  return rows.map((r) => ((r.follows ?? null) === null && byUrl.has(r.post_url) ? { ...r, follows: byUrl.get(r.post_url)! } : r));
+}
+
 /** Reach summed over the posts that have it; null when none does. */
 export function totalReach(rows: RawRow[]): number | null {
   return sumGiven(rows, "reach");
@@ -207,10 +220,20 @@ async function rowsFor(account: string, platform: AnalyticsPlatform, sinceIso: s
     "post_id,post_url,posted_at,caption_snippet,views,likes,comments,total_engagement,ingested_at" +
     (platform === "instagram" ? ",reach,skip_rate,follows,profile_visits" : "");
   const since = sinceIso ? `&posted_at=gte.${sinceIso}` : "";
-  return sbRestAll<RawRow>(
-    `${table}?select=${cols}&account=eq.${encodeURIComponent(account)}${since}` +
-      "&order=posted_at.desc,post_id.desc",
-  );
+  const [rows, readings] = await Promise.all([
+    sbRestAll<RawRow>(
+      `${table}?select=${cols}&account=eq.${encodeURIComponent(account)}${since}` +
+        "&order=posted_at.desc,post_id.desc",
+    ),
+    // Without the readings the page still shows everything else.
+    platform === "instagram"
+      ? sbRestAll<{ post_url: string | null; new_followers: number | null }>(
+          `post_screen_readings?select=post_url,new_followers&account=eq.${encodeURIComponent(account)}&platform=eq.instagram` +
+            "&post_url=not.is.null&new_followers=not.is.null&order=read_at.desc,id.desc",
+        ).catch(() => [])
+      : [],
+  ]);
+  return withReadFollows(rows, readings);
 }
 
 function summarise(rows: RawRow[]) {
@@ -231,6 +254,7 @@ function summarise(rows: RawRow[]) {
     skipRate: weightedSkipRate(rows),
     reach: totalReach(rows),
     follows: sumGiven(rows, "follows"),
+    followsPosts: rows.filter((r) => maybe(r.follows) !== null).length,
     profileVisits: sumGiven(rows, "profile_visits"),
   };
 }
@@ -267,7 +291,7 @@ async function fetchAccountAnalytics(
     rangeDays: days,
     bucket,
     lastIngest: null,
-    summary: { posts: 0, views: 0, avgViews: 0, engagement: 0, engagementRate: 0, skipRate: null, reach: null, follows: null, profileVisits: null },
+    summary: { posts: 0, views: 0, avgViews: 0, engagement: 0, engagementRate: 0, skipRate: null, reach: null, follows: null, followsPosts: 0, profileVisits: null },
     deltas: {
       posts: null,
       views: null,
@@ -374,7 +398,10 @@ async function fetchAccountAnalytics(
           : null,
       reach: days && summary.reach !== null && before.reach !== null ? delta(summary.reach, before.reach) : null,
       follows:
-        days && summary.follows !== null && before.follows !== null ? delta(summary.follows, before.follows) : null,
+        // Only when every post on both sides has them: else it compares how many were read.
+        days && summary.follows !== null && before.follows !== null && summary.followsPosts === summary.posts && before.followsPosts === before.posts
+          ? delta(summary.follows, before.follows)
+          : null,
       profileVisits:
         days && summary.profileVisits !== null && before.profileVisits !== null
           ? delta(summary.profileVisits, before.profileVisits)
@@ -411,8 +438,9 @@ export function getAccountAnalytics(
   // v4 (2026-10-09, DA-01/02): the payload gained skipRate, reach, follows and
   // profileVisits; an older entry lacks them and would render "undefined%".
   // (v3 was the same day's first cut, before the follows/visits tiles.)
+  // v5 (2026-12-28): followsPosts, and a Reel's follows from its reading.
   return cachedFetcher(
-    `account-analytics-v4:${account ?? "none"}:${platform}:${range}`,
+    `account-analytics-v5:${account ?? "none"}:${platform}:${range}`,
     TTL.supabase,
     () => fetchAccountAnalytics(account, platform, days),
     // Two tags, two jobs. The per-handle one lets a write about one account
