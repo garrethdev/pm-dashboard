@@ -327,7 +327,7 @@ export function MetricTile({
   id,
   lowerIsBetter = false,
 }: {
-  label: string;
+  label: React.ReactNode;
   value: string;
   spark: number[];
   delta: number | null;

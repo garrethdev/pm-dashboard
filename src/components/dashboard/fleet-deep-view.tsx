@@ -1,7 +1,7 @@
 "use client";
 
-import { RetentionCard, WatchingTiles, est } from "@/components/dashboard/account-deep-view";
-import { AudienceSection, Bars, Table, Td, basis, extremes, nf, num, pct, secs, tone } from "@/components/dashboard/deep-bits";
+import { RetentionCard, WatchingTiles } from "@/components/dashboard/account-deep-view";
+import { AudienceSection, Bars, Est, Table, Td, basis, extremes, nf, num, pct, secs, tone } from "@/components/dashboard/deep-bits";
 import { DashCard } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChartBar } from "@/components/ui/icons";
@@ -32,10 +32,10 @@ function WatchingByType({ rows, estimated }: { rows: FleetWatchingRow[]; estimat
         "Content type",
         ...(characters ? ["Character"] : []),
         "Posts read",
-        est("Avg. watch", estimated.avgWatchSec),
+        <Est key="watch" label="Avg. watch" estimated={estimated.avgWatchSec} how="avgWatch" />,
         "Held past 3s",
-        est("Watched to end", estimated.watchedFullPct),
-        est("Most stop at", estimated.dropOffSec),
+        <Est key="full" label="Watched to end" estimated={estimated.watchedFullPct} how="watchedFull" />,
+        <Est key="drop" label="Most stop at" estimated={estimated.dropOffSec} how="dropOff" />,
       ]}
     >
       {rows.map((r) => (

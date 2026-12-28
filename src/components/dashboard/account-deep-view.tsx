@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { MetricTile } from "@/components/dashboard/account-analytics-view";
-import { AUDIENCE_GAP_TEXT, AudienceSection, Bars, audienceBasis, Table, Td, basis, extremes, nf, num, pct, per100, secs, tone } from "@/components/dashboard/deep-bits";
+import { AUDIENCE_GAP_TEXT, AudienceSection, Bars, Est, audienceBasis, Table, Td, basis, extremes, howEstimated, nf, num, pct, per100, secs, tone } from "@/components/dashboard/deep-bits";
 import { DashCard } from "@/components/ui/card";
 import { FilterPills } from "@/components/ui/filter-pills";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ChartBar } from "@/components/ui/icons";
+import { InfoTip } from "@/components/ui/info-tip";
 import { LOW_EARLY_SKIPS, type AccountDeep, type CurvePoint, type Estimated, type ForYou, type HookPost, type HookTypeRow, type InstagramPostRow, type Watching, type WeekValue } from "@/lib/data/account-deep";
 import { formatEtDate } from "@/lib/data/format";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,22 @@ export function trend(weekly: WeekValue[]): { spark: number[]; delta: number | n
   const last = have[have.length - 1] as number;
   const prev = have[have.length - 2] as number;
   return { spark: have, delta: prev === 0 ? null : Math.round(((last - prev) / prev) * 100) };
+}
+
+/** "most stop" beside the drop-off line: left of it, or right when the line stands too near the axis. */
+function DropLabel({ estimated, viewBox }: { estimated: boolean; viewBox?: { x?: number; y?: number; height?: number } }) {
+  const x = viewBox?.x ?? 0;
+  const y = (viewBox?.y ?? 0) + (viewBox?.height ?? 0) - 11;
+  const icon = estimated ? 16 : 0;
+  const right = x < (estimated ? 165 : 115);
+  return (
+    <g>
+      <text x={right ? x + 5 : x - 5 - icon} y={y} textAnchor={right ? "start" : "end"} fill="var(--text-muted)" fontSize={11}>
+        {estimated ? "most stop (est.)" : "most stop"}
+      </text>
+      {estimated && <InfoTip text={howEstimated("dropOff")} svg={{ x: right ? x + 87 : x - 5 - 12, y: y - 10 }} />}
+    </g>
+  );
 }
 
 /** The retention curve card: % still watching against seconds, the drop-off second marked. */
@@ -82,7 +99,7 @@ export function RetentionCard({ title, curve, dropOffSec, dropOffEst = false, re
                 }}
               />
               {dropOffSec !== null && (
-                <ReferenceLine x={dropOffSec} stroke="var(--danger)" strokeDasharray="3 3" label={{ value: est("most stop", dropOffEst), position: "insideBottomRight", fill: "var(--text-muted)", fontSize: 11, dy: -6 }} />
+                <ReferenceLine x={dropOffSec} stroke="var(--danger)" strokeDasharray="3 3" label={<DropLabel estimated={dropOffEst} />} />
               )}
               <Area type="monotone" dataKey="pct" stroke="var(--accent)" strokeWidth={2} fill={`url(#${gradientId})`} />
             </AreaChart>
@@ -93,9 +110,6 @@ export function RetentionCard({ title, curve, dropOffSec, dropOffEst = false, re
   );
 }
 
-/** A number worked out from the retention graph, not printed by the app, says so. */
-export const est = (label: string, estimated: boolean | undefined) => (estimated ? `${label} (est.)` : label);
-
 /** The four watching tiles, as the Overview draws its own. */
 export function WatchingTiles({ w, idPrefix, estimated }: { w: Pick<Watching, "avgWatchSec" | "watchedFullPct" | "heldPct" | "dropOffSec" | "weekly">; idPrefix: string; estimated?: Estimated }) {
   const watch = trend(w.weekly.avgWatchSec);
@@ -104,10 +118,10 @@ export function WatchingTiles({ w, idPrefix, estimated }: { w: Pick<Watching, "a
   const drop = trend(w.weekly.dropOffSec);
   return (
     <div className="grid min-w-0 grid-cols-2 gap-3 xl:col-span-2">
-      <MetricTile id={`${idPrefix}-watch`} label={est("Avg. watch time", estimated?.avgWatchSec)} value={w.avgWatchSec === null ? "—" : `${w.avgWatchSec}s`} delta={watch.delta} spark={watch.spark} />
-      <MetricTile id={`${idPrefix}-full`} label={est("Watched to the end", estimated?.watchedFullPct)} value={w.watchedFullPct === null ? "—" : `${w.watchedFullPct}%`} delta={full.delta} spark={full.spark} />
+      <MetricTile id={`${idPrefix}-watch`} label={<Est label="Avg. watch time" estimated={estimated?.avgWatchSec} how="avgWatch" />} value={w.avgWatchSec === null ? "—" : `${w.avgWatchSec}s`} delta={watch.delta} spark={watch.spark} />
+      <MetricTile id={`${idPrefix}-full`} label={<Est label="Watched to the end" estimated={estimated?.watchedFullPct} how="watchedFull" />} value={w.watchedFullPct === null ? "—" : `${w.watchedFullPct}%`} delta={full.delta} spark={full.spark} />
       <MetricTile id={`${idPrefix}-held`} label="Held past 3s" value={w.heldPct === null ? "—" : `${w.heldPct}%`} delta={held.delta} spark={held.spark} />
-      <MetricTile id={`${idPrefix}-drop`} label={est("Most stop at", estimated?.dropOffSec)} value={w.dropOffSec === null ? "—" : `${w.dropOffSec}s`} delta={drop.delta} spark={drop.spark} />
+      <MetricTile id={`${idPrefix}-drop`} label={<Est label="Most stop at" estimated={estimated?.dropOffSec} how="dropOff" />} value={w.dropOffSec === null ? "—" : `${w.dropOffSec}s`} delta={drop.delta} spark={drop.spark} />
     </div>
   );
 }
@@ -155,7 +169,7 @@ function ForYouSection({ f }: { f: ForYou }) {
 function HooksTable({ rows, estimated }: { rows: HookTypeRow[]; estimated: Estimated }) {
   const ex = extremes(rows, (r) => r.hookRate);
   return (
-    <Table head={["Hook", "Posts", "Median views", "Held past 3s", est("Most stop at", estimated.dropOffSec), "Follows /100 reached"]}>
+    <Table head={["Hook", "Posts", "Median views", "Held past 3s", <Est key="drop" label="Most stop at" estimated={estimated.dropOffSec} how="dropOff" />, "Follows /100 reached"]}>
       {rows.map((r) => (
         <tr key={r.type} className="border-t border-border">
           <td className="py-2.5">{r.type}</td>

@@ -6,6 +6,7 @@ import {
   ArrowLineUp as PhArrowLineUp,
   Cursor as PhCursor,
   Image as PhImage,
+  Info as PhInfo,
   TextAlignCenter as PhTextAlignCenter,
   TextAlignLeft as PhTextAlignLeft,
   TextAlignRight as PhTextAlignRight,
@@ -154,6 +155,7 @@ export const CalendarClock = icon(PhCalendarDot, "CalendarClock");
 export const CalendarDays = icon(PhCalendarDots, "CalendarDays");
 export const CalendarRange = icon(PhCalendarBlank, "CalendarRange");
 export const Check = icon(PhCheck, "Check");
+export const Info = icon(PhInfo, "Info");
 export const CheckCircle2 = icon(PhCheckCircle, "CheckCircle2");
 export const ChevronDown = icon(PhCaretDown, "ChevronDown", "bold");
 export const ChevronLeft = icon(PhCaretLeft, "ChevronLeft", "bold");
