@@ -33,7 +33,7 @@ export const RESOURCES: Resource[] = [
   },
   {
     title: "Carousel Render Blueprint",
-    summary: "Font, sizes, placement and date and weight labels every jealousy carousel renders to.",
+    summary: "The slide size every carousel renders to, plus the font, text placement, photos and weight labels for each lane.",
     url: "https://claude.ai/artifact/9CN9pvUkGhyQaiPBzNy5bb",
   },
   {
@@ -43,7 +43,7 @@ export const RESOURCES: Resource[] = [
   },
   {
     title: "Story Research Agent and Writer Architecture",
-    summary: "How real stories become Character 6 carousels: the story agent, lane matching, the six writers and renderers, the big writer changes, the writer rules and captions.",
+    summary: "How real stories become Character 6 posts: finding, judging and labelling stories, which formats track the story they used, the writers and renderers, the writer rules and captions.",
     url: "https://claude.ai/artifact/SrXti77NWD4Tp11PY9Neng",
   },
   {
