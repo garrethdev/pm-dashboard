@@ -1,6 +1,7 @@
 "use client";
 
 import type { Audience, AudienceGapReason, NamedPct } from "@/lib/data/account-deep";
+import { InfoTip } from "@/components/ui/info-tip";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,14 +20,36 @@ export const secs = (v: number) => `${v}s`;
 /** "11 posts read", the footing of every reading-based card. */
 export const basis = (n: number) => `${nf(n)} ${n === 1 ? "post" : "posts"} read`;
 
-export function Table({ head, children }: { head: string[]; children: React.ReactNode }) {
+/** What each estimated number is and how it is worked out, in the words the "i" beside it shows (Garreth, 2026-12-28). */
+const HOW_ESTIMATED = {
+  avgWatch: "Facebook does not show this, so for its posts we work it out from the watch graph. It runs a little low, because replays are not counted.",
+  watchedFull: "Instagram and Facebook do not show this, so for their posts we use the end of the watch graph: the share of people still watching at the last second.",
+  dropOff: "Instagram and Facebook do not show this, so for their posts we use the second where the watch graph falls the most.",
+};
+export type EstimatedNumber = keyof typeof HOW_ESTIMATED;
+export const howEstimated = (n: EstimatedNumber) => HOW_ESTIMATED[n];
+
+/** A label; when its number is worked out rather than shown by the app, it says "(est.)" with an "i" that explains how. */
+export function Est({ label, estimated, how }: { label: string; estimated: boolean | undefined; how: EstimatedNumber }) {
+  if (!estimated) return label;
+  return (
+    <>
+      {label}{" "}
+      <span className="whitespace-nowrap">
+        (est.) <InfoTip text={howEstimated(how)} />
+      </span>
+    </>
+  );
+}
+
+export function Table({ head, children }: { head: React.ReactNode[]; children: React.ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm [&_td]:pr-2 [&_th]:pr-2 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0">
         <thead>
           <tr className="text-left text-xs text-text-muted">
             {head.map((h, i) => (
-              <th key={h} className={cn("pb-2 font-medium whitespace-nowrap", i > 0 && "text-right")}>
+              <th key={i} className={cn("pb-2 font-medium whitespace-nowrap", i > 0 && "text-right")}>
                 {h}
               </th>
             ))}

@@ -20,6 +20,20 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — An "i" beside every "(est.)" says how the number was worked out
+
+**Where it came from:** Garreth, 2026-12-28.
+
+**What changed:** on the Deep pages, the main one and each account's, every number
+marked "(est.)" now has a small "i". Point at it, or tap it on a phone, and it says
+in a sentence or two which app does not show the number and how we work it out from
+the watch graph.
+
+**How it was checked:** opened on a local copy with the live data: all seven on the
+main Deep page open by mouse and by tap, and none is cut off at the screen's edge.
+
+---
+
 ## 2026-12-28 — The weekly hook labelling no longer gives up after one hiccup
 
 **Where it came from:** found while building the Deep page: the Friday job that
