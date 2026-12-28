@@ -958,7 +958,7 @@ export async function facebookTwin(igHandle: string, contentId: string | null | 
  * screen inside Facebook's own code; 24 December: "More options"). A Facebook post's caption is its
  * Instagram twin's, which the matched post carries.
  */
-const NOT_A_CAPTION = /^(more options|open get more bottomsheet menu|see post|see more|more|compare post insights|fb[a-z]*view|facebook)$/i;
+const NOT_A_CAPTION = /^(more options|open get more bottomsheet menu|see post|see more|more|compare post insights|fb[a-z]*view|facebook|(repost|like|comment|share|send|save) number is\b.*)$/i;
 export function captionOrNull(caption: string | null | undefined): string | null {
   const c = caption?.trim();
   return c && !NOT_A_CAPTION.test(c) ? c : null;
