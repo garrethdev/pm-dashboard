@@ -20,6 +20,30 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-28 — Watch time boxes filled on Facebook and Instagram, marked "est."
+
+**Where it came from:** Garreth, 2026-12-28, on an account's Deep page: why are
+these boxes empty? Facebook prints none of these numbers on a post's own page,
+and Instagram prints only the average watch time. Both show a graph of how many
+people are still watching, which the robot already reads.
+
+**What changed:**
+- **Watched to the end** and **Most stop at** are now worked out from that graph
+  on Facebook and Instagram, and **Avg. watch time** on Facebook. Each says
+  "(est.)", also in the hook table and on the graph.
+- Posts already read are filled in too. TikTok is unchanged: it prints its own.
+- "Most stop at" stays blank for a post whose graph points are too far apart to
+  tell, mostly videos longer than about 17 seconds.
+
+**How good they are:** checked on posts where the app prints the number as well.
+Watched to the end is about 2 points off. The second most people stop at was
+right on 6 of 7 TikTok posts; the seventh is the kind now left blank. The average
+watch time runs low, about a quarter on TikTok, because a graph does not count
+replays. Facebook prints nothing to check against.
+
+**Checked:** on the live numbers, all 8 Facebook and Instagram accounts with
+readings now fill all four boxes.
+
 ## 2026-12-28 — Facebook posts that were missing from the dashboard are back
 
 **Where it came from:** asked in chat, 2026-12-28: why are some Facebook posts
