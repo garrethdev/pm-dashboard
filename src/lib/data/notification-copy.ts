@@ -72,6 +72,8 @@ const CATEGORY: Record<string, string> = {
   robot_update: "Robot",
   phone_restart: "Robot",
   robot_ai_credit: "Robot",
+  comments_to_approve: "Comment Strategy",
+  comments_not_written: "Comment Strategy",
 };
 
 export function categoryLabel(type: string): string {

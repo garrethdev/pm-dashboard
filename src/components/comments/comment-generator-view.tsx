@@ -100,7 +100,16 @@ export function CommentGeneratorView({ sets }: { sets: PastSet[] }) {
                       <StatusChip set={s} />
                     </td>
                     <td className="py-3 text-right">
-                      {(s.status === "drafted" || s.status === "approved") && s.orderStatus === null && s.commentCount > 0 && (
+                      {s.status === "drafted" && s.batchId && s.commentCount > 0 && (
+                        <Link
+                          href={`/comment-generator/batch/${s.batchId}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium transition-colors hover:border-accent hover:text-accent"
+                        >
+                          Review
+                        </Link>
+                      )}
+                      {s.status === "approved" && s.orderStatus === null && s.commentCount > 0 && (
                         <button
                           type="button"
                           onClick={(e) => {

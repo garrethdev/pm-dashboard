@@ -12,6 +12,8 @@
  *     A failed read is tried again next tick, and after 30 minutes the post
  *     shows as missed.
  *  3. A day and a week later: the same post is read again, picked or not.
+ *     Posts under 3 days old are also read every 3 hours, so Winning now
+ *     shows today's views.
  *  4. Group 2: picked posts get their comment set, and it is bought once
  *     Yurie approved it on her To-do (comment-strategy-buying.ts).
  *
@@ -29,6 +31,8 @@ const GRAPH = "https://graph.instagram.com/v23.0";
 const LOOK_BACK_HOURS = 6;
 const NEWEST_POSTS = 5;
 const PARALLEL = 4;
+/** About 100 posts are under 3 days old; 24 every 10 minutes reads each well within its 3 hours. */
+const REFRESH_PER_TICK = 24;
 
 type Fetch = typeof fetch;
 
@@ -50,6 +54,8 @@ export interface TickReport {
   added: number;
   firstHour: { account: string; mediaId: string; result: string; views: number | null }[];
   followUps: { account: string; mediaId: string; kind: "day1" | "week1"; views: number | null; error?: string }[];
+  /** Posts under 3 days old whose views were read again for Winning now. */
+  refreshed: number;
   /** Group 2: sets asked for and bought (comment-strategy-buying.ts). */
   buying?: BuyingReport;
   /** CS-10: made comment reply videos given to their account this tick, or why that failed. */
@@ -159,7 +165,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 
 /** One tick. `dry` reads Instagram and the database and writes nothing. */
 export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?: boolean; f?: Fetch } = {}): Promise<TickReport> {
-  const report: TickReport = { dry, off: false, accounts: 0, accountErrors: [], found: 0, added: 0, firstHour: [], followUps: [] };
+  const report: TickReport = { dry, off: false, accounts: 0, accountErrors: [], found: 0, added: 0, firstHour: [], followUps: [], refreshed: 0 };
   const [settings] = await sbRest<{ started_at: string | null }[]>("comment_strategy_settings?select=started_at");
   if (!settings?.started_at && !dry) return { ...report, off: true };
   const now = new Date();
@@ -225,6 +231,19 @@ export async function runCommentStrategyTick({ dry = false, f = fetch }: { dry?:
       // Left unread; the next tick tries again until its window closes.
       report.followUps.push({ account: c.account_handle, mediaId: c.media_id, kind: c.kind, views: null, error: message(err) });
     }
+  });
+
+  // Views now, for Winning now. The longest unread first; the first reading comes an hour after the first-hour one.
+  const stale = await sbRest<CheckRow[]>(
+    `comment_strategy_checks?select=id,${ACCOUNT_FK_COL},account_handle,media_id&status=in.(checked,missed)&posted_at=gt.${hours(72)}&posted_at=lte.${hours(2)}` +
+      `&or=(latest_at.is.null,latest_at.lte.${hours(3)})&order=latest_at.asc.nullsfirst&limit=${REFRESH_PER_TICK}`,
+  );
+  await inBatches(stale, async (c) => {
+    const token = tokens.get(c.account_id);
+    const views = token ? await readPost(c.media_id, token, f).then((r) => r.views, () => null) : null;
+    // Saved without views too: the time moves on, so a post that is gone does not come first every tick.
+    if (!dry) await rpc("comment_strategy_latest", { p_id: c.id, p_views: views });
+    if (views !== null) report.refreshed += 1;
   });
 
   // 4. Sets for picked posts, and buying them (group 2).

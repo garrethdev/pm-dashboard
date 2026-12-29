@@ -82,7 +82,8 @@ export function replyItem(row: ReplyRow, doneAtLabel: (iso: string) => string): 
 /**
  * A picked post's comments, waiting for Yurie's yes or no (Garreth,
  * 2026-12-21): nothing is bought from SocialFlared until she approves. Only
- * while the post is under a day old, the window the tick buys in; a decided
+ * within a day of the post going up, or of being added by hand
+ * (`comments_from`), the window the tick buys in; a decided
  * one shows on the day it was decided.
  */
 export const APPROVE_WINDOW_HOURS = 24;
@@ -91,7 +92,7 @@ export interface ApprovalRow {
   setId: string;
   accountId: AccountId;
   postUrl: string | null;
-  /** When the buying window closes: the post's first day. */
+  /** When the buying window closes: a day after the post went up or was added by hand. */
   closesAt: string;
   comments: { kind: string; text: string }[];
   status: "todo" | "approved" | "skipped";
@@ -115,15 +116,15 @@ export async function readApprovalsForBoard(since: string, now = new Date()): Pr
   const ids = sets.map((s) => s.id).join(",");
   const [items, checks] = await Promise.all([
     sbRest<(RawItem & { position: number })[]>(`comment_set_items?select=set_id,kind,text,position&set_id=in.(${ids})&order=position`),
-    sbRest<{ id: number; account_id: AccountId; posted_at: string }[]>(
-      `comment_strategy_checks?select=id,${ACCOUNT_FK_COL},posted_at&id=in.(${sets.map((s) => s.strategy_check_id).join(",")})`,
+    sbRest<{ id: number; account_id: AccountId; comments_from: string }[]>(
+      `comment_strategy_checks?select=id,${ACCOUNT_FK_COL},comments_from&id=in.(${sets.map((s) => s.strategy_check_id).join(",")})`,
     ),
   ]);
   const checkOf = new Map(checks.map((c) => [c.id, c]));
   return sets.flatMap((s) => {
     const check = checkOf.get(s.strategy_check_id);
     if (!check) return [];
-    const closesAt = new Date(Date.parse(check.posted_at) + APPROVE_WINDOW_HOURS * 3_600_000).toISOString();
+    const closesAt = new Date(Date.parse(check.comments_from) + APPROVE_WINDOW_HOURS * 3_600_000).toISOString();
     const waiting = s.status === "drafted";
     if (waiting && Date.parse(closesAt) <= now.getTime()) return [];
     const comments = items.filter((i) => i.set_id === s.id).map((i) => ({ kind: i.kind, text: i.text }));

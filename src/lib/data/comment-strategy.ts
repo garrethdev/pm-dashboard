@@ -14,7 +14,8 @@ export const CHECK_DAYS = 3;
 export interface CommentStrategySettings {
   startedAt: string | null;
   buyingOn: boolean;
-  maxPicksPerDay: number;
+  /** Posts that get comments in a week, Sunday to Saturday in New York (2026-12-29). */
+  maxPicksPerWeek: number;
   testWeeksEnd: string | null;
   weeklyBudget: number;
   /** Comments bought on each picked post, the planted story included. */
@@ -47,15 +48,15 @@ export const COMMENTS_PER_POST_MIN = 3;
 export const COMMENTS_PER_POST_MAX = 30;
 
 export async function getCommentStrategySettings(): Promise<CommentStrategySettings> {
-  const [s] = await sbRest<{ started_at: string | null; buying_on: boolean; max_picks_per_day: number; test_weeks_end: string | null; weekly_budget_usd: string | number; comments_per_post: number }[]>(
-    "comment_strategy_settings?select=started_at,buying_on,max_picks_per_day,test_weeks_end,weekly_budget_usd,comments_per_post",
+  const [s] = await sbRest<{ started_at: string | null; buying_on: boolean; max_picks_per_week: number; test_weeks_end: string | null; weekly_budget_usd: string | number; comments_per_post: number }[]>(
+    "comment_strategy_settings?select=started_at,buying_on,max_picks_per_week,test_weeks_end,weekly_budget_usd,comments_per_post",
   );
   return {
     startedAt: s?.started_at ?? null,
     buyingOn: !!s?.buying_on,
-    maxPicksPerDay: s?.max_picks_per_day ?? 2,
+    maxPicksPerWeek: s?.max_picks_per_week ?? 30,
     testWeeksEnd: s?.test_weeks_end ?? null,
-    weeklyBudget: Number(s?.weekly_budget_usd ?? 56),
+    weeklyBudget: Number(s?.weekly_budget_usd ?? 120),
     commentsPerPost: s?.comments_per_post ?? COMMENTS_PER_POST_DEFAULT,
   };
 }
@@ -111,17 +112,28 @@ export interface PickedResult {
   id: number;
   account: string;
   permalink: string | null;
+  contentType: string | null;
   postedAt: string;
+  /** When its day to be approved and bought starts: when it went up, or was added by hand. */
+  commentsFrom: string;
+  /** Added from Winning now, not picked by its first hour. */
+  winner: boolean;
   phase: "test" | "buying" | null;
   views: number | null;
   usualViews: number | null;
+  timesUsual: number | null;
+  /** Read every 3 hours while the post is under 3 days old. */
+  latestViews: number | null;
   day1Views: number | null;
   day1Comments: number | null;
   week1Views: number | null;
   week1Comments: number | null;
   set: {
+    id: string;
     status: string;
     ordering: boolean;
+    /** Its day passed without being bought: it never will be. */
+    expired: boolean;
     cost: number | null;
     landed: number;
     ordered: number;
@@ -131,6 +143,8 @@ export interface PickedResult {
     note: string | null;
     writerError: string | null;
     reply: "todo" | "done" | "skipped" | null;
+    /** Every comment in the set, her reply included, in order. */
+    comments: { kind: string; text: string }[];
   } | null;
 }
 
@@ -138,18 +152,18 @@ export async function getPickedResults(days = RESULT_DAYS): Promise<PickedResult
   const since = new Date(Date.now() - days * 86_400_000).toISOString();
   const rows = await sbRest<
     {
-      id: number; account_handle: string; permalink: string | null; posted_at: string; phase: PickedResult["phase"]; views: number | null;
-      usual_views: number | null; day1_views: number | null; day1_comments: number | null; week1_views: number | null; week1_comments: number | null;
+      id: number; account_handle: string; permalink: string | null; content_type: string | null; posted_at: string; comments_from: string; winner_added_at: string | null; phase: PickedResult["phase"]; views: number | null;
+      usual_views: number | null; times_usual: string | number | null; latest_views: number | null; day1_views: number | null; day1_comments: number | null; week1_views: number | null; week1_comments: number | null;
       set: {
-        status: string; order_status: string | null; order_cost: string | number | null; comments_total: number | null; comments_real: number | null;
+        id: string; status: string; order_status: string | null; order_cost: string | number | null; comments_total: number | null; comments_real: number | null;
         strategy_note: string | null; writer_error: string | null; reply_status: "todo" | "done" | "skipped" | null;
-        comment_set_items: { kind: string; status: string }[];
+        comment_set_items: { position: number; kind: string; status: string; text: string }[];
       } | null;
     }[]
   >(
-    "comment_strategy_checks?select=id,account_handle,permalink,posted_at,phase,views,usual_views,day1_views,day1_comments,week1_views,week1_comments," +
-      "set:comment_sets!comment_strategy_checks_comment_set_id_fkey(status,order_status,order_cost,comments_total,comments_real,strategy_note,writer_error,reply_status,comment_set_items(kind,status))" +
-      `&picked=is.true&posted_at=gte.${since}&order=posted_at.desc&limit=100`,
+    "comment_strategy_checks?select=id,account_handle,permalink,content_type,posted_at,comments_from,winner_added_at,phase,views,usual_views,times_usual,latest_views,day1_views,day1_comments,week1_views,week1_comments," +
+      "set:comment_sets!comment_strategy_checks_comment_set_id_fkey(id,status,order_status,order_cost,comments_total,comments_real,strategy_note,writer_error,reply_status,comment_set_items(position,kind,status,text))" +
+      `&or=(picked.is.true,winner_added_at.not.is.null)&posted_at=gte.${since}&order=posted_at.desc&limit=100`,
   );
   return rows.map((r) => {
     const items = (r.set?.comment_set_items ?? []).filter((i) => i.kind !== "her_reply");
@@ -157,18 +171,25 @@ export async function getPickedResults(days = RESULT_DAYS): Promise<PickedResult
       id: r.id,
       account: r.account_handle,
       permalink: r.permalink,
+      contentType: r.content_type,
       postedAt: r.posted_at,
+      commentsFrom: r.comments_from,
+      winner: r.winner_added_at !== null,
       phase: r.phase,
       views: r.views,
       usualViews: r.usual_views,
+      timesUsual: r.times_usual === null ? null : Number(r.times_usual),
+      latestViews: r.latest_views,
       day1Views: r.day1_views,
       day1Comments: r.day1_comments,
       week1Views: r.week1_views,
       week1Comments: r.week1_comments,
       set: r.set
         ? {
+            id: r.set.id,
             status: r.set.status,
             ordering: r.set.order_status === "placing",
+            expired: r.set.order_status === null && Date.now() - Date.parse(r.comments_from) >= 86_400_000,
             cost: r.set.order_cost === null ? null : Number(r.set.order_cost),
             landed: items.filter((i) => i.status === "delivered").length,
             ordered: items.length,
@@ -178,21 +199,11 @@ export async function getPickedResults(days = RESULT_DAYS): Promise<PickedResult
             note: r.set.strategy_note,
             writerError: r.set.writer_error,
             reply: r.set.reply_status,
+            comments: [...r.set.comment_set_items].sort((a, b) => a.position - b.position).map((i) => ({ kind: i.kind, text: i.text })),
           }
         : null,
     };
   });
-}
-
-/** Dollars spent on picked posts this week, Monday to Sunday in New York. */
-export async function getWeekSpend(now = new Date()): Promise<number> {
-  const today = nyDay(now.toISOString());
-  const weekday = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
-  const monday = new Date(Date.parse(`${today}T12:00:00Z`) - weekday * 86_400_000).toISOString().slice(0, 10);
-  const rows = await sbRest<{ order_cost: string | number | null; ordered_at: string }[]>(
-    `comment_sets?select=order_cost,ordered_at&strategy_check_id=not.is.null&order_status=eq.placed&ordered_at=gte.${new Date(now.getTime() - 8 * 86_400_000).toISOString()}`,
-  );
-  return rows.filter((r) => nyDay(r.ordered_at) >= monday).reduce((sum, r) => sum + Number(r.order_cost ?? 0), 0);
 }
 
 /**
@@ -286,7 +297,7 @@ export async function getTypeComparison(days = COMPARE_DAYS): Promise<TypeCompar
 /** One of a week's ten best comments of ours: by likes, then replies, then how engaged its post is. */
 export interface TopComment {
   id: string;
-  /** The week's Monday in New York, by when the comment was bought. */
+  /** The week's Sunday in New York, by when the comment was bought. */
   week: string;
   place: number;
   comment: string;
@@ -329,4 +340,95 @@ export async function getTopComments(weeks = 5): Promise<TopComment[]> {
     postEngagement: r.post_engagement,
     topPost: r.post_rank === 1 && (r.post_engagement ?? 0) > 0,
   }));
+}
+
+/**
+ * "Winning now" (2026-12-29): Instagram posts of the last 7 days with 1,000
+ * views or more and 5 times the account's usual, with no comments coming.
+ * A person adds one, and it goes the same way as a first-hour pick.
+ */
+export interface Winner {
+  id: number;
+  account: string;
+  permalink: string | null;
+  contentType: string | null;
+  postedAt: string;
+  views: number;
+  usualViews: number;
+  timesUsual: number;
+}
+
+export async function getWinners(): Promise<Winner[]> {
+  const rows = await sbRpc<
+    { id: number; account: string; permalink: string | null; content_type: string | null; posted_at: string; views_now: number; usual_views: number; times_usual: Numeric }[]
+  >("comment_strategy_winners", {});
+  return rows.map((r) => ({
+    id: r.id,
+    account: r.account,
+    permalink: r.permalink,
+    contentType: r.content_type,
+    postedAt: r.posted_at,
+    views: r.views_now,
+    usualViews: r.usual_views,
+    timesUsual: Number(r.times_usual),
+  }));
+}
+
+/**
+ * Is it working (2026-12-29): posts that got comments against posts that
+ * passed the first hour and got none, and the rest. Medians of posts a day old
+ * or more, last COMPARE_DAYS days. Posts added from Winning now are left out:
+ * they were winners before their comments.
+ */
+export interface ScoreRow {
+  group: "got" | "passed" | "rest";
+  posts: number;
+  firstHour: number | null;
+  dayLater: number | null;
+  /** Views a day later over views at the first hour. */
+  growth: number | null;
+  weekLater: number | null;
+  reached10k: number;
+  /** Per post, the bought ones left out. */
+  realComments: number | null;
+}
+
+const SCORE_ORDER: ScoreRow["group"][] = ["got", "passed", "rest"];
+
+export async function getScorecard(days = COMPARE_DAYS): Promise<ScoreRow[]> {
+  const rows = await sbRpc<
+    { grp: ScoreRow["group"]; posts: number; first_hour: Numeric; day_later: Numeric; growth: Numeric; week_later: Numeric; reached_10k: number; real_comments: Numeric }[]
+  >("comment_strategy_scorecard", { p_days: days });
+  const n = (v: Numeric) => (v === null ? null : Number(v));
+  return rows
+    .map((r) => ({
+      group: r.grp,
+      posts: r.posts,
+      firstHour: n(r.first_hour),
+      dayLater: n(r.day_later),
+      growth: n(r.growth),
+      weekLater: n(r.week_later),
+      reached10k: r.reached_10k,
+      realComments: n(r.real_comments),
+    }))
+    .sort((a, b) => SCORE_ORDER.indexOf(a.group) - SCORE_ORDER.indexOf(b.group));
+}
+
+/** Picked posts whose comments wait for a yes, and ones the writer could not finish: what the bell reports. */
+export interface WaitingSets {
+  toApprove: { id: string; closesAt: string }[];
+  failed: { id: string; account: string | null }[];
+}
+
+export async function getWaitingSets(now = new Date()): Promise<WaitingSets> {
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+  const rows = await sbRest<{ id: number; account_handle: string; comments_from: string; set: { id: string; status: string; order_status: string | null; writer_retries: number } }[]>(
+    "comment_strategy_checks?select=id,account_handle,comments_from,set:comment_sets!comment_strategy_checks_comment_set_id_fkey!inner(id,status,order_status,writer_retries)" +
+      `&or=(picked.is.true,winner_added_at.not.is.null)&comments_from=gt.${dayAgo}&set.status=in.(drafted,failed)&set.order_status=is.null&order=comments_from&limit=100`,
+  );
+  return {
+    toApprove: rows.filter((r) => r.set.status === "drafted").map((r) => ({ id: r.set.id, closesAt: new Date(Date.parse(r.comments_from) + 86_400_000).toISOString() })),
+    // A set still being retried fixes itself; only one past its retries needs a person.
+    failed: rows.filter((r) => r.set.status === "failed" && r.set.writer_retries >= 3).map((r) => ({ id: r.set.id, account: r.account_handle })),
+  };
 }
