@@ -26,7 +26,7 @@ vi.mock("@/lib/data/supabase", () => ({
         {
           id: "1",
           geelark_profile: "Profile 1",
-          username: null,
+          username: "her.story",
           character: null,
           platform: "instagram",
           device_id: 7,
@@ -69,8 +69,13 @@ describe("a post ticked without its link", () => {
 
   it("reads Link needed on today's list two days after it was ticked", async () => {
     // Thursday 15:00 New York: 49 hours after Tuesday's tick.
-    const thursday = posts(await getTodoBoard(0, new Date("2026-10-29T19:00:00Z")));
+    const board = await getTodoBoard(0, new Date("2026-10-29T19:00:00Z"));
+    const thursday = posts(board);
     expect(thursday).toHaveLength(1);
     expect(thursday[0]!.status).toBe("postedNoLink");
+    // The day it is found by on the account, not only a time.
+    expect(thursday[0]!.findBy).toBe("Due Tue, Oct 27, 13:00 · Marked posted 14:00");
+    // And the account's own page, to look for it on.
+    expect(board.devices[0]!.accounts[0]!.profileUrl).toBe("https://www.instagram.com/her.story/");
   });
 });

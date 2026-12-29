@@ -552,6 +552,7 @@ function AccountGroup({
             key={item.id}
             item={item}
             post={extras?.[item.id]}
+            accountUrl={account.profileUrl}
             onOpen={() => onOpenItem({ item, handle: account.handle, deviceId })}
           />
         ))}
@@ -611,9 +612,12 @@ function RowButton({
 function ItemRow({
   item,
   post,
+  accountUrl,
   onOpen,
 }: {
   item: TodoItem;
+  /** The account's own page, for finding a post whose link is needed. */
+  accountUrl?: string;
   /** Its caption and media. On a `?todo=` design state these are the
    *  samples from `todo-placeholder.ts`, so the share can be tried there. */
   post?: TodoPost;
@@ -622,6 +626,11 @@ function ItemRow({
   const finished = isItemFinished(item);
   const commentPostUrl = item.kind === "reply" ? item.reply?.postUrl : item.kind === "approve" ? item.approve?.postUrl : null;
   const isPost = item.kind === "post";
+  // A hand warm-up task opens the creator it names; a post that needs its link
+  // opens its own account, to find the post there (asked for 2026-12-29: no
+  // platform has an address for a day on a profile, so this is the closest).
+  const profileUrl =
+    item.kind === "hand" ? item.profileUrl : item.status === "postedNoLink" ? accountUrl : undefined;
   // A Story/Highlight: the picture or video to download, and no caption.
   const isStory = item.kind === "story";
   // A video answering a planted comment (CS-10): fetched and captioned like a post.
@@ -802,14 +811,14 @@ function ItemRow({
         </div>
       )}
 
-      {/* A hand warm-up task names a creator: one tap opens her profile. */}
-      {!finished && item.kind === "hand" && item.profileUrl && (
+      {/* One tap to the creator's profile, or to the account a link is needed from. */}
+      {!finished && profileUrl && (
         <div className="flex w-full min-w-0 items-center gap-2 @lg:w-auto @lg:shrink-0 @lg:self-start">
           <a
-            href={item.profileUrl}
+            href={profileUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised"
+            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-card-raised @lg:flex-none"
           >
             <ExternalLink className="size-3.5" />
             Open profile
@@ -934,12 +943,16 @@ function statusPill(item: TodoItem): { tone: "warn" | "danger" | "gray" | "info"
  * "the pill is enough"), so an overdue post no longer reads "Due yesterday ·
  * waiting 26 h", and a failed one no longer adds its time and reason. Those
  * are still in the item's sheet, which opens on a tap.
+ *
+ * Link needed is the exception (asked for 2026-12-29): the pill asks for a
+ * link, and the days are what the post is found by on the account.
  */
 function ItemDetail({ item }: { item: TodoItem }) {
   const pill = statusPill(item) !== null;
   const bits: string[] = [];
 
   if (item.carriedOverFrom && !pill) bits.push(`Due ${item.carriedOverFrom}`);
+  if (item.status === "postedNoLink" && item.findBy) bits.push(item.findBy);
   if (item.highlight) bits.push(`Highlight: ${item.highlight}`);
   // A hand warm-up task: why the account is on the list and how far along.
   if (item.handRun) bits.push(`${item.handRun.label} · ${item.handRun.day}`);

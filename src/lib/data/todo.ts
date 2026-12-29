@@ -6,7 +6,7 @@ import { runStateFor, type RunRow } from "@/lib/data/warmup-run-state";
 import { getRunsOnDay } from "@/lib/data/warmup-runs";
 import { getConnectionWarningsToday } from "@/lib/data/warmup-connection";
 import { getRestedOnDay, warmupModeForDay } from "@/lib/data/warmup-rest";
-import { handleLabel, toPlatform } from "@/lib/platform";
+import { handleLabel, platformProfileUrl, toPlatform } from "@/lib/platform";
 import {
   DAY_NAMES,
   getDaysOff,
@@ -309,6 +309,30 @@ function etTime(iso: string): string {
   }).format(new Date(iso));
 }
 
+/** "Wed, Dec 23" in New York. */
+function etDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(iso));
+}
+
+/**
+ * What a post still without its link is found by: "Due Wed, Dec 23, 11:30 ·
+ * Marked posted 17:30". The second day is only spelled out when it is a
+ * different one. "Marked", because the tick is not always when it went up.
+ */
+function findBy(row: RawDelivery, due: string): string {
+  const parts = [`Due ${etDate(row.due_at)}, ${due}`];
+  if (row.done_at) {
+    const sameDay = etDay(row.done_at) === etDay(row.due_at);
+    parts.push(`Marked ${row.status} ${sameDay ? "" : `${etDate(row.done_at)}, `}${etTime(row.done_at)}`);
+  }
+  return parts.join(" · ");
+}
+
 /** How a delivery row reads on the list. `postedNoLink` is not a status in the
  *  database: it is `posted` with no link two days after it was ticked, which
  *  means the robots did not find it — done, but still owing the thing
@@ -566,11 +590,12 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       workingDaysBetween(postDay, day, daysOff) === CARRY_OVER_DAYS;
 
     const id = `d${row.id}`;
+    const due = content?.posting_time?.slice(0, 5) ?? etTime(row.due_at);
     const item: TodoItem = {
       id,
       kind: "post",
       label: content ? labelFor(row.content_type) : row.content_type,
-      due: content?.posting_time?.slice(0, 5) ?? etTime(row.due_at),
+      due,
       status,
       // In words, as the approved design reads ("Due yesterday", "Due 3 days
       // ago"), not the raw date the row stores.
@@ -580,6 +605,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       ...(row.done_at ? { doneAt: etTime(row.done_at) } : {}),
       ...(row.note ? { reason: row.note } : {}),
       ...(linkOf(row) ? { postUrl: linkOf(row)! } : {}),
+      ...(scheduled || owesLink ? { findBy: findBy(row, due) } : {}),
       // Nothing to download means the render has not landed, and the button
       // cannot work — which the row says rather than offering a dead press.
       videoReady: (content?.media_urls?.length ?? 0) > 0 || Boolean(content?.media_url),
@@ -681,6 +707,7 @@ async function readTodoBoard(dayOffset: number, now: Date, only: { deviceId?: nu
       .map<TodoAccount>((a) => ({
         id: a.id,
         ...(a.geelark_profile ? { profile: a.geelark_profile } : {}),
+        ...(a.username?.trim() ? { profileUrl: platformProfileUrl(toPlatform(a.platform), a.username)! } : {}),
         handle: handleLabel(toPlatform(a.platform), a.username, a.display_name) ?? a.geelark_profile ?? `Account ${a.id}`,
         platform: toPlatform(a.platform),
         character: a.character ?? "—",
