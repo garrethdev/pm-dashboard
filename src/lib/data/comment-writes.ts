@@ -4,6 +4,7 @@
  * the reads in `comments.ts` so the read-only MCP server never reaches them.
  */
 
+import type { CommentTarget } from "@/lib/data/comment-week";
 import type { PickedPost } from "@/lib/data/comments";
 
 /**
@@ -123,11 +124,58 @@ export async function saveCommentSetLink(setId: string, postUrl: string): Promis
 
 /**
  * Comment Strategy (CS-03): Yurie adds or removes a pick. The database refuses
- * an add when that day already has its picks ('day_full'), or a post not
+ * an add when the week already has its posts ('week_full'), or a post not
  * checked yet ('not_checked').
  */
-export async function setCommentStrategyPick(id: number, pick: boolean, by: string): Promise<"ok" | "day_full" | "not_checked"> {
-  return ((await rpcWrite<string>("comment_strategy_set_pick", { p_id: id, p_pick: pick, p_by: by })) ?? "not_checked") as "ok" | "day_full" | "not_checked";
+export async function setCommentStrategyPick(id: number, pick: boolean, by: string): Promise<"ok" | "week_full" | "not_checked"> {
+  return ((await rpcWrite<string>("comment_strategy_set_pick", { p_id: id, p_pick: pick, p_by: by })) ?? "not_checked") as "ok" | "week_full" | "not_checked";
+}
+
+/** Comment Strategy: a post from Winning now is added (2026-12-29). 'already' = it has comments, or is no longer listed. */
+export async function addCommentStrategyWinner(id: number, by: string): Promise<"ok" | "already" | "buying_off" | "week_full"> {
+  return ((await rpcWrite<string>("comment_strategy_add_winner", { p_id: id, p_by: by })) ?? "already") as "ok" | "already" | "buying_off" | "week_full";
+}
+
+/**
+ * Asks for the comments of posts just added by hand and wakes the writer, so
+ * they are not left waiting for the next 10-minute tick. The tick does the
+ * same, so a failure here only costs those minutes.
+ */
+export async function seedPicksNow(): Promise<void> {
+  try {
+    if (((await rpcWrite<number>("comment_strategy_seed_due", {})) ?? 0) > 0) await wakeCommentWriter();
+  } catch {
+    // The tick asks again.
+  }
+}
+
+/**
+ * A Comment Generator set approved, or its approval taken back (2026-12-29):
+ * nothing is bought before it is approved. A picked post's set is decided on
+ * the To-do instead (decideCommentSet). Writing it again also takes the
+ * approval back. False when the set is not in a state for that.
+ */
+export async function approveGeneratedSet(setId: string, approve: boolean, by: string): Promise<boolean> {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not configured");
+  const now = new Date().toISOString();
+  const from = approve ? "drafted" : "approved";
+  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/comment_sets?id=eq.${setId}&status=eq.${from}&order_status=is.null&strategy_check_id=is.null&select=id`, {
+    method: "PATCH",
+    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" },
+    body: JSON.stringify({
+      status: approve ? "approved" : "drafted",
+      approved_at: approve ? now : null,
+      approved_by: approve ? by : null,
+      decided_at: approve ? now : null,
+      decided_by: approve ? by : null,
+      updated_at: now,
+    }),
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`supabase HTTP ${res.status} saving the approval`);
+  return ((await res.json()) as unknown[]).length === 1;
 }
 
 /** Comment Strategy (CS-08): her reply to the planted comment ticked on the To-do. False when there is no reply to tick. */
@@ -183,4 +231,9 @@ export async function decideCommentSet(setId: string, action: "approve" | "skip"
 /** Comment Strategy: how many comments each picked post gets, the planted story included. Applies to sets asked for from now on. */
 export async function setCommentsPerPost(n: number, by: string): Promise<void> {
   await patchStrategySettings("id=not.is.null", { comments_per_post: n, updated_at: new Date().toISOString(), updated_by: by });
+}
+
+/** Comment Strategy: the weekly target, which is also the most posts picked and dollars spent in a week (2026-12-29). */
+export async function setCommentTarget(t: CommentTarget, by: string): Promise<void> {
+  await patchStrategySettings("id=not.is.null", { max_picks_per_week: t.posts, weekly_budget_usd: t.budget, updated_at: new Date().toISOString(), updated_by: by });
 }

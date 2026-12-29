@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ExternalLink, Loader2, RotateCw, ShoppingCart, Trash, X } from "@/components/ui/icons";
+import { Check, ChevronLeft, ExternalLink, Loader2, RotateCw, ShoppingCart, Trash, X } from "@/components/ui/icons";
 import { Card } from "@/components/ui/card";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { formatEtDate } from "@/lib/data/format";
@@ -19,8 +19,8 @@ const inFlight = (s: CommentSet) => s.status === "writing" || s.orderStatus === 
  * One press of Generate (2026-12-01). Each picked post gets a card that fills
  * in as the writer finishes it; the page reads the sets again every few
  * seconds while any is still being written. Comments can be copied one by one,
- * regenerated one, several or all at a time, and a finished card bought on
- * SocialFlared.
+ * regenerated one, several or all at a time, and a finished card approved,
+ * then bought on SocialFlared.
  */
 export function BatchView({ batchId, initial }: { batchId: string; initial: CommentSet[] }) {
   const [sets, setSets] = useState<CommentSet[]>(initial);
@@ -76,7 +76,6 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
     }
   };
 
-  /** Cancel a set being written, or discard a written one. A removed set leaves the page. */
   // A post can be out before anyone adds its link on the To-do: the card takes the link itself (2026-12-02).
   const [links, setLinks] = useState<Record<string, string>>({});
   const addLink = async (setId: string) => {
@@ -103,20 +102,21 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
     }
   };
 
-  const act = async (what: "cancel" | "discard", setId: string) => {
+  /** Cancel a set being written, discard a written one, or approve it. A removed set leaves the page. */
+  const act = async (what: "cancel" | "discard" | "approve", setId: string) => {
     setPending(true);
     setError(null);
     try {
       const res = await fetch(`/api/comments/${what}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ setId }),
+        body: JSON.stringify(what === "approve" ? { setId, approve: true } : { setId }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `The comments could not be ${what === "cancel" ? "cancelled" : "discarded"}`);
+      setError(err instanceof Error ? err.message : `The comments could not be ${what === "cancel" ? "cancelled" : what === "discard" ? "discarded" : "approved"}`);
     } finally {
       setPending(false);
     }
@@ -259,16 +259,27 @@ export function BatchView({ batchId, initial }: { batchId: string; initial: Comm
                         </button>
                       </>
                     ) : null}
-                    <button
-                      type="button"
-                      // Buying needs the post's link: an upcoming post is bought from Generation History once it is out.
-                      disabled={!(set.status === "drafted" || set.status === "approved") || set.orderStatus !== null || !set.postUrl || pending}
-                      title={!set.postUrl ? "Needs the post link" : undefined}
-                      onClick={() => setBuying(set)}
-                      className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
-                    >
-                      <ShoppingCart className="size-4" /> Buy on SocialFlared
-                    </button>
+                    {set.status === "drafted" ? (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => act("approve", set.id)}
+                        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
+                      >
+                        <Check className="size-4" /> Approve
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        // Buying needs the post's link: an upcoming post is bought from Generation History once it is out.
+                        disabled={set.status !== "approved" || set.orderStatus !== null || !set.postUrl || pending}
+                        title={!set.postUrl ? "Needs the post link" : undefined}
+                        onClick={() => setBuying(set)}
+                        className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-black transition-opacity disabled:opacity-40"
+                      >
+                        <ShoppingCart className="size-4" /> Buy on SocialFlared
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

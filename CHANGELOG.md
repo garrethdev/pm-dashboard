@@ -20,6 +20,67 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-29 — Comment Strategy: 20 to 30 posts a week get comments, and the strongest go first
+
+**Where it came from:** asked for in a session on 2026-12-29. Garreth wants
+around 20 to 30 posts a week with bought comments. The same session asked for
+already winning videos to be offered too, for picks and bought comments to be
+tracked against real results, and for approval before anything is bought.
+
+**The problem:** the limit was 2 posts a day, first come first served. On
+December 28 two earlier posts took both places, one of them with 390 views in
+its first hour, and four posts with 1,744 to 2,152 were skipped. Over the first
+week, 7 posts passed 10,000 views. The first-hour check spotted all 7, but only
+2 got a place.
+
+**What changed:**
+
+- **Up to 30 posts a week**, at most 10 on one day. The weekly budget went from
+  $56 to $120, which pays for 30 sets of 10 comments.
+- **The strongest posts get the places.** When it is full, a stronger post takes
+  the place of the weakest one nobody has approved yet.
+- **Bought comments this week**, a new card on top of the Comment Strategy page,
+  drawn like Posting on the dashboard: posts with bought comments against the
+  target, how many comments that is, and the money spent against the budget. The
+  gear changes both. The target is also the limit, so raising it lets the system
+  pick more posts.
+- **The week is now Sunday to Saturday** on the whole Comment Strategy page, the
+  same as Posting on the dashboard: the target, the budget and Top comments of
+  the week. It was Monday to Sunday. This week's numbers did not move; some
+  older top comments now sit in a different week.
+- **Top picks**, a new section near the top of the Comment Strategy
+  page, drawn like Top posts, with a switch to see it as a list instead. It holds the first-hour picks (marked
+  Predicted) and posts from the last 7 days already far above the account's usual
+  (marked Winning). Each video shows its next step: Add comments, Review to read
+  and approve, or Try again. Once comments are bought the button is replaced by
+  Bought, then by how many landed. The To-do still works for approving too.
+- **Is it working**, a new table: posts that got our comments next to posts that
+  passed the first hour and got none, with views, growth and real comments.
+- **Auto-buy** is now an on/off switch. It replaces the Stop buying button and the
+  Buying on label, which were not clear. It works the same.
+- **Approve first, then Buy.** The Comment Generator's Buy button now only works
+  on comments that were approved. The same person can do both (confirmed in the
+  session).
+- **Failed writing is tried again**, up to 3 times, and there is a Try again
+  button. On December 28 the day's strongest post got no comments because the
+  writing failed once and stopped.
+- **The bell** now says when comments are waiting for approval, and when they
+  could not be written.
+
+**Good to know:** each bought set plants one story comment that Yurie answers
+with a video within 4 days. More posts with comments means more of those videos.
+
+**How it was checked:** the database change is live, and the new limits, the 15
+winning posts and the table were read back from it. The pages were opened in
+Chrome at computer and phone width with the live data, and buying an unapproved
+set was refused. The Review window and the Bought cards were checked with sample
+data, because no video was waiting for approval at the time. All automatic tests pass. Not yet seen for real: a stronger post
+taking a place, a failed set being written again, and a winning post added
+from the list going all the way to bought. Comments are only being bought since
+December 28, so there is no answer yet on whether they help.
+
+---
+
 ## 2026-12-29 — A To-do post that needs its link now says which day it is from
 
 **Where it came from:** asked for on 2026-12-29, for the posts whose link the

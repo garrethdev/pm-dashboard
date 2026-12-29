@@ -7,13 +7,17 @@ import {
   getPickedResults,
   getReplyPosts,
   getTopComments,
+  getScorecard,
   getTypeComparison,
-  getWeekSpend,
+  getWinners,
   type PickedResult,
   type ReplyPost,
+  type ScoreRow,
   type TopComment,
   type TypeComparison,
 } from "@/lib/data/comment-strategy";
+import { getCommentWeek, type CommentWeek } from "@/lib/data/comment-week";
+import { commentVideos, type CommentVideo } from "@/lib/data/comment-videos";
 import { upstreamMessage } from "@/lib/data/upstream-error";
 import CommentStrategyLoading from "./loading";
 
@@ -36,10 +40,9 @@ async function CommentStrategyLive() {
   }
   const [settings, checks] = data;
   // Its own read: the first-hour checks still show when this one fails.
-  let results: { rows: PickedResult[]; weekSpend: number } | { error: string };
+  let results: { rows: PickedResult[] } | { error: string };
   try {
-    const [rows, weekSpend] = await Promise.all([getPickedResults(), getWeekSpend()]);
-    results = { rows, weekSpend };
+    results = { rows: await getPickedResults() };
   } catch (err) {
     results = { error: upstreamMessage(err, "The picked posts") };
   }
@@ -49,11 +52,16 @@ async function CommentStrategyLive() {
   } catch (err) {
     replies = { error: upstreamMessage(err, "The comment replies") };
   }
-  const [top, comparison] = await Promise.all([
+  const [top, comparison, videos, week, score] = await Promise.all([
     getTopComments().catch((err): { error: string } => ({ error: upstreamMessage(err, "The top comments") })),
     getTypeComparison().catch((err): { error: string } => ({ error: upstreamMessage(err, "The comparison") })),
-  ]) satisfies [TopComment[] | { error: string }, TypeComparison[] | { error: string }];
-  return <CommentStrategyView settings={settings} checks={checks} results={results} replies={replies} top={top} comparison={comparison} />;
+    getWinners()
+      .then((winners) => ("error" in results ? results : commentVideos(results.rows, winners, settings.buyingOn)))
+      .catch((err): { error: string } => ({ error: upstreamMessage(err, "The top picks") })),
+    getCommentWeek().catch((err): { error: string } => ({ error: upstreamMessage(err, "This week's orders") })),
+    getScorecard().catch((err): { error: string } => ({ error: upstreamMessage(err, "The scorecard") })),
+  ]) satisfies [TopComment[] | { error: string }, TypeComparison[] | { error: string }, CommentVideo[] | { error: string }, CommentWeek | { error: string }, ScoreRow[] | { error: string }];
+  return <CommentStrategyView settings={settings} checks={checks} results={results} replies={replies} top={top} comparison={comparison} videos={videos} week={week} score={score} />;
 }
 
 /**

@@ -64,11 +64,19 @@ describe("runBuyingStep", () => {
     expect(r2.notBought[1].why).toMatch(/budget/);
   });
 
-  it("wakes the writer only when sets were asked for", async () => {
+  it("wakes the writer when sets were asked for", async () => {
     const wake = vi.fn(async () => true);
     const rpc = (async (fn: string) => (fn === "comment_strategy_seed_due" ? 2 : fn === "comment_strategy_orders_due" ? [] : false)) as BuyingDeps["rpc"];
     const r = await runBuyingStep(deps([], { rpc, wake }).d, false);
     expect(r.setsAsked).toBe(2);
+    expect(wake).toHaveBeenCalledOnce();
+  });
+
+  it("wakes the writer for a set sent back to it", async () => {
+    const wake = vi.fn(async () => true);
+    const rpc = (async (fn: string) => (fn === "comment_strategy_writer_due" ? 1 : fn === "comment_strategy_orders_due" ? [] : fn === "comment_strategy_seed_due" ? 0 : false)) as BuyingDeps["rpc"];
+    const r = await runBuyingStep(deps([], { rpc, wake }).d, false);
+    expect(r.writerDue).toBe(1);
     expect(wake).toHaveBeenCalledOnce();
   });
 

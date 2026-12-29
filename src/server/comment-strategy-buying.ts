@@ -4,13 +4,14 @@
  *
  *  1. Buying turns on by itself the day the test week ends (once; after that
  *     only a person switches it, on the Comment Strategy page).
- *  2. Each picked post from the last 12 hours gets its comment set: the
+ *  2. Each post picked or added in the last 12 hours gets its comment set: the
  *     comments (10 by default, the planted story included; a setting on the
  *     page) and her reply (`comment_strategy_seed_due`), and the n8n writer is
  *     woken to write them. The written set goes on Yurie's To-do to approve.
+ *     A set the writer gave up on is sent back to it, up to 3 times (2026-12-29).
  *  3. Each approved set is bought (Garreth, 2026-12-21: never blindly; the
- *     post must still be under a day old): premium comments on the post's own
- *     link, only while this week's spend stays within the budget ($56) and the
+ *     post must still be within a day of going up or being added): premium comments on the post's own
+ *     link, only while this week's spend stays within the budget ($120) and the
  *     wallet holds enough. The same no-double-charge steps as the Buy button
  *     on the Comment Generator: the set is marked as being bought first, a
  *     clean refusal undoes the mark, anything unclear keeps it.
@@ -38,6 +39,8 @@ export interface DueOrder {
 export interface BuyingReport {
   buyingStarted: boolean;
   setsAsked: number;
+  /** Sets waiting for the writer, the retried ones included. */
+  writerDue: number;
   writerWoken: boolean | null;
   ordered: { setId: string; orderId: string; cost: number }[];
   notBought: { setId: string; why: string }[];
@@ -82,12 +85,13 @@ export const liveBuyingDeps = (rpc: BuyingDeps["rpc"], note: BuyingDeps["note"])
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err)).slice(0, 300);
 
 export async function runBuyingStep(deps: BuyingDeps, dry: boolean): Promise<BuyingReport> {
-  const report: BuyingReport = { buyingStarted: false, setsAsked: 0, writerWoken: null, ordered: [], notBought: [] };
+  const report: BuyingReport = { buyingStarted: false, setsAsked: 0, writerDue: 0, writerWoken: null, ordered: [], notBought: [] };
   if (dry) return report;
   try {
     report.buyingStarted = (await deps.rpc<boolean>("comment_strategy_start_buying", {})) === true;
     report.setsAsked = (await deps.rpc<number>("comment_strategy_seed_due", {})) ?? 0;
-    if (report.setsAsked > 0) report.writerWoken = await deps.wake();
+    report.writerDue = (await deps.rpc<number>("comment_strategy_writer_due", {})) ?? 0;
+    if (report.setsAsked > 0 || report.writerDue > 0) report.writerWoken = await deps.wake();
 
     const due = (await deps.rpc<DueOrder[]>("comment_strategy_orders_due", {})) ?? [];
     if (!due.length) return report;

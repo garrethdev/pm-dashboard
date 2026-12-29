@@ -18,6 +18,7 @@ import {
   type PhoneNeedingRestart,
 } from "@/lib/data/phone-restart";
 import { getAiCreditOut, type AiCreditOut } from "@/lib/data/robot-ai-credit";
+import { getWaitingSets, type WaitingSets } from "@/lib/data/comment-strategy";
 import type { Fleet } from "@/lib/fleet";
 import {
   categoryLabel,
@@ -560,6 +561,50 @@ async function robotAiCreditNotifications(): Promise<NotificationItem[]> {
   return out ? [robotAiCreditItem(out)] : [];
 }
 
+/**
+ * Comments waiting for a yes, and comments the writer could not finish
+ * (2026-12-29). The first bought set waited 7 hours for its approval, and the
+ * day's stronger post never reached the To-do because its writing failed.
+ * Comments help most in a post's first hours, so both are said here. Keyed per
+ * set: a new one reopens the item, a decided one does not.
+ */
+export function commentSetItems(w: WaitingSets, now: Date = new Date()): NotificationItem[] {
+  const items: NotificationItem[] = [];
+  const base = { fleet: "physical" as const, severity: "warning" as const, target: null, at: now.toISOString(), read: false };
+  if (w.toApprove.length) {
+    const first = w.toApprove.map((s) => s.closesAt).sort()[0]!;
+    const ids = w.toApprove.map((s) => s.id).sort();
+    items.push({
+      ...base,
+      id: `comments_to_approve:${createHash("sha1").update(ids.join(",")).digest("hex").slice(0, 8)}`,
+      markKeys: ids.map((id) => `comments_to_approve:${id}`),
+      type: "comments_to_approve",
+      category: categoryLabel("comments_to_approve"),
+      title: `${plural(ids.length, "post")} waiting for comment approval`,
+      body: `${ids.length === 1 ? "Approve it" : "Approve the first"} by ${etWhen(first)} ET`,
+      href: "/todo",
+    });
+  }
+  if (w.failed.length) {
+    const ids = w.failed.map((s) => s.id).sort();
+    items.push({
+      ...base,
+      id: `comments_not_written:${createHash("sha1").update(ids.join(",")).digest("hex").slice(0, 8)}`,
+      markKeys: ids.map((id) => `comments_not_written:${id}`),
+      type: "comments_not_written",
+      category: categoryLabel("comments_not_written"),
+      title: `Comments not written for ${plural(ids.length, "post")}`,
+      body: `${joinList([...new Set(w.failed.map((s) => s.account ?? "An account"))])}. Press Try again on the Comment Strategy page`,
+      href: "/comment-strategy",
+    });
+  }
+  return items;
+}
+
+async function commentSetNotifications(): Promise<NotificationItem[]> {
+  return commentSetItems(await getWaitingSets());
+}
+
 /** "Profile 34" -> "34". Empty when the target is not a numbered profile. */
 function profileNum(target: string | null): string {
   return String(target ?? "").replace(/\D/g, "");
@@ -675,7 +720,7 @@ async function buildFeed(): Promise<NotificationItem[]> {
       .then((r) => r.data)
       .catch(() => [] as string[]),
   );
-  const [stored, warmup, todo, overdue, n8n, pipeline, robot, phones, credit] = await Promise.all([
+  const [stored, warmup, todo, overdue, n8n, pipeline, robot, phones, credit, comments] = await Promise.all([
     storedNotifications(physical).catch(() => [] as NotificationItem[]),
     warmupFailNotifications(physical).catch(() => [] as NotificationItem[]),
     todoNotifications().catch(() => [] as NotificationItem[]),
@@ -685,8 +730,9 @@ async function buildFeed(): Promise<NotificationItem[]> {
     robotUpdateNotifications().catch(() => [] as NotificationItem[]),
     phoneRestartNotifications().catch(() => [] as NotificationItem[]),
     robotAiCreditNotifications().catch(() => [] as NotificationItem[]),
+    commentSetNotifications().catch(() => [] as NotificationItem[]),
   ]);
-  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot, ...phones, ...credit];
+  return [...stored, ...warmup, ...todo, ...overdue, ...n8n, ...pipeline, ...robot, ...phones, ...credit, ...comments];
 }
 
 /**

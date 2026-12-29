@@ -3,27 +3,32 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChatCircleDots, ExternalLink, Hourglass, Loader2 } from "@/components/ui/icons";
+import { ChatCircleDots, ExternalLink, Hourglass, Loader2, RotateCw } from "@/components/ui/icons";
 import { DashCard } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PlatformIcon } from "@/components/ui/platform-icon";
 import { StatusPill } from "@/components/ui/pill";
 import { etDateTime, formatEtShort } from "@/lib/data/format";
+import { cn } from "@/lib/utils";
 import {
   COMMENTS_PER_POST_MAX,
   COMMENTS_PER_POST_MIN,
-  nyDay,
-  type CommentStrategySettings, type FirstHourCheck, type PickedResult, type ReplyPost, type TopComment, type TypeComparison } from "@/lib/data/comment-strategy";
+  type CommentStrategySettings, type FirstHourCheck, type PickedResult, type ReplyPost, type ScoreRow, type TopComment, type TypeComparison } from "@/lib/data/comment-strategy";
 import { OUTLINE_BUTTON, compact, contentTypeLabel } from "@/components/comments/shared";
 
-import { ByContentType, TopComments } from "@/components/comment-strategy/comment-results";
+import { ByContentType, Scorecard, TopComments } from "@/components/comment-strategy/comment-results";
+import { CommentVideos } from "@/components/comment-strategy/comment-videos";
+import { CommentWeekCard } from "@/components/comment-strategy/comment-week-card";
+import type { CommentWeek } from "@/lib/data/comment-week";
+import type { CommentVideo } from "@/lib/data/comment-videos";
 
-type Results = { rows: PickedResult[]; weekSpend: number } | { error: string };
+type Results = { rows: PickedResult[] } | { error: string };
 
 /**
  * Comment Strategy page. Group 1 (CS-02/03/04): each Instagram post's first
- * hour against that account's usual, and the day's picks. Yurie can add or
- * take off a pick; the database holds the day to its limit. Groups 2 to 4
+ * hour against that account's usual, and the picks. Yurie can add or take off
+ * a pick, or add a post that is already winning; the database holds the week
+ * to its limit. Groups 2 to 4
  * (CS-01, CS-06): the picked posts, their bought comments and their results,
  * and the switch that stops buying.
  */
@@ -34,6 +39,9 @@ export function CommentStrategyView({
   replies,
   top,
   comparison,
+  videos,
+  week,
+  score,
 }: {
   settings: CommentStrategySettings;
   checks: FirstHourCheck[];
@@ -41,22 +49,17 @@ export function CommentStrategyView({
   replies: ReplyPost[] | { error: string };
   top: TopComment[] | { error: string };
   comparison: TypeComparison[] | { error: string };
+  videos: CommentVideo[] | { error: string };
+  week: CommentWeek | { error: string };
+  score: ScoreRow[] | { error: string };
 }) {
-  const today = nyDay(new Date().toISOString());
-  const picksToday = checks.filter((c) => c.picked && nyDay(c.postedAt) === today).length;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold tracking-[-0.02em]">Comment Strategy</h1>
-          {!settings.startedAt ? (
-            <StatusPill tone="gray">Off</StatusPill>
-          ) : settings.buyingOn ? (
-            <StatusPill tone="ok">Buying on</StatusPill>
-          ) : (
-            <StatusPill tone="info">Test weeks: buying off</StatusPill>
-          )}
+          {!settings.startedAt && <StatusPill tone="gray">Off</StatusPill>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {settings.startedAt && <CommentsPerPost value={settings.commentsPerPost} />}
@@ -67,14 +70,11 @@ export function CommentStrategyView({
         </div>
       </div>
 
-      <DashCard
-        title="First-hour checks"
-        actions={
-          <span className="text-xs text-text-muted tnum">
-            Picked today {picksToday} of {settings.maxPicksPerDay}
-          </span>
-        }
-      >
+      <CommentWeekCard week={week} target={{ posts: settings.maxPicksPerWeek, budget: settings.weeklyBudget }} commentsPerPost={settings.commentsPerPost} />
+
+      <CommentVideos videos={videos} buyingOn={settings.buyingOn} />
+
+      <DashCard title="First-hour checks">
         {checks.length === 0 ? (
           <EmptyState icon={Hourglass}>No Instagram posts checked in the last 3 days.</EmptyState>
         ) : (
@@ -101,7 +101,8 @@ export function CommentStrategyView({
         )}
       </DashCard>
 
-      <PickedPosts results={results} budget={settings.weeklyBudget} />
+      <PickedPosts results={results} />
+      <Scorecard rows={score} />
       <ReplyPosts replies={replies} />
       <TopComments top={top} />
       <ByContentType comparison={comparison} />
@@ -184,7 +185,7 @@ function ReplyPosts({ replies }: { replies: ReplyPost[] | { error: string } }) {
   );
 }
 
-/** Stops or restarts buying. Off: no new sets and no new orders; bought ones are still checked. */
+/** Auto-buy (worded so 2026-12-29; it was Stop / Start buying). Off: no new sets and no new orders; bought ones are still checked. */
 function BuyingSwitch({ on }: { on: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -212,9 +213,13 @@ function BuyingSwitch({ on }: { on: boolean }) {
   return (
     <span className="flex items-center gap-2">
       {error && <span className="text-xs text-danger">{error}</span>}
-      <button type="button" disabled={busy} onClick={() => void flip()} className={OUTLINE_BUTTON}>
-        {busy && <Loader2 className="size-3.5 animate-spin" />}
-        {on ? "Stop buying" : "Start buying"}
+      <button type="button" role="switch" aria-checked={on} aria-label="Auto-buy" disabled={busy} onClick={() => void flip()} className={OUTLINE_BUTTON}>
+        Auto-buy
+        <span className={cn("relative h-4 w-7 shrink-0 rounded-full transition-colors", on ? "bg-accent" : "bg-text-muted/40")}>
+          <span className={cn("absolute top-0.5 size-3 rounded-full bg-white transition-all", on ? "left-3.5" : "left-0.5")} />
+        </span>
+        {/* As wide as "Off", so the button does not change size. */}
+        <span className={cn("w-5 text-left", !on && "text-text-muted")}>{busy ? <Loader2 className="size-3.5 animate-spin" /> : on ? "On" : "Off"}</span>
       </button>
     </span>
   );
@@ -271,7 +276,7 @@ function CommentsPerPost({ value }: { value: number }) {
 const money = (n: number) => `$${n.toFixed(2)}`;
 const num = (n: number | null) => (n === null ? "—" : compact(n));
 
-function PickedPosts({ results, budget }: { results: Results; budget: number }) {
+function PickedPosts({ results }: { results: Results }) {
   if ("error" in results) {
     return (
       <DashCard title="Picked posts">
@@ -280,14 +285,7 @@ function PickedPosts({ results, budget }: { results: Results; budget: number }) 
     );
   }
   return (
-    <DashCard
-      title="Picked posts"
-      actions={
-        <span className="text-xs text-text-muted tnum">
-          Spent this week {money(results.weekSpend)} of {money(budget)}
-        </span>
-      }
-    >
+    <DashCard title="Picked posts">
       {results.rows.length === 0 ? (
         <EmptyState icon={Hourglass}>No posts picked in the last 14 days.</EmptyState>
       ) : (
@@ -318,6 +316,7 @@ function PickedPosts({ results, budget }: { results: Results; budget: number }) 
                           <ExternalLink className="size-3.5" />
                         </a>
                       )}
+                      {r.winner && <StatusPill tone="info">Winner</StatusPill>}
                     </span>
                   </td>
                   <td className="py-3">
@@ -354,19 +353,58 @@ function PickedPosts({ results, budget }: { results: Results; budget: number }) 
   );
 }
 
+/** Sends a set the writer gave up on back to it. */
+function TryAgain({ setId }: { setId: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function retry() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/comments/regenerate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setIds: [setId] }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Not sent");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={() => void retry()} className={`${OUTLINE_BUTTON} self-start`}>
+        <RotateCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} /> Try again
+      </button>
+      {error && <span className="text-xs text-danger">{error}</span>}
+    </>
+  );
+}
+
 /** Where a picked post's comments are: not bought (test week), being written, bought, landed. */
 function SetState({ result: r }: { result: PickedResult }) {
   const s = r.set;
   if (!s) {
-    return r.phase === "buying" ? <StatusPill tone="gray">Not bought</StatusPill> : <StatusPill tone="gray">Test week</StatusPill>;
+    return r.phase === "buying" || r.winner ? <StatusPill tone="gray">Not bought</StatusPill> : <StatusPill tone="gray">Test week</StatusPill>;
   }
   const line = (text: string | null) => (text ? <span className="text-xs text-text-muted">{text}</span> : null);
   if (s.status === "writing") return <StatusPill tone="info">Being written</StatusPill>;
+  if (s.expired && s.status !== "skipped" && s.status !== "writing") {
+    return <StatusPill tone="gray">{s.status === "failed" ? "Not written in time" : s.status === "drafted" ? "Not approved in time" : "Not bought in time"}</StatusPill>;
+  }
   if (s.status === "failed") {
     return (
       <span className="flex flex-col gap-1">
         <StatusPill tone="warn" className="self-start">Writing failed</StatusPill>
         {line(s.writerError)}
+        <TryAgain setId={s.id} />
       </span>
     );
   }

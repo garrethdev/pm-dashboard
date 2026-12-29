@@ -36,8 +36,8 @@ export function statusPill(set: Pick<CommentSet, "status" | "orderStatus">): { t
   if (set.orderStatus === "placing") return { tone: "warn", label: "Buying" };
   const map: Record<CommentSetStatus, { tone: PillTone; label: string }> = {
     writing: { tone: "accent", label: "Writing" },
-    drafted: { tone: "info", label: "Ready" },
-    approved: { tone: "info", label: "Ready" },
+    drafted: { tone: "warn", label: "To approve" },
+    approved: { tone: "info", label: "Approved" },
     failed: { tone: "danger", label: "Failed" },
     ordered: { tone: "ok", label: "Bought" },
     delivered: { tone: "ok", label: "Delivered" },

@@ -7,7 +7,7 @@ import { OrderRefused, getBalance, getServiceQuote, orderCost, placeCommentOrder
 
 /**
  * Buying a comment set on SocialFlared (asked for in a session on 2026-12-01,
- * with Garreth's agreement; no approval step).
+ * with Garreth's agreement). Only an approved set is bought (2026-12-29).
  *
  * GET  /api/comments/order?setId=… — what the buy window shows: the service,
  *      the number of comments, the price with and without Premium, the wallet.
@@ -68,6 +68,9 @@ export async function POST(req: Request) {
 
   const set = await getCommentSet(setId).catch(() => null);
   if (!set) return NextResponse.json({ error: "No such comment set." }, { status: 404 });
+  if (set.status !== "approved" && set.orderStatus === null) {
+    return NextResponse.json({ error: "Approve these comments first." }, { status: 409 });
+  }
   const typed = typeof body?.postUrl === "string" ? body.postUrl.trim() : "";
   const link = set.postUrl ?? (typed || null);
   if (!link) return NextResponse.json({ error: "Add the post's link to buy its comments." }, { status: 400 });

@@ -22,8 +22,8 @@ describe("comments to approve on the To-do", () => {
         ]);
       }
       return [
-        { id: 1, account_id: "7", posted_at: "2026-12-28T10:00:00Z" },
-        { id: 2, account_id: "7", posted_at: "2026-12-27T10:00:00Z" },
+        { id: 1, account_id: "7", comments_from: "2026-12-28T10:00:00Z" },
+        { id: 2, account_id: "7", comments_from: "2026-12-27T10:00:00Z" },
       ];
     });
   });
