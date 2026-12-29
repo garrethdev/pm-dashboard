@@ -379,7 +379,8 @@ export interface TodoPost {
    *  (Garreth, 2026-10-01). Null where the lane picks none. */
   song: string | null;
   /** The comment she posts under the video once it is up, and pins: the rest
-   *  of the story on a Thursday Story (Garreth, 2026-12-14). Only the lanes in
+   *  of the story on a Thursday Story (Garreth, 2026-12-14), her own story on
+   *  a Girl to Girl (2026-12-29). Only the lanes in
    *  `FIRST_COMMENT` have one. */
   comment?: string | null;
 }
@@ -883,6 +884,7 @@ async function readUnified(deliveries: RawDelivery[]): Promise<Map<string, RawUn
  */
 const FIRST_COMMENT: Record<string, { table: string; column: string }> = {
   thursday_story_video: { table: "thursday_story_video", column: "pinned_comment" },
+  girl_to_girl_video: { table: "girl_to_girl_video", column: "pinned_comment" },
 };
 
 /** content type + content id → the comment to post under it. */
