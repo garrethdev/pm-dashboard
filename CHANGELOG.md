@@ -20,6 +20,31 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2026-12-29 — Three new content types: The Text, Girl to Girl, Whose Side
+
+**Where it came from:** Garreth's note "How content goes from Hold to scheduled".
+Finished, approved pieces were sitting on Hold because their types had never been
+set up. The weekly numbers were suggested and agreed in a session on 2026-12-29.
+
+**What changed:** Character 6 accounts can now be given all three, 2 a week each.
+To keep the weekly mix at 41, 7 Days 7 Weeks 7 Months went from 6 to 3, Thursday
+Story from 3 to 1 and Age Statement from 2 to 1.
+
+**What was released:** 39 of the 45 pieces: 14 Girl to Girl, 15 Whose Side and 10
+The Text. Each was given a song. The other six, all The Text, are not going out
+because they name a number of pounds and peptides in the same post. The safety
+check rejected five (TXT-017, 018, 024, 025, 026). It let TXT-023 through with the
+same wording, so that one was put back on Hold by hand. The words are in the
+video, so they need a new version.
+
+**Girl to Girl's comment:** her story goes in a comment under the video, so the
+To-do row now shows it to copy, as it does for Thursday Story. Until this version
+of the app is live, the row does not show it.
+
+**How it was checked:** the counts for every existing type were the same before
+and after, and the 39 show as ready to schedule. None has been scheduled or posted
+yet; the first planning run that can use them is January 1, 1 AM New York.
+
 ## 2026-12-29 — Comment Strategy: 20 to 30 posts a week get comments, and the strongest go first
 
 **Where it came from:** asked for in a session on 2026-12-29. Garreth wants
