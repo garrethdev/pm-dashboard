@@ -83,6 +83,8 @@ describe("a scheduled post", () => {
     const saturday = posts(await getTodoBoard(0, new Date("2026-10-31T18:00:00Z")));
     expect(saturday).toHaveLength(1);
     expect(saturday[0]!.status).toBe("postedNoLink");
+    // Scheduled on another day than it was due: both days are spelled out.
+    expect(saturday[0]!.findBy).toBe("Due Thu, Oct 29, 13:00 · Marked scheduled Tue, Oct 27, 14:00");
   });
 
   it("stays on today's list past the three-day carry-over until its link is added", async () => {
