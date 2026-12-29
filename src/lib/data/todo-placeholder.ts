@@ -76,6 +76,13 @@ export type TodoItem = {
    *  attached by the robots (autolink). Shown as the Linked pill, which opens
    *  it (asked for 2026-11-04). Only ever a web address. */
   postUrl?: string;
+  /**
+   * Posts still without their link: when it was due and when it was marked
+   * posted or scheduled, with the days, so the post can be found on the
+   * account and its link copied (asked for 2026-12-29). Both, because a post
+   * is sometimes ticked days after it went up.
+   */
+  findBy?: string;
   /** Warmups only: the minutes that make the session done, and what is logged
    *  so far. A session logged short stays open and shows how far it got
    *  (done from 8 minutes since 2026-12-23, 5 on TikTok; it was 15). */
@@ -138,6 +145,9 @@ export type TodoAccount = {
   /** "Profile 21": what a note about this account is filed under. Absent on
    *  the design states, which then offer no "Add a note". */
   profile?: string;
+  /** Its public page, opened from a post that needs its link (2026-12-29).
+   *  Absent when the account has no username yet. */
+  profileUrl?: string;
   handle: string;
   platform: Platform;
   character: string;
@@ -250,6 +260,7 @@ const WORK: TodoDevice[] = [
     accounts: [
       {
         id: "a1",
+        profileUrl: "https://www.tiktok.com/",
         handle: "@character2.daily",
         platform: "tiktok",
         character: "Character 2",
@@ -271,6 +282,7 @@ const WORK: TodoDevice[] = [
             due: "13:00",
             status: "postedNoLink",
             doneAt: "13:04",
+            findBy: "Due Mon, Sep 21, 13:00 · Marked posted 13:04",
             videoReady: true,
           },
           {
@@ -1004,7 +1016,7 @@ const P5_FULL: DevicePagePlaceholder = {
         character: "Character 2",
         items: [
           { id: "p1", kind: "post", label: "Celebrity verdict", due: "09:00", status: "posted", doneAt: "09:12", videoReady: true },
-          { id: "p2", kind: "post", label: "Before and after", due: "13:00", status: "postedNoLink", doneAt: "13:04", videoReady: true },
+          { id: "p2", kind: "post", label: "Before and after", due: "13:00", status: "postedNoLink", doneAt: "13:04", findBy: "Due Mon, Sep 21, 13:00 · Marked posted 13:04", videoReady: true },
           { id: "p3", kind: "warmup", label: "Warmup, morning", due: "08:30", status: "logged", doneAt: "08:41", targetMinutes: WARMUP_TARGET, loggedMinutes: 17 },
           { id: "p4", kind: "warmup", label: "Warmup, evening", due: "19:00", status: "todo", targetMinutes: WARMUP_TARGET },
         ],

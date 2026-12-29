@@ -877,6 +877,8 @@ export function TodoLogSheet({
               ) : outcome === "done" ? (
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs text-text-muted">Link</span>
+                  {/* Which post to look for on the account (2026-12-29). */}
+                  {item.findBy && <span className="tnum text-sm">{item.findBy}</span>}
                   <div className="flex gap-2">
                     <input
                       value={link}

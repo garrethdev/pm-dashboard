@@ -81,6 +81,31 @@ December 28, so there is no answer yet on whether they help.
 
 ---
 
+## 2026-12-29 — A To-do post that needs its link now says which day it is from
+
+**Where it came from:** asked for on 2026-12-29, for the posts whose link the
+robots could not find and Yurie has to look up by hand.
+
+**The problem:** a "Link needed" row showed the caption, the picture and a time,
+such as 12:00, but not the day. The post could be from more than a week earlier.
+
+**What changed:** the row now has a line such as "Due Thu, Dec 24, 12:00 · Marked
+posted 16:09". It gives both because a post is sometimes ticked days after it
+was due; when the two days differ, both are written out. The same line sits
+above the box where the link is pasted, there also for a scheduled post still
+waiting for its link. Times are New York, like the rest of the list.
+
+A "Link needed" row also has an **Open profile** button, which opens that account
+on Instagram, TikTok or Facebook. It opens the profile, not the day: none of the
+three has a link to a date. On a phone it fills the row's width, and so does the same
+button on a hand warm-up task.
+
+**How it was checked:** opened on the real list at computer and phone size, with
+18 posts asking for a link. New automatic tests cover it. Yurie has not used it
+yet.
+
+---
+
 ## 2026-12-28 — The Facebook robot finds the reels its list leaves out, so their links fill in by themselves
 
 **Where it came from:** Garreth, 2026-12-28, asked whether the links were being
