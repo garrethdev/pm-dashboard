@@ -67,6 +67,11 @@ export const RESOURCES: Resource[] = [
     url: "https://claude.ai/artifact/FzEgdtK5JYSJbhKSMtNziP",
   },
   {
+    title: "Microdrama Rulebook",
+    summary: "How we write, light, film, edit and post a microdrama: ten core rules, hook and on-screen text pairs, dialogue that sounds human, a checklist before filming, and what to do when our guides disagree.",
+    url: "https://claude.ai/artifact/CQiAEgqxVHoVex2JzckbrD",
+  },
+  {
     title: "Style Reference: Animated Explainer Shorts",
     summary: "The model for animated explainer shorts: one scenario in stylized 3D, cut across many camera angles, word-by-word captions and an on-screen symbol for every point.",
     url: "https://claude.ai/artifact/8uZiikfUJJDZ4TVTcG9sNR",

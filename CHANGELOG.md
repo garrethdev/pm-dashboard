@@ -20,6 +20,20 @@ and is summarised rather than itemised — the commit messages are the detail.
 
 ---
 
+## 2027-01-01 — Microdrama Rulebook added to Resources
+
+**Where it came from:** Garreth asked for one rulebook of everything learned from
+the microdrama skill, the Hook Rules, the Lighting Rules and his own notes on
+Hospital Horror Stories, and for it to go on the Resources page.
+
+**What changed:** the Resources page now links "Microdrama Rulebook", a Claude Doc.
+It sits right after the Lighting Rules. Edits in the doc show without touching the
+dashboard.
+
+**Verified:** the type check passes. Not yet seen on the live page.
+
+---
+
 ## 2026-12-29 — Three new content types: The Text, Girl to Girl, Whose Side
 
 **Where it came from:** Garreth's note "How content goes from Hold to scheduled".
